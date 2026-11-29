@@ -133,6 +133,15 @@ npx --yes skills list --global --agent codex
 
 本项目仅用于研究和信息分析，不构成个性化投资建议，也不承诺任何投资收益。
 
+## 研究报告站
+
+本仓库同时保存按研究日期归档的上市公司研究报告。报告正文、事实来源、估值假设与后续复盘分开标注，避免把历史行情写成实时数据。
+
+- [柏楚电子（688188.SH）研究报告](https://tanghuaizhe.github.io/deep-equity-research/reports/bochu-electronic-688188-20261121.html)
+- [研究报告首页](https://tanghuaizhe.github.io/deep-equity-research/)
+
+网页源码位于 `site/`，可审阅的 Markdown 原稿位于 `reports/`。GitHub Pages 由 `.github/workflows/pages.yml` 发布。
+
 ## 跨学科 Mental Models Audit
 
 本 Skill 可与独立仓库 [TangHuaiZhe/mental-models-audit](https://github.com/TangHuaiZhe/mental-models-audit) 联用。
