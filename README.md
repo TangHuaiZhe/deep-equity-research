@@ -26,23 +26,92 @@
 
 “核心灵魂十问”作为内部研究检查，答案融入对应章节，不再重复成章。估值须提供输入、公式、中间计算及每股价值结果；证据不足时按实际可支持的范围交付。
 
-## 安装
+## 安装、更新与验证
 
-本项目不需要发布到 npm。以下命令会临时运行 npm 上的 `skills` CLI，再从 GitHub 克隆本仓库并安装其中的 `SKILL.md`。
+仓库根目录就是完整的 Skill（技能）目录，`SKILL.md` 是入口文件。本项目不需要发布到 npm。
+
+### 推荐：使用 Git 安装到 Codex 用户目录
+
+以下方式把仓库安装到 OpenAI 官方文档列出的 Codex 用户级技能目录 `~/.agents/skills/`，并保留 Git 更新能力：
+
+```bash
+mkdir -p "$HOME/.agents/skills"
+git clone https://github.com/TangHuaiZhe/deep-equity-research.git \
+  "$HOME/.agents/skills/deep-equity-research"
+```
+
+更新到远端 `main` 分支的最新版本：
+
+```bash
+git -C "$HOME/.agents/skills/deep-equity-research" pull --ff-only
+```
+
+Codex 会发现技能文件的变更。如果技能没有出现在选择器中，请开始一个新的 Codex 会话或重启 Codex。
+
+### 使用 Codex 内置安装器
+
+也可以在 Codex 会话中粘贴以下提示词；这是对内置 `$skill-installer` 的调用，不是终端命令：
+
+```text
+$skill-installer install the deep-equity-research skill from
+https://github.com/TangHuaiZhe/deep-equity-research and use the repository
+root as the skill folder.
+```
+
+OpenAI 的 [Codex Skills 文档](https://developers.openai.com/codex/skills)支持从其他仓库安装技能。若需要持续拉取更新，优先使用上面的 Git 安装方式。
+
+### 可选：使用第三方 skills CLI
+
+以下命令临时运行 npm 上的第三方 `skills` CLI（命令行界面）。它不是 OpenAI 官方 Codex CLI，但可以同时管理多种 Agent（智能体）的技能。
 
 安装到当前项目：
 
 ```bash
-npx skills add TangHuaiZhe/deep-equity-research
+npx --yes skills add TangHuaiZhe/deep-equity-research \
+  --agent codex --yes
 ```
 
-安装到本机的全局 Agent Skills 目录：
+安装到当前用户的全局技能目录：
 
 ```bash
-npx skills add TangHuaiZhe/deep-equity-research --global
+npx --yes skills add TangHuaiZhe/deep-equity-research \
+  --global --agent codex --yes
 ```
 
-也可以将 `SKILL.md` 手动复制到目标 Agent 的 Skills 目录。仓库必须保持可访问；如果仓库是私有仓库，使用者需要具备相应的 GitHub 访问权限。
+更新对应范围内的安装：
+
+```bash
+# 当前项目
+npx --yes skills update --project --yes deep-equity-research
+
+# 当前用户
+npx --yes skills update --global --yes deep-equity-research
+```
+
+不要把上述命令改写成 `codex skills add` 或 `codex skills update`：Codex CLI 与第三方 `skills` CLI 是不同的工具。本仓库也尚未发布为 Codex plugin（插件），因此不使用 `codex plugin add` 安装。
+
+### 验证安装
+
+若使用推荐的用户级 Git 安装方式，运行：
+
+```bash
+skill_file="$HOME/.agents/skills/deep-equity-research/SKILL.md"
+test -f "$skill_file" && \
+  grep -q '^name: deep-equity-research$' "$skill_file" && \
+  printf 'deep-equity-research installed\n'
+```
+
+若使用第三方 `skills` CLI 安装，运行：
+
+```bash
+# 验证当前项目安装
+npx --yes skills list --project --agent codex
+
+# 验证当前用户安装
+npx --yes skills list --global --agent codex
+```
+
+最后开始一个新的 Codex 会话，运行 `/skills` 并确认列表中有 `deep-equity-research`；也可以输入 `$deep-equity-research` 显式调用它。
 
 ## 使用示例
 
