@@ -11,6 +11,8 @@
 - 对中国公司核查政策与监管对业务存续、增长和估值的影响。
 - 类比其他公司的经济特征与护城河机制，说明相似点、关键差异和适用边界。
 - 输出可复算的三情景估值、敏感性分析、证伪红线与空头观点。
+- 用结构化事实包连接金融 Skill 数据、原始披露、客户及上下游关系、高管增减持和报告结论。
+- 用零第三方依赖的 Python 脚本确定性计算常用财务指标，并自动校验财务趋势、来源链和报告证据标签。
 
 ## 报告阅读顺序
 
@@ -121,6 +123,47 @@ npx --yes skills list --global --agent codex
 
 ```text
 今天推荐一家值得深度研究的上市公司。
+```
+
+## 事实包、计算与自动校验
+
+完整深研、研究更新和数值估值会先建立本次研究独立的 `facts.json`。字段定义、证据标签和时点规则见 [`references/fact-pack-schema.md`](references/fact-pack-schema.md)，空白结构见 [`assets/fact-pack-template.json`](assets/fact-pack-template.json)。
+
+创建事实包骨架：
+
+```bash
+python3 scripts/fact_pack.py init \
+  --company-name "公司全称" \
+  --ticker "证券代码" \
+  --exchange "交易所" \
+  --as-of-date "2026-11-30" \
+  --financials-through "2025-12-31" \
+  --currency CNY \
+  --accounting-standard "中国企业会计准则" \
+  --output facts.json
+```
+
+从金融 Skill 返回的原始字段确定性计算毛利率、净利率、净资产收益率、资产负债率，以及营收和扣非净利润同比增速：
+
+```bash
+python3 scripts/fact_pack.py derive facts.json --output facts-derived.json
+```
+
+校验事实包和 Markdown 报告：
+
+```bash
+python3 scripts/fact_pack.py validate facts-derived.json
+python3 scripts/validate_report.py \
+  --facts facts-derived.json \
+  --report report.md
+```
+
+脚本不会联网取数，也不会生成或猜测缺失数据。它们只接受已经从金融 Skill 和可靠原始材料取得的输入，并检查来源链、口径、完整性与确定性计算。
+
+运行仓库测试：
+
+```bash
+python3 -m unittest discover -s tests -v
 ```
 
 ## 数据要求
