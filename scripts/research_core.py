@@ -605,10 +605,18 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     chapter_headings = list(
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
-    if not chapter_headings or chapter_headings[-1][1] != questions_title:
-        result.errors.append(f"报告最后一章必须为：{questions_title}")
+    questions_index = next(
+        (index for index, heading in enumerate(chapter_headings) if heading[1] == questions_title),
+        None,
+    )
+    if questions_index is None:
+        result.errors.append(f"报告缺少章节：{questions_title}")
     else:
-        questions_text = report_text[chapter_headings[-1].end():]
+        following = chapter_headings[questions_index + 1 :]
+        if not following or following[0][1] != "来源附录":
+            result.errors.append("理解检验章必须紧接在来源附录之前")
+        questions_end = following[0].start() if following else len(report_text)
+        questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
         questions = re.findall(r"^ {0,3}[0-9]{1,9}[.)][ \t]+\S", questions_text, re.MULTILINE)
         if len(questions) != 5:
             result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
