@@ -601,6 +601,18 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if chapter not in report_text:
             result.errors.append(f"报告缺少章节：{chapter}")
 
+    questions_title = "十、理解检验：五个关键问题"
+    chapter_headings = list(
+        re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
+    )
+    if not chapter_headings or chapter_headings[-1][1] != questions_title:
+        result.errors.append(f"报告最后一章必须为：{questions_title}")
+    else:
+        questions_text = report_text[chapter_headings[-1].end():]
+        questions = re.findall(r"^ {0,3}[0-9]{1,9}[.)][ \t]+\S", questions_text, re.MULTILINE)
+        if len(questions) != 5:
+            result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
+
     if "研究日期" not in report_text or "最新财报期间" not in report_text:
         result.errors.append("报告前置说明缺少研究日期或最新财报期间")
 

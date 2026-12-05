@@ -289,6 +289,14 @@ FY2022、FY2023、FY2024 的营收、毛利率、净利率、ROE、资产负债�
 
 ## 来源附录
 [S:SRC-FIN-001] [S:SRC-REL-001] [S:SRC-INS-001]
+
+## 十、理解检验：五个关键问题
+
+1. 客户为什么为控制模块付费？
+2. 客户更换控制模块时要承担哪些成本？
+3. 下游设备需求如何传导至模块出货量？
+4. 模块销量增加会带来多少额外营运资金需求？
+5. 哪些证据可以检验客户是否开始自研控制模块？
 """
 
 
@@ -394,6 +402,27 @@ class ReportValidationTests(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertTrue(any("营收" in error and "FY2024" in error for error in result.errors))
+
+    def test_report_requires_questions_as_final_chapter(self) -> None:
+        pack = build_complete_pack()
+        report = build_report(pack)
+        reports = {
+            "missing": report.split("\n## 十、理解检验：五个关键问题", 1)[0],
+            "followed by another chapter": report + "\n## 补充说明\n测试内容。\n",
+        }
+        for case, edited_report in reports.items():
+            with self.subTest(case=case):
+                result = validate_report(edited_report, pack)
+                self.assertIn("报告最后一章必须为：十、理解检验：五个关键问题", result.errors)
+
+    def test_questions_chapter_requires_exactly_five_numbered_items(self) -> None:
+        pack = build_complete_pack()
+        report = build_report(pack)
+        reports = {4: report.rsplit("\n5. ", 1)[0], 6: report + "6. 多余的题目？\n"}
+        for count, edited_report in reports.items():
+            with self.subTest(count=count):
+                result = validate_report(edited_report, pack)
+                self.assertIn(f"理解检验章必须包含 5 个编号题目，实际为 {count} 个", result.errors)
 
 
 class CommandLineTests(unittest.TestCase):
