@@ -141,6 +141,23 @@ python3 scripts/fact_pack.py derive input.json --output derived.json
 
 `insider_coverage` 必须至少覆盖研究基准日前 3 年，默认覆盖 5 年，并记录实际检索的交易所、公司公告或监管来源。没有交易记录时，填写 `no_records_statement`，说明检索范围和限制；不能写成“从未增持”或“从未减持”。
 
+## 机构盈利预测的可选结构化字段
+
+在已取得可核验预测时，可用顶层 `institution_forecasts` 保存记录。旧事实包可以省略此字段。逐条保存证据，以下字段按实际可得填写。
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 稳定的预测记录 ID |
+| `institution`、`source_ids`、`locator` | 机构或聚合数据方、来源 ID、页码或表名 |
+| `published_at`、`estimate_as_of`、`basis_filing_date` | 研报日期、数据截止时点、预测基于的最近财报或预告 |
+| `period`、`period_type` | 财期及单季、累计或完整财年口径 |
+| `metric`、`value`、`currency`、`unit` | 原始指标名称、预测值及金额口径 |
+| `sample_count`、`aggregation`、`sample_window` | 专用聚合数据的有效独立机构数、统计量和样本窗口 |
+| `calculation` | 自行汇总或同机构累计差分时，记录公式与输入记录 ID |
+| `notes` | 报告期调整、假设、修订原因及未核验项 |
+
+报告通过原有 `[S:来源ID]` 标签和带稳定 ID 的预测表连接。机构预测单独标明，不能当作已经披露的公司实绩，也不能作为报告自身估值假设默默沿用。来源中机构数为零或不可核验时，应保存查询与缺口说明，不能作为可用机构预测值。
+
 ## 7. 报告证据标签
 
 Markdown 报告用以下标签把结论连接到事实包：
