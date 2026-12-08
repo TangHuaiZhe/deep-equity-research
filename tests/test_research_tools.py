@@ -287,7 +287,33 @@ FY2022、FY2023、FY2024 的营收、毛利率、净利率、ROE、资产负债�
 ## 九、结论与跟踪清单
 测试内容。
 
-## 十、理解检验：五个关键问题
+## 十、巴菲特十二条准则速览
+
+### 企业准则
+
+1. **生意是否简单易懂？** 容易理解。公司靠向设备厂销售控制模块赚钱。
+2. **经营历史是否稳定？** 样本期内较稳定。近三年经营现金流均为正。
+3. **长期前景是否良好？** 还有待验证。客户自研可能压缩外购需求。
+
+### 管理准则
+
+4. **管理层是否理性？** 证据不足。缺少历史再投资项目的回报数据。
+5. **管理层对股东是否坦诚？** 暂无结论。缺少对业绩目标与实际结果的跟踪。
+6. **管理层能否抵抗组织惯性？** 证据不足。尚未核对低回报项目的退出记录。
+
+### 财务准则
+
+7. **净资产收益率是否可持续？** 暂无法确认。需进一步核对财务杠杆的贡献。
+8. **股东盈余是多少？** 现有数据无法估算。缺少设备维持性投入的披露。
+9. **利润率是否高且可持续？** 暂无行业比较依据。尚未取得同业可比数据。
+10. **每留存 1 元利润是否创造至少 1 元市值？** 暂不可核验。缺少可比期间的留存利润与市值数据。
+
+### 市场准则
+
+11. **企业值多少钱？** 暂不估值。未来维持性投入缺少依据。
+12. **现价是否有安全边际？** 暂无法判断。尚无可用于比较的内在价值基准。
+
+## 十一、理解检验：五个关键问题
 
 1. 客户为什么为控制模块付费？
 2. 客户更换控制模块时要承担哪些成本？
@@ -386,6 +412,35 @@ class ReportValidationTests(unittest.TestCase):
 
         self.assertTrue(result.ok, result.errors)
 
+    def test_report_requires_buffett_check_in_new_structure(self) -> None:
+        pack = build_complete_pack()
+        report = build_report(pack)
+        before_buffett, rest = report.split("\n## 十、巴菲特十二条准则速览", 1)
+        buffett, remaining = rest.split("\n## 十一、理解检验：五个关键问题", 1)
+        without_buffett = f"{before_buffett}\n## 十一、理解检验：五个关键问题{remaining}"
+
+        missing = validate_report(without_buffett, pack)
+        self.assertIn("报告缺少章节：十、巴菲特十二条准则速览", missing.errors)
+
+        misplaced = validate_report(
+            f"{without_buffett}\n## 十、巴菲特十二条准则速览{buffett}", pack
+        )
+        self.assertIn("巴菲特准则章必须位于结论与理解检验之间", misplaced.errors)
+
+        legacy = validate_report(without_buffett.replace("## 十一、理解检验", "## 十、理解检验"), pack)
+        self.assertTrue(legacy.ok, legacy.errors)
+
+    def test_buffett_check_requires_all_twelve_numbered_items(self) -> None:
+        pack = build_complete_pack()
+        report = build_report(pack)
+        for edited_report in (
+            report.replace("12. **现价是否有安全边际？** 暂无法判断。尚无可用于比较的内在价值基准。\n", ""),
+            report.replace("12. **现价是否有安全边际", "11. **现价是否有安全边际"),
+        ):
+            with self.subTest(edited_report=edited_report):
+                result = validate_report(edited_report, pack)
+                self.assertIn("巴菲特准则章必须按 1–12 连续编号逐题作答", result.errors)
+
     def test_unknown_evidence_tag_and_missing_chapter_fail(self) -> None:
         pack = build_complete_pack()
         report = build_report(pack).replace("## 六、未来增长与关键变量\n", "")
@@ -409,14 +464,14 @@ class ReportValidationTests(unittest.TestCase):
     def test_report_requires_questions_before_sources(self) -> None:
         pack = build_complete_pack()
         report = build_report(pack)
-        before_questions, content_after_heading = report.split("\n## 十、理解检验：五个关键问题", 1)
+        before_questions, content_after_heading = report.split("\n## 十一、理解检验：五个关键问题", 1)
         questions, sources = content_after_heading.split("\n## 来源附录", 1)
 
         missing = validate_report(f"{before_questions}\n## 来源附录{sources}", pack)
-        self.assertIn("报告缺少章节：十、理解检验：五个关键问题", missing.errors)
+        self.assertIn("报告缺少章节：十一、理解检验：五个关键问题", missing.errors)
 
         misplaced = validate_report(
-            f"{before_questions}\n## 来源附录{sources}\n## 十、理解检验：五个关键问题{questions}",
+            f"{before_questions}\n## 来源附录{sources}\n## 十一、理解检验：五个关键问题{questions}",
             pack,
         )
         self.assertIn("理解检验章必须紧接在来源附录之前", misplaced.errors)

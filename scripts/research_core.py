@@ -601,10 +601,35 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if chapter not in report_text:
             result.errors.append(f"报告缺少章节：{chapter}")
 
-    questions_title = "十、理解检验：五个关键问题"
+    buffett_title = "十、巴菲特十二条准则速览"
+    questions_title = "十一、理解检验：五个关键问题"
+    legacy_questions_title = "十、理解检验：五个关键问题"
     chapter_headings = list(
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
+    chapter_titles = [heading[1] for heading in chapter_headings]
+    numbered_items = re.compile(r"^ {0,3}([0-9]{1,9})[.)][ \t]+\S", re.MULTILINE)
+    if (
+        legacy_questions_title in chapter_titles
+        and buffett_title not in chapter_titles
+        and questions_title not in chapter_titles
+    ):
+        questions_title = legacy_questions_title
+    elif buffett_title not in chapter_titles:
+        result.errors.append(f"报告缺少章节：{buffett_title}")
+    else:
+        buffett_index = chapter_titles.index(buffett_title)
+        neighbors = chapter_titles[max(0, buffett_index - 1) : buffett_index + 2]
+        if neighbors != ["九、结论与跟踪清单", buffett_title, questions_title]:
+            result.errors.append("巴菲特准则章必须位于结论与理解检验之间")
+        next_index = buffett_index + 1
+        buffett_end = (
+            chapter_headings[next_index].start() if next_index < len(chapter_headings) else len(report_text)
+        )
+        buffett_text = report_text[chapter_headings[buffett_index].end() : buffett_end]
+        if [int(number) for number in numbered_items.findall(buffett_text)] != list(range(1, 13)):
+            result.errors.append("巴菲特准则章必须按 1–12 连续编号逐题作答")
+
     questions_index = next(
         (index for index, heading in enumerate(chapter_headings) if heading[1] == questions_title),
         None,
@@ -617,7 +642,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append("理解检验章必须紧接在来源附录之前")
         questions_end = following[0].start() if following else len(report_text)
         questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
-        questions = re.findall(r"^ {0,3}[0-9]{1,9}[.)][ \t]+\S", questions_text, re.MULTILINE)
+        questions = numbered_items.findall(questions_text)
         if len(questions) != 5:
             result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
 
