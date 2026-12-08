@@ -604,6 +604,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     buffett_title = "十、巴菲特十二条准则速览"
     questions_title = "十一、理解检验：五个关键问题"
     legacy_questions_title = "十、理解检验：五个关键问题"
+    conclusion_title = "最终结论：当前价格是否具备吸引力"
     chapter_headings = list(
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
@@ -645,6 +646,18 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         questions = numbered_items.findall(questions_text)
         if len(questions) != 5:
             result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
+
+    if conclusion_title in chapter_titles:
+        conclusion_index = chapter_titles.index(conclusion_title)
+        if (
+            conclusion_index != len(chapter_titles) - 1
+            or "来源附录" not in chapter_titles[:conclusion_index]
+        ):
+            result.errors.append("价格吸引力结论必须位于来源附录之后并作为报告末节")
+        elif not report_text[chapter_headings[conclusion_index].end() :].strip():
+            result.errors.append("价格吸引力结论缺少明确判断及依据")
+    elif questions_title != legacy_questions_title:
+        result.warnings.append(f"报告缺少末节：{conclusion_title}。新版报告须给出判断及依据")
 
     if "研究日期" not in report_text or "最新财报期间" not in report_text:
         result.errors.append("报告前置说明缺少研究日期或最新财报期间")

@@ -326,6 +326,10 @@ FY2022、FY2023、FY2024 的营收、毛利率、净利率、ROE、资产负债�
 1. 财务数据。[S:SRC-FIN-001]
 2. 产业链关系。[S:SRC-REL-001]
 3. 内部人交易。[S:SRC-INS-001]
+
+## 最终结论：当前价格是否具备吸引力
+
+暂无法判断。缺少维持性投入，无法建立可与现价比较的自由现金流折现估值。
 """
 
 
@@ -411,6 +415,26 @@ class ReportValidationTests(unittest.TestCase):
         result = validate_report(build_report(pack), pack)
 
         self.assertTrue(result.ok, result.errors)
+
+    def test_price_conclusion_follows_sources_and_has_content(self) -> None:
+        pack = build_complete_pack()
+        report = build_report(pack)
+        heading = "## 最终结论：当前价格是否具备吸引力"
+        preceding, conclusion = report.split(heading, 1)
+        misplaced = preceding.replace("## 来源附录", f"{heading}{conclusion}\n## 来源附录")
+
+        self.assertNotIn("报告缺少末节", "\n".join(validate_report(report, pack).warnings))
+        self.assertIn(
+            "价格吸引力结论必须位于来源附录之后并作为报告末节",
+            validate_report(misplaced, pack).errors,
+        )
+        self.assertIn(
+            "价格吸引力结论缺少明确判断及依据",
+            validate_report(f"{preceding}{heading}\n", pack).errors,
+        )
+        legacy = validate_report(preceding, pack)
+        self.assertTrue(legacy.ok, legacy.errors)
+        self.assertIn("报告缺少末节", "\n".join(legacy.warnings))
 
     def test_report_requires_buffett_check_in_new_structure(self) -> None:
         pack = build_complete_pack()
