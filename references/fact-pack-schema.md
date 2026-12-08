@@ -29,6 +29,8 @@ research/<证券代码>/<研究基准日>/report.md
 | `insider_coverage` | 增减持检索起止日、检索来源和未发现记录时的限制说明 |
 | `assumptions` | 估值和预测假设；不得伪装成已披露事实 |
 | `conflicts` | 来源冲突、处理状态和采用口径 |
+| `institution_forecasts` | 机构预测、可核验汇总及预测缺口 |
+| `quote`、`valuation`、`price_assessment` | 证券行情、逐期自由现金流折现及现价判断 |
 
 可用 `python3 scripts/fact_pack.py init ...` 生成空白骨架。初始化文件故意不能通过完整校验，只有补齐真实来源和数据后才应通过。
 
@@ -97,6 +99,7 @@ research/<证券代码>/<研究基准日>/report.md
 - `missing` 与 `not_applicable` 的 `value` 必须为 `null`，并在 `notes` 说明原因。
 - 比率统一用小数存储，例如 35% 存为 `0.35`；展示层再格式化为百分比。
 - 金额单位放在 `unit`，不得依靠上下文猜测万元、百万元或亿元。
+- 对自动复算的金额使用 `CNY`、`CNY_thousand`、`CNY_million` 等可归一格式，也支持 `wan`（万）、`yi`（亿）及 `100million`（亿）后缀。不同币种先按可核验汇率归一，并留存计算证据。相同财年、指标只登记一个用于报告的可比版本。若合并范围、会计准则或比较口径有差异，在事实中登记 `scope`、`accounting_standard`、`comparison_basis` 并先处理差异。
 - 最近 3～5 个完整财年都要为九项必需趋势建立记录；即使缺失，也要建立 `missing` 记录，不能直接删除单元格。
 
 九项必需趋势的机器字段为：
@@ -133,17 +136,23 @@ python3 scripts/fact_pack.py derive input.json --output derived.json
 
 脚本不会覆盖已有指标，也不会在输入缺失或分母为零时猜测。原地覆盖必须显式添加 `--in-place`。
 
+每个原始财务输入的 `source_field` 须对应所引金融技能来源的 `coverage` 中实际返回的字段。计算值沿 `calculation.input_fact_ids` 逐项核对来源链。派生值附带某个工具来源时，其他计算输入也须各自具备合格来源。脚本对支持的标准公式按统一单位复算。
+
 ## 6. 产品、公司关系与增减持
 
 每个事实包至少登记一项具体产品或服务。记录产品名称、产品或服务类型、用途、收费方式、收入贡献、证据期间、状态和来源。无法取得分产品收入时将 `revenue_contribution` 设为 `null` 并说明，不能因此省略产品本身；“数字化解决方案”“综合服务”等泛称不能替代公司实际销售的产品或服务名称。
 
 公司关系记录的 `relation` 只能使用 `customer`、`supplier`、`upstream`、`downstream`、`channel`、`integrator` 或 `partner`。`confirmed` 关系必须有能够直接证明交易或业务关系的来源；同行关系、潜在客户、展会同场和行业推断不能登记为已确认关系。
 
-`insider_coverage` 必须至少覆盖研究基准日前 3 年，默认覆盖 5 年，并记录实际检索的交易所、公司公告或监管来源。没有交易记录时，填写 `no_records_statement`，说明检索范围和限制；不能写成“从未增持”或“从未减持”。
+`insider_coverage` 的 `status` 取 `complete` 或 `limited`。充分的检索期须覆盖到研究基准日，默认回溯五年，至少回溯三年，上市不足三年时覆盖上市以来。登记实际检索的交易所、公司公告或监管来源。充分检索后未发现记录时填写 `no_records_statement`，说明来源和覆盖期。覆盖受限或交易性质未核清时登记 `limitation`。
+
+新版报告的每笔交易以 `role` 记录身份，用 `action`（`increase` 增持或 `decrease` 减持）、`status`（`planned` 计划、`executed` 已执行、`completed` 已完成、`cancelled` 取消）和 `nature`（`active` 主动、`other` 其他、`unknown` 未查明）保留区别。身份使用 `actual_controller`（实控人）、`controlling_shareholder`（控股股东）、`acting_in_concert`（一致行动人）、`director`（董事）、`independent_director`（独董）、`supervisor`（监事）、`executive`（高管）或 `related_party`（相关主体）。已执行主动交易必须有 `executed_at`（实际成交日期）、`disclosed_at`（披露日期）、正数整数 `shares`（股数）及原始披露。去重后的累计成交仍按实际可核验区间计算，只在完整检索覆盖内判定。
 
 ## 机构盈利预测的可选结构化字段
 
 在已取得可核验预测时，可用顶层 `institution_forecasts` 保存记录。旧事实包可以省略此字段。逐条保存证据，以下字段按实际可得填写。
+
+用 `kind` 区分 `estimate`（单家预测）、`aggregate`（汇总）和 `gap`（缺口）。缺口值为空，`notes` 写明未取得的证据。可用预测必须有来源及对应财期和利润口径。机构样本为零时保留为缺口。自行计算的汇总用 `calculation.input_forecast_ids` 引用至少三家独立同口径预测。可用 `institution_group` 标识同集团来源以便去重。注明 `aggregation`、`estimate_as_of` 和 `sample_window`，中位数或均值以及可选的最高值和最低值会复算核对。
 
 | 字段 | 含义 |
 |---|---|
@@ -176,9 +185,26 @@ Markdown 报告用以下标签把结论连接到事实包：
 
 ```bash
 python3 scripts/fact_pack.py validate facts.json
-python3 scripts/validate_report.py --facts facts.json --report report.md
+python3 scripts/validate_report.py --facts facts.json --report report.md --html report.html
 ```
 
 错误会返回非零退出码。警告表示事实包可以继续使用，但报告必须披露数据缺失、不适用项或关系证据缺口。未解决的重大冲突不能仅靠降低置信度通过；必须暂停受影响结论。
 
 新版报告在结论和理解检验之间加入「十、巴菲特十二条准则速览」。校验器检查章节位置与 1–12 连续编号，每题最多三句话由交付前检查复核。归档报告仍可按原有的「十、理解检验：五个关键问题」结构校验。
+
+## 9. 估值结论与交付模式
+
+在 `research.delivery_mode` 声明 `complete`（完整）或 `limited`（受限）。受限模式使用非空的 `research.limitations` 文本数组，说明证据缺口和受影响判断。归档事实包可用 `archive`（归档），早期没有交付模式的事实包按归档处理，沿用底稿校验命令，可省略 `--html`。上市不足三年时使用 `research.listed_at` 和 `financial_history_note` 说明上市日及可得财年。
+
+正式比较必须指向同一证券。行情和估值均登记 `ticker`、`exchange`、`security_class`（股份类别），股份类别须同时写入研究元数据。采用研究截止时可取得的最新可核验报价，非交易日写明最近交易时点。盘中或按指定时刻回看时，填写带时区的 `research.as_of_time`，避免用之后的成交价。比较采用同一报价币种，并与正文行情时点、模型基准日一致。现金流金额和股份分别使用币种基本单位及实际股数。汇率转换及来源留在事实包和正文。
+
+| 区块 | 必需内容 |
+|---|---|
+| `quote` | `price` 为正数每股价格，`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。 |
+| `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为每股价值币种，`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
+| 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate`、`shares` 和 `equity_adjustments`。 |
+| 终值 | `terminal.type` 为 `perpetuity`（永续）时提供 `growth_rate`（增长率）及 `next_cash_flow`（终值后首期自由现金流），折现率应高于增速。`finite`（有限寿命）时清算与复原现金流已经包含在预测现金流内。 |
+| 权益调整 | 各调整记录 `name`、`basis`（可追溯依据）、`amount`（带符号金额）和 `kind`，取 `non_operating`（非经营资产）、`debt`（债务）或 `other_claim`（其他优先索取权）。债务和优先索取权为扣减项。涉及股权自由现金流时不再扣债。无调整时使用空数组。 |
+| `price_assessment` | `verdict` 取 `attractive`（具备吸引力）、`wait`（等待更好价格）、`unattractive`（缺乏吸引力）或 `undetermined`（暂无法判断）。`reason` 写出研究依据和主要反方风险，或导致无法判断的缺口。现价高于最高观察价时不能选择具备吸引力。 |
+
+完整模式须有可比行情和现金流折现模型。受限模式可缺其一或两项，并以「暂无法判断」交付。完整网页固定区块从这些数据生成，正文仍须解释估值的经营输入、来源及敏感性。

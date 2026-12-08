@@ -6,10 +6,14 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from statistics import fmean, median
+from typing import Any
+
+from valuation import assess_price, finite_number
 
 
 SCHEMA_VERSION = "1.0.0"
@@ -25,6 +29,16 @@ REQUIRED_TREND_METRICS = (
     "cff",
 )
 FINANCIAL_SOURCE_TYPES = {"financial_skill"}
+FILING_SOURCE_TYPES = {"company_filing", "exchange", "regulator"}
+PRICE_CONCLUSION = "最终结论：当前价格是否具备吸引力"
+RESEARCH_SCOPE = "{{research_scope}}"
+DELIVERY_MODES = {"complete", "limited", "archive"}
+REPORT_BLOCKS = {
+    "financial_summary": "四、财务质量与资本效率",
+    "governance_conclusion": "九、结论与跟踪清单",
+    "valuation_summary": "七、市场预期、估值与安全边际",
+    "price_conclusion": PRICE_CONCLUSION,
+}
 VALID_FACT_STATUS = {"reported", "calculated", "missing", "not_applicable"}
 VALID_CONFIDENCE = {"high", "medium", "low", "unresolved"}
 VALID_RELATIONS = {
@@ -135,18 +149,132 @@ def _validate_source_refs(
         result.errors.append(f"{label}.source_ids 必须是数组")
         return
     for source_id in refs:
-        if source_id not in source_ids:
+        if not isinstance(source_id, str) or source_id not in source_ids:
             result.errors.append(f"{label} 引用了不存在的来源：{source_id}")
 
 
-def _source_has_financial_skill(
-    source_refs: Iterable[str], source_index: dict[str, dict[str, Any]]
-) -> bool:
-    return any(
-        source_index.get(source_id, {}).get("type") in FINANCIAL_SOURCE_TYPES
-        for source_id in source_refs
-    )
+def _years_before(value: date, years: int) -> date:
+    try:
+        return value.replace(year=value.year - years)
+    except ValueError:  # February 29 in a non-leap year.
+        return value.replace(year=value.year - years, day=28)
 
+
+def _schema_date(record, key, label, cutoff, result):
+    if record.get(key) is None:
+        return None
+    value = parse_iso_date_or_datetime(record[key], f"{label}.{key}", result)
+    if cutoff and value and value > cutoff:
+        result.errors.append(f"{label}.{key} 晚于研究基准日")
+    return value
+
+
+def _validate_forecasts(pack, source_index, cutoff, result, *, archived):
+    if "institution_forecasts" not in pack:
+        return
+    forecasts = _unique_index(pack["institution_forecasts"], "institution_forecasts", result)
+    seen = set()
+    for record_id, forecast in forecasts.items():
+        label = f"机构预测 {record_id}"
+        if archived:
+            forecast = dict(forecast)
+            if "source_ids" not in forecast and isinstance(forecast.get("source_id"), str):
+                forecast["source_ids"] = [forecast["source_id"]]
+            period = forecast.get("period")
+            if "period_type" not in forecast and isinstance(period, str):
+                if re.fullmatch(r"FY\d{4}", period):
+                    forecast["period_type"] = "FY"
+                elif re.fullmatch(r"\d{4}Q[1-4]", period):
+                    forecast["period_type"] = "Q"
+        _validate_source_refs(forecast, label, set(source_index), result)
+        for key in ("published_at", "estimate_as_of", "basis_filing_date"):
+            _schema_date(forecast, key, label, cutoff, result)
+        default_kind = "aggregate" if forecast.get("aggregation") else "estimate"
+        if forecast.get("status") == "missing":
+            default_kind = "gap"
+        kind = forecast.get("kind", default_kind)
+        if kind == "gap":
+            if forecast.get("value") is not None or not forecast.get("notes"):
+                result.errors.append(f"{label} 的缺口记录须说明原因且不能提供预测值")
+            continue
+        if kind not in {"estimate", "aggregate"}:
+            result.errors.append(f"{label} 的记录类别无效")
+            continue
+        calculation = forecast.get("calculation")
+        fields = ("institution", "period", "period_type", "metric", "currency", "unit", "source_ids")
+        if kind != "aggregate" or not isinstance(calculation, dict):
+            fields += ("published_at", "locator")
+        for key in fields:
+            if not forecast.get(key):
+                result.errors.append(f"{label} 缺少 {key}")
+        if not finite_number(forecast.get("value")):
+            result.errors.append(f"{label} 缺少有效预测数值")
+        count = forecast.get("sample_count")
+        if count is not None or kind == "aggregate":
+            if type(count) is not int or count < 1:
+                result.errors.append(f"{label} 的有效独立样本数须大于零")
+        signature = tuple(str(forecast.get(key)) for key in
+                          ("institution", "period", "period_type", "metric", "currency", "unit"))
+        if signature in seen:
+            result.errors.append(f"{label} 与同口径预测重复，请保留核验采用的版本")
+        seen.add(signature)
+        if kind != "aggregate":
+            continue
+        for key in ("aggregation", "estimate_as_of", "sample_window"):
+            if not forecast.get(key):
+                result.errors.append(f"{label} 的汇总缺少 {key}")
+        if not isinstance(calculation, dict):
+            continue
+        ids = calculation.get("input_forecast_ids", calculation.get("input_ids"))
+        if not isinstance(ids, list) or any(not isinstance(item, str) for item in ids):
+            result.errors.append(f"{label} 缺少自行汇总的预测记录")
+            continue
+        eligible = [forecasts.get(item, {}) for item in ids if item != record_id]
+        keys = ("period", "period_type", "metric", "currency", "unit")
+        institutions = {sample.get("institution_group") or sample["institution"]
+                        for sample in eligible if isinstance(sample.get("institution"), str)}
+        if (len(ids) != len(eligible) or len(institutions) != len(ids) or count != len(institutions)
+                or len(institutions) < 3
+                or any(sample.get("kind", "estimate") != "estimate" or sample.get("aggregation")
+                       or not finite_number(sample.get("value"))
+                       or any(sample.get(key) != forecast.get(key) for key in keys) for sample in eligible)):
+            result.errors.append(f"{label} 的自行汇总须引用至少 3 家独立、同口径的有效预测")
+            continue
+        values = [sample["value"] for sample in eligible]
+        aggregate = {"median": median, "mean": fmean}.get(forecast.get("aggregation"))
+        if aggregate is None:
+            result.errors.append(f"{label} 自行汇总仅支持中位数或均值")
+            continue
+        checks = {"value": aggregate(values), "minimum": min(values), "maximum": max(values)}
+        for key, expected in checks.items():
+            if key in forecast and (not finite_number(forecast[key]) or not math.isclose(
+                expected, forecast[key], abs_tol=0.00500001
+            )):
+                result.errors.append(f"{label} 的 {key} 与样本复算不符")
+
+
+CONTROLLING_ROLES = {"actual_controller", "controlling_shareholder"}
+INSIDER_ROLES = CONTROLLING_ROLES | {
+    "director", "independent_director", "supervisor", "executive", "acting_in_concert", "related_party",
+}
+
+
+def governance_screen(pack: dict) -> tuple[str, list[dict]]:
+    """Evaluate only classified, executed active trades in the validated window."""
+    coverage = pack.get("insider_coverage") or {}
+    if coverage.get("status") != "complete":
+        return "undetermined", []
+    trades = [
+        item for item in pack["insider_transactions"]
+        if item["status"] in {"completed", "executed"} and item["nature"] == "active"
+        and coverage["start_date"] <= (item.get("executed_from") or item["executed_at"])[:10]
+        and item["executed_at"][:10] <= coverage["end_date"]
+    ]
+    parent = [item for item in trades if item["role"] in CONTROLLING_ROLES]
+    for grouping in (parent, trades):
+        if grouping and all(item["action"] == "decrease" for item in grouping):
+            return "exclude", grouping
+    return "not_triggered", []
 
 def _fact_has_financial_provenance(
     fact_id: str,
@@ -159,8 +287,17 @@ def _fact_has_financial_provenance(
         return False
     stack.add(fact_id)
     fact = fact_index.get(fact_id, {})
-    if _source_has_financial_skill(fact.get("source_ids", []), source_index):
-        return True
+    if fact.get("status") == "reported":
+        source_field = fact.get("source_field")
+        for source_id in fact.get("source_ids") or []:
+            source = source_index.get(source_id, {})
+            coverage = source.get("coverage")
+            if (source.get("type") in FINANCIAL_SOURCE_TYPES and isinstance(coverage, list)
+                    and source_field and source_field in coverage):
+                return True
+        return False
+    if fact.get("status") != "calculated":
+        return False
     calculation = fact.get("calculation")
     if not isinstance(calculation, dict):
         return False
@@ -185,6 +322,15 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
     if not isinstance(research, dict):
         result.errors.append("research 必须是对象")
         research = {}
+    mode = research.get("delivery_mode", "archive")
+    if mode not in DELIVERY_MODES:
+        result.errors.append("research.delivery_mode 须为 complete、limited 或 archive")
+    if mode == "limited":
+        limitations = research.get("limitations")
+        if not isinstance(limitations, list) or not limitations or any(
+            not isinstance(item, str) or not item.strip() for item in limitations
+        ):
+            result.errors.append("受限研究须记录至少一项证据缺口及其影响")
     for key in (
         "company_name",
         "ticker",
@@ -198,7 +344,12 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
     as_of_date = parse_iso_date(research.get("as_of_date"), "research.as_of_date", result)
     financials_through = parse_iso_date(
         research.get("financials_through"), "research.financials_through", result
-    )
+    ) if mode != "limited" or research.get("financials_through") is not None else None
+    listed_at = None
+    if research.get("listed_at") is not None:
+        listed_at = parse_iso_date(research["listed_at"], "research.listed_at", result)
+        if listed_at and as_of_date and listed_at > as_of_date:
+            result.errors.append("上市日期不能晚于研究基准日")
     if as_of_date and financials_through and financials_through > as_of_date:
         result.errors.append("financials_through 不能晚于 as_of_date")
     market_data_as_of_value = research.get("market_data_as_of")
@@ -216,7 +367,7 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
                 result.errors.append(f"来源 {source_id} 缺少 {key}")
         if source.get("type") == "financial_skill":
             parse_iso_datetime(source.get("queried_at"), f"来源 {source_id}.queried_at", result)
-            if not source.get("coverage"):
+            if not isinstance(source.get("coverage"), list) or not source["coverage"]:
                 result.errors.append(f"金融 Skill 来源 {source_id} 缺少 coverage 字段说明")
         published_at_value = source.get("published_at")
         if published_at_value:
@@ -242,8 +393,7 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
             result.errors.append(f"{label}.confidence 无效：{confidence!r}")
         _validate_source_refs(fact, label, set(source_index), result)
         if status in {"reported", "calculated"}:
-            value = fact.get("value")
-            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            if not finite_number(fact.get("value")):
                 result.errors.append(f"{label} 的有效数值必须是有限数字")
         elif fact.get("value") is not None:
             result.errors.append(f"{label} 状态为 {status} 时 value 必须为 null")
@@ -297,32 +447,41 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
         }
     )
     if len(fiscal_years) < 3:
-        result.errors.append("完整财年趋势少于 3 年")
+        recent_listing = listed_at and as_of_date and listed_at > _years_before(as_of_date, 3)
+        if mode == "limited":
+            result.warnings.append("完整财年趋势少于 3 年，须披露实际覆盖及原因")
+        elif recent_listing and research.get("financial_history_note") and fiscal_years:
+            result.warnings.append("上市不足 3 年，按可核验的实际完整财年交付")
+        else:
+            result.errors.append("完整财年趋势少于 3 年")
     elif len(fiscal_years) > 5:
         result.warnings.append("事实包包含超过 5 个完整财年；报告默认只展示最近 5 年")
 
-    fact_by_metric_period = {
-        (fact.get("metric"), fact.get("period")): (fact_id, fact)
-        for fact_id, fact in fact_index.items()
-        if fact.get("category") == "financial" and fact.get("period_type") == "FY"
-    }
+    annual_records = list(_annual_financial_facts(fact_index.values()))
+    counts = Counter((fact["metric"], fact["period"]) for fact in annual_records)
+    for (metric, period), count in counts.items():
+        if count > 1:
+            result.errors.append(f"{period} 的 {metric} 存在多个有效版本，请选定同口径记录")
+    fact_by_metric_period = {(fact["metric"], fact["period"]): fact for fact in annual_records}
     for period in fiscal_years[-5:]:
         for metric in REQUIRED_TREND_METRICS:
             entry = fact_by_metric_period.get((metric, period))
             if not entry:
-                result.errors.append(f"{period} 缺少必需趋势字段 {metric} 的事实记录")
+                messages = result.warnings if mode == "limited" else result.errors
+                messages.append(f"{period} 缺少必需趋势字段 {metric} 的事实记录")
                 continue
-            fact_id, fact = entry
+            fact = entry
+            fact_id = fact["id"]
             if fact.get("status") in {"missing", "not_applicable"}:
                 result.warnings.append(
                     f"{period} 的 {metric} 标记为 {fact.get('status')}，报告须披露缺口或不适用原因"
                 )
-            elif not _fact_has_financial_provenance(
-                fact_id, fact_index, source_index
-            ):
+            elif not _fact_has_financial_provenance(fact_id, fact_index, source_index):
                 result.errors.append(
-                    f"{period} 的 {metric} 未追溯到 financial_skill 类型来源"
+                    f"{period} 的 {metric} 未追溯到 financial_skill 实际覆盖的字段"
                 )
+            elif fact.get("status") == "calculated":
+                _validate_derived_financial(fact, fact_index, result)
 
     product_index = _unique_index(pack.get("products"), "products", result)
     for product_id, product in product_index.items():
@@ -333,7 +492,7 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
         _validate_source_refs(product, label, set(source_index), result)
         if product.get("status") == "confirmed" and not product.get("source_ids"):
             result.errors.append(f"{label} 被标为 confirmed 但没有来源")
-    if not product_index:
+    if not product_index and mode != "limited":
         result.errors.append("事实包至少需要一项具体产品或服务记录")
 
     relationship_index = _unique_index(pack.get("relationships"), "relationships", result)
@@ -365,27 +524,79 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
             if not transaction.get(key):
                 result.errors.append(f"{label} 缺少 {key}")
         _validate_source_refs(transaction, label, set(source_index), result)
-        if not transaction.get("source_ids"):
+        if not any(source_index.get(ref, {}).get("type") in FILING_SOURCE_TYPES
+                   for ref in transaction.get("source_ids") or [] if isinstance(ref, str)):
             result.errors.append(f"{label} 没有原始公告来源")
+        dates = {key: _schema_date(transaction, key, label, as_of_date, result) for key in
+                 ("plan_announced_at", "disclosed_at", "executed_from", "executed_at")}
+        trade_date = transaction.get("trade_date")
+        if mode == "archive" and isinstance(trade_date, str):
+            # Archived reports may record ranges or month precision in a display field.
+            for value in re.findall(r"\d{4}-\d{2}(?:-\d{2})?", trade_date):
+                _schema_date({"trade_date": value if len(value) == 10 else value + "-01"},
+                             "trade_date", label, as_of_date, result)
+        elif trade_date is not None:
+            _schema_date(transaction, "trade_date", label, as_of_date, result)
+        if mode in {"complete", "limited"}:
+            if transaction.get("role") not in INSIDER_ROLES:
+                result.errors.append(f"{label} 缺少可判定的交易主体身份")
+            if transaction.get("nature") not in {"active", "other", "unknown"}:
+                result.errors.append(f"{label} 缺少主动交易分类")
+            if transaction.get("status") not in {"planned", "executed", "completed", "cancelled"}:
+                result.errors.append(f"{label} 的交易执行状态无效")
+            if transaction.get("nature") == "active" and transaction.get("status") in {"completed", "executed"}:
+                if transaction.get("action") not in {"increase", "decrease"}:
+                    result.errors.append(f"{label} 缺少实际主动交易方向")
+                if not transaction.get("executed_at") or not transaction.get("disclosed_at"):
+                    result.errors.append(f"{label} 须登记实际成交日和披露日")
+                if dates["executed_at"] and dates["disclosed_at"] and dates["executed_at"] > dates["disclosed_at"]:
+                    result.errors.append(f"{label} 的成交披露日不能早于实际成交")
+                if dates["executed_from"] and dates["executed_at"] and dates["executed_from"] > dates["executed_at"]:
+                    result.errors.append(f"{label} 的成交起日不能晚于实际成交终日")
+                if type(transaction.get("shares")) is not int or transaction["shares"] <= 0:
+                    result.errors.append(f"{label} 须登记实际成交股数")
 
     coverage = pack.get("insider_coverage")
     if not isinstance(coverage, dict):
         result.errors.append("insider_coverage 必须是对象")
     else:
-        start = parse_iso_date(coverage.get("start_date"), "insider_coverage.start_date", result)
-        end = parse_iso_date(coverage.get("end_date"), "insider_coverage.end_date", result)
+        status = coverage.get("status", "complete" if mode == "archive" else None)
+        if status not in {"complete", "limited"}:
+            result.errors.append("增减持检索须声明覆盖充分或受限")
+        start = _schema_date(coverage, "start_date", "insider_coverage", as_of_date, result)
+        end = _schema_date(coverage, "end_date", "insider_coverage", as_of_date, result)
         if start and end:
             if end < start:
                 result.errors.append("insider_coverage.end_date 不能早于 start_date")
-            elif (end - start).days < 365 * 3 - 1:
-                result.errors.append("高管及实控人增减持检索覆盖不足 3 年")
-            if as_of_date and end > as_of_date:
-                result.errors.append("insider_coverage.end_date 不能晚于研究基准日")
         _validate_source_refs(coverage, "insider_coverage", set(source_index), result)
-        if not coverage.get("source_ids"):
-            result.errors.append("insider_coverage 必须记录已检索的原始来源")
-        if not insider_index and not coverage.get("no_records_statement"):
-            result.errors.append("未发现增减持记录时必须填写 no_records_statement")
+        if status == "complete":
+            if not start or not end:
+                result.errors.append("增减持完整覆盖须记录实际检索起止日")
+            elif as_of_date:
+                earliest_required = max(_years_before(as_of_date, 3), listed_at or date.min)
+                if start > earliest_required:
+                    message = "高管及实控人增减持检索覆盖不足 3 年"
+                    if earliest_required == listed_at:
+                        message = "增减持检索未覆盖上市以来的记录"
+                    result.errors.append(message)
+                if end < as_of_date:
+                    result.errors.append("增减持检索未覆盖至研究基准日")
+            if not any(source_index.get(ref, {}).get("type") in FILING_SOURCE_TYPES
+                       for ref in coverage.get("source_ids") or [] if isinstance(ref, str)):
+                result.errors.append("insider_coverage 必须记录已检索的原始来源")
+            if not insider_index and not coverage.get("no_records_statement"):
+                result.errors.append("未发现增减持记录时必须填写 no_records_statement")
+            if mode != "archive" and any(item.get("nature") == "unknown" for item in insider_index.values()):
+                result.errors.append("有交易性质尚未查明时须声明增减持覆盖受限")
+            if mode != "archive" and start and any(
+                item.get("nature") == "active" and isinstance(item.get("executed_from"), str)
+                and isinstance(item.get("executed_at"), str)
+                and item["executed_from"][:10] < start.isoformat() <= item["executed_at"][:10]
+                for item in insider_index.values()
+            ):
+                result.errors.append("主动成交区间跨越观察期起点，请取得窗口内成交明细或声明覆盖受限")
+        elif status == "limited" and not coverage.get("limitation"):
+            result.errors.append("增减持覆盖受限时须说明证据缺口")
 
     assumption_index = _unique_index(pack.get("assumptions"), "assumptions", result)
     for assumption_id, assumption in assumption_index.items():
@@ -413,19 +624,90 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
                     f"未解决的数据冲突：{conflict.get('topic', position)}；受影响结论必须暂停"
                 )
 
+    _validate_forecasts(pack, source_index, as_of_date, result, archived=mode == "archive")
+    if mode in {"complete", "limited"}:
+        try:
+            assess_price(pack)
+        except (ValueError, TypeError) as error:
+            result.errors.append(f"价格结论：{error}")
     return result
 
 
-def _financial_fact_map(pack: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
-    return {
-        (fact["metric"], fact["period"]): fact
-        for fact in pack.get("facts", [])
-        if isinstance(fact, dict)
-        and fact.get("category") == "financial"
-        and fact.get("period_type") == "FY"
-        and fact.get("status") in {"reported", "calculated"}
-        and isinstance(fact.get("value"), (int, float))
-    }
+def _annual_financial_facts(facts):
+    for fact in facts:
+        if (isinstance(fact, dict) and fact.get("category") == "financial"
+                and fact.get("period_type") == "FY"
+                and isinstance(fact.get("metric"), str) and isinstance(fact.get("period"), str)):
+            yield fact
+
+
+AMOUNT_SCALES = {"unit": 1, "thousand": 1_000, "million": 1_000_000,
+                 "billion": 1_000_000_000, "wan": 10_000, "yi": 100_000_000,
+                 "100million": 100_000_000}
+FINANCIAL_CALCULATIONS = {
+    "gross_margin": ("毛利率", ("gross_profit", "revenue"), "gross_profit / revenue"),
+    "net_margin": ("净利率", ("net_profit_parent", "revenue"), "net_profit_parent / revenue"),
+    "debt_to_assets": ("资产负债率", ("total_liabilities", "total_assets"), "total_liabilities / total_assets"),
+    "roe": ("ROE（净资产收益率）", ("net_profit_parent", "equity_parent", "equity_parent"),
+            "net_profit_parent / ((equity_parent_t + equity_parent_t-1) / 2)"),
+    "revenue_yoy": ("营业收入同比增速", ("revenue", "revenue"), "revenue_t / revenue_t-1 - 1"),
+    "adjusted_net_profit_yoy": ("扣非净利润同比增速", ("adjusted_net_profit", "adjusted_net_profit"),
+                               "adjusted_net_profit_t / adjusted_net_profit_t-1 - 1"),
+}
+
+
+def _compatible_amounts(inputs: list[dict]) -> list[float]:
+    currencies, values = set(), []
+    for fact in inputs:
+        match = re.fullmatch(r"([A-Z]{3})(?:_([a-z0-9]+))?", str(fact.get("unit")))
+        if not match or (match[2] or "unit") not in AMOUNT_SCALES:
+            raise ValueError(f"{fact['id']} 的金额单位无法归一")
+        if not finite_number(fact.get("value")):
+            raise ValueError(f"{fact['id']} 缺少可计算金额")
+        currencies.add(match[1])
+        amount = fact["value"] * AMOUNT_SCALES[match[2] or "unit"]
+        if not finite_number(amount):
+            raise ValueError(f"{fact['id']} 的标准化金额超出范围")
+        values.append(float(amount))
+    if len(currencies) != 1:
+        raise ValueError("计算输入的币种不一致")
+    for key in ("scope", "accounting_standard", "comparison_basis"):
+        if len({str(fact[key]) for fact in inputs if fact.get(key)}) > 1:
+            raise ValueError(f"计算输入的 {key} 不一致")
+    return values
+
+
+def _calculate_financial(metric: str, inputs: list[dict]) -> float | None:
+    numerator, denominator, *previous = _compatible_amounts(inputs)
+    if metric == "roe":
+        denominator = denominator / 2 + previous[0] / 2
+    if denominator == 0:
+        return None
+    result = numerator / denominator
+    return result - 1 if metric.endswith("_yoy") else result
+
+
+def _validate_derived_financial(fact: dict, index: dict[str, dict], result: ValidationResult) -> None:
+    metric = fact.get("metric")
+    spec = FINANCIAL_CALCULATIONS.get(metric)
+    calculation = fact.get("calculation")
+    if spec is None or not isinstance(calculation, dict):
+        return
+    ids = calculation.get("input_fact_ids")
+    if not isinstance(ids, list) or any(not isinstance(value, str) or value not in index for value in ids):
+        return
+    inputs = [index[value] for value in ids]
+    if tuple(item.get("metric") for item in inputs) != spec[1]:
+        return  # Alternate derivations retain evidence checks and are reviewed against their stated formula.
+    try:
+        expected = _calculate_financial(metric, inputs)
+    except ValueError as error:
+        result.errors.append(f"{fact['id']} 无法复算：{error}")
+        return
+    if expected is None or not finite_number(fact.get("value")) or not math.isclose(
+        expected, fact["value"], rel_tol=1e-6, abs_tol=5e-5
+    ):
+        result.errors.append(f"{fact['id']} 与统一口径复算的结果不一致")
 
 
 def _derived_fact(
@@ -475,106 +757,39 @@ def _derived_fact(
 
 
 def derive_financial_metrics(pack: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-    """Return a copy-like updated pack and a list describing derived metrics."""
+    """Return a derived copy. Ambiguous facts must be resolved before calculation."""
     data = json.loads(json.dumps(pack, ensure_ascii=False))
     facts = data.setdefault("facts", [])
-    fact_map = _financial_fact_map(data)
-    existing = {(fact.get("metric"), fact.get("period")) for fact in facts}
-    periods = sorted(
-        period for metric, period in fact_map if metric == "revenue"
-    )
-    changes: list[str] = []
+    fact_map = {}
+    for fact in _annual_financial_facts(facts):
+        key = fact["metric"], fact["period"]
+        if key in fact_map:
+            raise ValueError(f"{key[1]} 的 {key[0]} 存在多个版本，请选定同口径记录")
+        fact_map[key] = fact
 
-    def add_ratio(
-        period: str,
-        metric: str,
-        label: str,
-        numerator_metric: str,
-        denominator_metric: str,
-        formula: str,
-    ) -> None:
-        if (metric, period) in existing:
-            return
-        numerator = fact_map.get((numerator_metric, period))
-        denominator = fact_map.get((denominator_metric, period))
-        if not numerator or not denominator or denominator["value"] == 0:
-            return
-        derived = _derived_fact(
-            metric,
-            label,
-            period,
-            numerator["value"] / denominator["value"],
-            "ratio",
-            formula,
-            [numerator, denominator],
-        )
-        facts.append(derived)
-        fact_map[(metric, period)] = derived
-        existing.add((metric, period))
-        changes.append(f"{period}:{metric}")
-
+    periods = sorted(period for metric, period in fact_map if metric == "revenue")
+    changes = []
     for period in periods:
-        add_ratio(period, "gross_margin", "毛利率", "gross_profit", "revenue", "gross_profit / revenue")
-        add_ratio(period, "net_margin", "净利率", "net_profit_parent", "revenue", "net_profit_parent / revenue")
-        add_ratio(period, "debt_to_assets", "资产负债率", "total_liabilities", "total_assets", "total_liabilities / total_assets")
-
-        if ("roe", period) not in existing:
-            equity = fact_map.get(("equity_parent", period))
-            profit = fact_map.get(("net_profit_parent", period))
-            previous_period = None
-            match = re.fullmatch(r"FY(\d{4})", period)
-            if match:
-                previous_period = f"FY{int(match.group(1)) - 1}"
-            previous_equity = (
-                fact_map.get(("equity_parent", previous_period)) if previous_period else None
-            )
-            if equity and previous_equity and profit:
-                average_equity = (equity["value"] + previous_equity["value"]) / 2
-                if average_equity != 0:
-                    derived = _derived_fact(
-                        "roe",
-                        "ROE（净资产收益率）",
-                        period,
-                        profit["value"] / average_equity,
-                        "ratio",
-                        "net_profit_parent / ((equity_parent_t + equity_parent_t-1) / 2)",
-                        [profit, equity, previous_equity],
-                    )
-                    facts.append(derived)
-                    fact_map[("roe", period)] = derived
-                    existing.add(("roe", period))
-                    changes.append(f"{period}:roe")
-
-    for metric, label in (
-        ("revenue", "营业收入同比增速"),
-        ("adjusted_net_profit", "扣非净利润同比增速"),
-    ):
-        for period in periods:
-            match = re.fullmatch(r"FY(\d{4})", period)
-            if not match:
+        match = re.fullmatch(r"FY(\d{4})", period)
+        prior = f"FY{int(match[1]) - 1}" if match else None
+        for metric, (label, series, formula) in FINANCIAL_CALCULATIONS.items():
+            if (metric, period) in fact_map:
                 continue
-            growth_metric = f"{metric}_yoy"
-            if (growth_metric, period) in existing:
+            keys = [(name, period) for name in series]
+            if metric == "roe" or metric.endswith("_yoy"):
+                keys[-1] = series[-1], prior
+            if not all(key in fact_map for key in keys):
                 continue
-            previous_period = f"FY{int(match.group(1)) - 1}"
-            current = fact_map.get((metric, period))
-            previous = fact_map.get((metric, previous_period))
-            if not current or not previous or previous["value"] == 0:
+            inputs = [fact_map[key] for key in keys]
+            if not all(fact.get("status") in {"reported", "calculated"} for fact in inputs):
                 continue
-            derived = _derived_fact(
-                growth_metric,
-                label,
-                period,
-                current["value"] / previous["value"] - 1,
-                "ratio",
-                f"{metric}_t / {metric}_t-1 - 1",
-                [current, previous],
-            )
+            ratio = _calculate_financial(metric, inputs)
+            if ratio is None:
+                continue
+            derived = _derived_fact(metric, label, period, ratio, "ratio", formula, inputs)
             facts.append(derived)
-            fact_map[(growth_metric, period)] = derived
-            existing.add((growth_metric, period))
-            changes.append(f"{period}:{growth_metric}")
-
+            fact_map[(metric, period)] = derived
+            changes.append(f"{period}:{metric}")
     return data, changes
 
 
@@ -584,6 +799,9 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     if pack_result.errors:
         result.errors.append("事实包自身未通过校验，不能作为报告证据底稿")
         result.errors.extend(f"事实包：{error}" for error in pack_result.errors)
+        return result
+    result.warnings.extend(pack_result.warnings)
+    mode = pack["research"].get("delivery_mode", "archive")
 
     expected_chapters = (
         "一、公司如何赚钱",
@@ -597,31 +815,39 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         "九、结论与跟踪清单",
         "来源附录",
     )
-    for chapter in expected_chapters:
-        if chapter not in report_text:
-            result.errors.append(f"报告缺少章节：{chapter}")
-
     buffett_title = "十、巴菲特十二条准则速览"
     questions_title = "十一、理解检验：五个关键问题"
     legacy_questions_title = "十、理解检验：五个关键问题"
-    conclusion_title = "最终结论：当前价格是否具备吸引力"
+    conclusion_title = PRICE_CONCLUSION
     chapter_headings = list(
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
     chapter_titles = [heading[1] for heading in chapter_headings]
+    required = ("来源附录",) if mode == "limited" else expected_chapters
+    for chapter in required:
+        if chapter not in chapter_titles:
+            result.errors.append(f"报告缺少章节：{chapter}")
+    if mode != "archive":
+        official_order = (*expected_chapters[:-1], buffett_title, questions_title, "来源附录", conclusion_title)
+        present = [title for title in chapter_titles if title in official_order]
+        if present != [title for title in official_order if title in present]:
+            result.errors.append("报告章节必须按规范顺序编排且不能重复")
+        _validate_report_blocks(report_text, pack, chapter_headings, result)
     numbered_items = re.compile(r"^ {0,3}([0-9]{1,9})[.)][ \t]+\S", re.MULTILINE)
     if (
-        legacy_questions_title in chapter_titles
+        mode == "archive"
+        and legacy_questions_title in chapter_titles
         and buffett_title not in chapter_titles
         and questions_title not in chapter_titles
     ):
         questions_title = legacy_questions_title
     elif buffett_title not in chapter_titles:
-        result.errors.append(f"报告缺少章节：{buffett_title}")
+        if mode != "limited":
+            result.errors.append(f"报告缺少章节：{buffett_title}")
     else:
         buffett_index = chapter_titles.index(buffett_title)
         neighbors = chapter_titles[max(0, buffett_index - 1) : buffett_index + 2]
-        if neighbors != ["九、结论与跟踪清单", buffett_title, questions_title]:
+        if mode != "limited" and neighbors != ["九、结论与跟踪清单", buffett_title, questions_title]:
             result.errors.append("巴菲特准则章必须位于结论与理解检验之间")
         next_index = buffett_index + 1
         buffett_end = (
@@ -636,7 +862,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         None,
     )
     if questions_index is None:
-        result.errors.append(f"报告缺少章节：{questions_title}")
+        if mode != "limited":
+            result.errors.append(f"报告缺少章节：{questions_title}")
     else:
         following = chapter_headings[questions_index + 1 :]
         if not following or following[0][1] != "来源附录":
@@ -656,10 +883,12 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append("价格吸引力结论必须位于来源附录之后并作为报告末节")
         elif not report_text[chapter_headings[conclusion_index].end() :].strip():
             result.errors.append("价格吸引力结论缺少明确判断及依据")
+    elif mode != "archive":
+        result.errors.append(f"报告缺少末节：{conclusion_title}")
     elif questions_title != legacy_questions_title:
         result.warnings.append(f"报告缺少末节：{conclusion_title}。新版报告须给出判断及依据")
 
-    if "研究日期" not in report_text or "最新财报期间" not in report_text:
+    if mode == "archive" and ("研究日期" not in report_text or "最新财报期间" not in report_text):
         result.errors.append("报告前置说明缺少研究日期或最新财报期间")
 
     known_ids = {
@@ -691,7 +920,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             and fact.get("metric") == "revenue"
         }
     )[-5:]
-    if len(fiscal_years) >= 3:
+    if mode == "archive" and len(fiscal_years) >= 3:
         for period in fiscal_years:
             if period not in report_text and period.removeprefix("FY") not in report_text:
                 result.errors.append(f"报告未展示事实包中的完整财年：{period}")
@@ -707,7 +936,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         "cfi": ("投资活动现金流", ("投资活动现金流", "投资现金流量净额")),
         "cff": ("筹资活动现金流", ("筹资活动现金流", "筹资现金流量净额")),
     }
-    for metric, (label, aliases) in required_labels.items():
+    for metric, (label, aliases) in (required_labels.items() if mode == "archive" else []):
         metric_fact_ids = {
             fact.get("id")
             for fact in pack.get("facts", [])
@@ -724,7 +953,6 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
                 f"报告未用 [F:事实ID] 引用 {label} 的全部年度事实：{', '.join(sorted(uncited))}"
             )
 
-    products = pack.get("products", [])
     uncited_products = known_ids["P"] - cited_ids["P"]
     if uncited_products:
         result.errors.append(
@@ -744,7 +972,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append(
                 "报告未引用全部增减持记录：" + ", ".join(sorted(uncited_transactions))
             )
-    elif "未发现" not in report_text and "无记录" not in report_text:
+    elif mode == "archive" and "未发现" not in report_text and "无记录" not in report_text:
         result.errors.append("事实包无增减持记录，报告必须说明检索后未发现记录及限制")
 
     unresolved_conflicts = [
@@ -762,6 +990,44 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         result.warnings.append("报告未使用 [S:来源ID] 标签；来源附录的机器校验能力有限")
 
     return result
+
+
+def _validate_report_blocks(report, pack, headings, result):
+    titles = [heading[1] for heading in headings]
+    first_chapter = next((heading.start() for heading in headings
+                          if heading[1] == "来源附录" or re.match(r"[一二三四五六七八九十]+、", heading[1])), len(report))
+    introductory = report[:first_chapter]
+    if report.count(RESEARCH_SCOPE) != 1 or not re.search(
+        rf"^{re.escape(RESEARCH_SCOPE)}[ \t]*$", introductory, re.MULTILINE
+    ):
+        result.errors.append("报告开头须使用独立的 {{research_scope}} 生成研究口径")
+    if re.search(r"(?:研究日期|最新财报期间|行情时点|行情截至|当前价格|现价)[ \t*]*[：:]",
+                 introductory):
+        result.errors.append("开头的行情和研究时点由 {{research_scope}} 生成，避免手动填写重复值")
+    for block, chapter in REPORT_BLOCKS.items():
+        marker = "{{" + block + "}}"
+        required = chapter in titles or block == "price_conclusion"
+        required = required or (block == "financial_summary" and any(_annual_financial_facts(pack["facts"])))
+        required = required or (block == "valuation_summary" and pack.get("valuation") is not None)
+        required = required or (block == "governance_conclusion" and governance_screen(pack)[0] == "exclude")
+        candidates = list(re.finditer(rf"^\s*{re.escape(marker)}[ \t]*$", report, re.MULTILINE))
+        if len(candidates) != int(required) or report.count(marker) != int(required):
+            result.errors.append(f"{chapter} 的 {marker} 与实际交付内容不匹配")
+            continue
+        if not required:
+            continue
+        if chapter not in titles:
+            result.errors.append(f"报告缺少生成内容所属章节：{chapter}")
+            continue
+        index = titles.index(chapter)
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+        body = report[headings[index].end():end].strip()
+        if not headings[index].end() <= candidates[0].end() <= end:
+            result.errors.append(f"{marker} 须位于{chapter}")
+        if block == "price_conclusion" and body != marker:
+            result.errors.append("最终价格结论由结构化底稿生成，正文末节只放对应标记")
+        if block == "governance_conclusion" and not body.startswith(marker):
+            result.errors.append("增减持判断须位于结论章首行")
 
 
 def format_result(result: ValidationResult) -> str:

@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""Build an offline HTML report from validated Markdown and its structured fact pack."""
+
+from __future__ import annotations
+
+import argparse
+from html import escape
+from html.parser import HTMLParser
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from research_core import (
+    AMOUNT_SCALES, RESEARCH_SCOPE, REQUIRED_TREND_METRICS,
+    format_result, governance_screen, load_json, validate_report,
+)
+from valuation import SCENARIOS, VERDICTS, PriceAssessment, assess_price
+
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+METRICS = dict(zip(REQUIRED_TREND_METRICS, (
+    "营收", "毛利率", "净利率", "净资产收益率", "资产负债率", "扣非或当地可比利润",
+    "经营活动现金流", "投资活动现金流", "筹资活动现金流",
+)))
+METRICS["net_profit_parent"] = "归母净利润"
+METRICS["revenue_yoy"] = "营收同比"
+METRICS["adjusted_net_profit_yoy"] = "扣非或当地可比利润同比"
+CURRENCIES = {"CNY": "人民币", "HKD": "港元", "USD": "美元", "EUR": "欧元", "GBP": "英镑", "JPY": "日元"}
+SECURITY_LABELS = {"ordinary": "普通股", "common": "普通股", "ADR": "美国存托凭证（ADR）"}
+UNIT_LABELS = {"unit": "", "thousand": "千", "million": "百万", "billion": "十亿",
+               "wan": "万", "yi": "亿", "100million": "亿"}
+GOVERNANCE = {
+    "exclude": "投资结论：不考虑",
+    "not_triggered": "增减持筛选：未触发不考虑规则",
+    "undetermined": "增减持筛选无法判断",
+}
+
+
+def _number(value: float) -> str:
+    if value == 0:
+        return "0"
+    text = f"{value:,.2f}".rstrip("0").rstrip(".")
+    return text if text not in {"0", "-0"} else f"{value:.5g}"
+
+
+def _percent(value: float) -> str:
+    return f"{_number(value * 100)}%"
+
+
+def _unit_label(unit: str) -> str:
+    currency, _, scale = unit.partition("_")
+    label = CURRENCIES.get(currency)
+    if not label or (scale or "unit") not in UNIT_LABELS:
+        return unit
+    return f"{UNIT_LABELS[scale or 'unit']}{label}"
+
+
+def _fiscal_label(period: str) -> str:
+    return f"{period[2:]} 财年" if period.startswith("FY") else period
+
+def _cell(label: str, value: str) -> str:
+    return f"<tr><th scope=\"row\">{escape(label)}</th><td>{escape(value)}</td></tr>"
+
+
+def _bar_chart(title: str, unit: str, rows: list[tuple[str, float]], caption: str) -> str:
+    low = min(0.0, *(value for _, value in rows))
+    high = max(0.0, *(value for _, value in rows))
+    span = high - low or 1
+    baseline = -low / span * 100
+    bars = []
+    for label, value in rows:
+        end = (value - low) / span * 100
+        left, width = min(baseline, end), abs(end - baseline)
+        reference = {"当前价格": "price", "最高观察价": "ceiling"}.get(label, "scenario")
+        bars.append(
+            f'<li><span>{escape(label)}</span>'
+            f'<span class="track" aria-hidden="true" style="--zero:{baseline:.6f}%">'
+            f'<span class="bar" data-reference="{reference}" '
+            f'style="--left:{left:.6f}%;--width:{width:.6f}%"></span></span>'
+            f'<span class="chart-value">{escape(_number(value))}</span></li>'
+        )
+    return (
+        f'<figure class="data-chart"><figcaption><strong>{escape(title)}</strong>'
+        f'<span class="chart-unit">{escape(unit)}</span></figcaption>'
+        '<ul class="bars">' + "".join(bars) + '</ul>'
+        f'<div class="chart-scale" aria-hidden="true"><span>'
+        f'<small>{_number(low)}</small><small>{_number(high)}</small></span></div>'
+        f'<p class="chart-source">{escape(caption)}</p></figure>'
+    )
+
+
+def _governance(pack: dict) -> str:
+    outcome, records = governance_screen(pack)
+    coverage = pack["insider_coverage"]
+    heading = f'<p class="verdict"><strong>{GOVERNANCE[outcome]}</strong></p>'
+    if records:
+        evidence = "".join(
+            f"<li>{escape(item['person'])}，{escape(item['executed_at'])}，"
+            f"{item['shares']:,} 股。 {escape(' '.join('[S:' + ref + ']' for ref in item['source_ids']))}</li>"
+            for item in records
+        )
+        return heading + f"<ul>{evidence}</ul>"
+    detail = coverage.get("limitation") if outcome == "undetermined" else coverage.get("no_records_statement")
+    return heading + (f"<p>{escape(detail)}</p>" if detail else "")
+
+
+def _scope(pack: dict, assessment: PriceAssessment) -> str:
+    research = pack["research"]
+    share_class = research.get("security_class") or "股份类别未核验"
+    price = ("未取得" if assessment.quote is None
+             else f"{_number(assessment.quote)} {_unit_label(assessment.currency)}／股")
+    fields = (
+        ("研究日期", research.get("as_of_time") or research["as_of_date"]),
+        ("证券", f'{research["ticker"]} · {research["exchange"]} · {SECURITY_LABELS.get(share_class, share_class)}'),
+        ("最新财报期间", research.get("financials_through") or "未取得"),
+        ("财务报告币种", _unit_label(research["currency"])),
+        ("行情时点", assessment.quote_at or "未取得"),
+        ("当前价格", price),
+    )
+    terms = "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in fields)
+    return f'<dl class="report-scope" aria-label="研究口径">{terms}</dl>'
+
+
+def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, currency: str) -> str:
+    scenario = valuation["scenarios"][key]
+    result = assessment.scenarios[key]
+    rows = "".join(
+        f'<tr><th scope="row">{years:.10g}</th><td>{_number(cash_flow)}</td><td>{_number(present)}</td></tr>'
+        for years, cash_flow, present in result.periods
+    )
+    terminal = scenario["terminal"]
+    if terminal["type"] == "perpetuity":
+        info = f'永续增速 {_percent(terminal["growth_rate"])}，首期现金流 {_number(terminal["next_cash_flow"])}'
+    else:
+        info = "现值来自各预测期现金流，清算或复原现金流已列入预测期"
+    bridge = [
+        _cell("终值", _number(result.terminal_value)),
+        _cell("终值现值", _number(result.terminal_present_value)),
+        _cell("现金流合计现值", _number(result.operating_present_value)),
+    ]
+    if result.operating_present_value > 0:
+        bridge.append(_cell("终值现值占比", _percent(result.terminal_present_value / result.operating_present_value)))
+    for item in scenario["equity_adjustments"]:
+        bridge.append(_cell(item["name"] + "（" + item["basis"] + "）", _number(item["amount"])))
+    bridge.append(_cell("普通股权益价值", _number(result.equity_value)))
+    bridge.append(_cell("每股价值", _number(result.per_share)))
+    change = assessment.change(key)
+    if change is not None:
+        bridge.append(_cell("每股价值较现价", _percent(change)))
+    return (
+        f'<details><summary>{SCENARIOS[key]}情景逐期折现和权益桥接</summary><p>{info}。</p>'
+        '<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th>'
+        f'<th scope="col">自由现金流（{currency}）</th><th scope="col">现金流现值（{currency}）</th>'
+        f'</tr></thead><tbody>{rows}</tbody></table></div>'
+        f'<div class="table-scroll" tabindex="0"><table><tbody>{"".join(bridge)}</tbody></table></div></details>'
+    )
+
+def _valuation(assessment: PriceAssessment, pack: dict) -> str:
+    if not assessment.values:
+        return "<p>自由现金流估值缺失，暂不输出数值。</p>"
+    currency = _unit_label(assessment.currency)
+    valuation = pack["valuation"]
+    method = {"fcff": "企业自由现金流折现", "fcfe": "股权自由现金流折现"}[valuation["method"]]
+    rows = "".join(
+        f'<tr><th scope="row">{label}</th>'
+        f'<td>{_percent(valuation["scenarios"][key]["discount_rate"])}</td>'
+        f'<td>{_number(valuation["scenarios"][key]["shares"])}</td>'
+        f'<td>{_number(assessment.values[key])}</td></tr>'
+        for key, label in SCENARIOS.items()
+    )
+    basis = escape(valuation["margin_basis"])
+    details = "".join(_discount_details(key, assessment, valuation, currency) for key in SCENARIOS)
+    return (
+        f'<p>{method}。估值基准日 {assessment.valuation_date}。</p>'
+        '<div class="table-scroll" tabindex="0"><table><thead><tr>'
+        f'<th scope="col">情景</th><th scope="col">折现率</th><th scope="col">普通股数</th>'
+        f'<th scope="col">每股价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
+        f'<p>安全边际采用{SCENARIOS[assessment.benchmark]}情景，要求折价 '
+        f'{_percent(assessment.discount)}。{basis}</p>{details}'
+    )
+
+
+def _price(pack: dict, assessment: PriceAssessment) -> str:
+    verdict = VERDICTS[assessment.verdict]
+    outcome, _ = governance_screen(pack)
+    content = f'<p class="verdict"><strong>价格判断：{verdict}</strong></p><p>{escape(assessment.reason)}</p>'
+    if outcome in {"exclude", "undetermined"}:
+        content += f'<p><strong>{GOVERNANCE[outcome]}</strong></p>'
+    quote, currency = assessment.quote, assessment.currency
+    rows = []
+    if quote is not None:
+        rows.append(("当前价格", quote))
+    rows.extend((f"{SCENARIOS[key]}每股价值", value) for key, value in assessment.values.items())
+    if assessment.ceiling is not None:
+        rows.append(("最高观察价", assessment.ceiling))
+    if rows:
+        caption = []
+        if quote is not None:
+            refs = " ".join("[S:" + ref + "]" for ref in pack["quote"]["source_ids"])
+            caption.append(f"行情时点 {assessment.quote_at} {refs}")
+        if assessment.valuation_date:
+            caption.append(f"自由现金流折现估值基准日 {assessment.valuation_date}，模型见第七章")
+        content += _bar_chart("每股价格与内在价值", f"{_unit_label(currency)}／股", rows, "。".join(caption) + "。")
+    comparison = []
+    for label, value in (("基准情景较现价", assessment.change("base")),
+                         ("悲观情景较现价", assessment.change("bear")),
+                         ("实际安全边际", assessment.margin)):
+        if value is not None:
+            comparison.append(_cell(label, _percent(value)))
+    if comparison:
+        content += '<div class="table-scroll" tabindex="0"><table><tbody>' + "".join(comparison) + "</tbody></table></div>"
+    if assessment.benchmark is not None and assessment.ceiling is None:
+        content += "<p>安全边际价值基准非正，折价比例与最高观察价不适用。</p>"
+    return content
+
+
+def _money_to_unit(fact: dict, target: str) -> float | None:
+    unit = fact["unit"]
+    currency, _, scale = unit.partition("_")
+    other_currency, _, other_scale = target.partition("_")
+    if currency != other_currency:
+        return None
+    if unit == target:
+        return fact["value"]
+    if (scale or "unit") not in AMOUNT_SCALES or (other_scale or "unit") not in AMOUNT_SCALES:
+        return None
+    return fact["value"] * (AMOUNT_SCALES[scale or "unit"] / AMOUNT_SCALES[other_scale or "unit"])
+
+
+def _financials(pack: dict) -> str:
+    selected = {(item["metric"], item["period"]): item for item in pack["facts"]
+                if item["category"] == "financial" and item["period_type"] == "FY"
+                and item["metric"] in METRICS}
+    years = sorted({period for metric, period in selected if metric == "revenue"})[-5:]
+    if not years:
+        years = sorted({period for _, period in selected})[-5:]
+    if not years:
+        return "<p>未取得可用于完整财年趋势的数据。</p>"
+    rows, charts = [], []
+    display_metrics = list(REQUIRED_TREND_METRICS)
+    display_metrics.insert(1, "revenue_yoy")
+    display_metrics.insert(display_metrics.index("adjusted_net_profit") + 1, "adjusted_net_profit_yoy")
+    if any(key[0] == "net_profit_parent" for key in selected):
+        display_metrics.insert(display_metrics.index("adjusted_net_profit"), "net_profit_parent")
+    preferred_profit = ("adjusted_net_profit" if any(
+        key[0] == "adjusted_net_profit" and value.get("value") is not None and key[1] in years
+        for key, value in selected.items()) else "net_profit_parent")
+    for metric in display_metrics:
+        facts = [selected.get((metric, year)) for year in years]
+        applicable = [fact for fact in facts if fact and fact.get("value") is not None]
+        unit = applicable[0]["unit"] if applicable else ""
+        consistent = all(_money_to_unit(fact, unit) is not None for fact in applicable)
+        cells, series = [], []
+        for year, fact in zip(years, facts):
+            if not fact:
+                text = "未取得"
+            elif fact["value"] is None:
+                status = "不适用" if fact["status"] == "not_applicable" else "未取得"
+                text = f"{status} [F:{fact['id']}]"
+            else:
+                number = _money_to_unit(fact, unit) if consistent else fact["value"]
+                series.append((_fiscal_label(year), number))
+                text = _percent(number) if fact["unit"] == "ratio" else _number(number)
+                if not consistent:
+                    text += f" {_unit_label(fact['unit'])}"
+                text += f" [F:{fact['id']}]"
+            cells.append(f"<td>{escape(text)}</td>")
+        label = METRICS[metric]
+        if metric == "adjusted_net_profit":
+            reported_labels = {fact["label"] for fact in applicable}
+            if len(reported_labels) == 1:
+                label = reported_labels.pop()
+        header = f"{label}（{_unit_label(unit)}）" if consistent and unit and unit != "ratio" else label
+        rows.append(f'<tr><th scope="row">{escape(header)}</th>' + "".join(cells) + "</tr>")
+        if series and consistent and metric in {"revenue", preferred_profit, "cfo", "cfi", "cff"}:
+            refs = " ".join(f"[F:{fact['id']}]" for fact in applicable)
+            charts.append(_bar_chart(f"{label}趋势", _unit_label(unit), series, f"完整财年。{refs}"))
+    table_head = "".join(f'<th scope="col">{escape(_fiscal_label(year))}</th>' for year in years)
+    table = (f'<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th>'
+             f'{table_head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+    return "".join(charts) + table
+
+
+class _DocumentIndex(HTMLParser):
+    """Collect internal anchors and final document structure without executing HTML."""
+
+    def __init__(self):
+        super().__init__()
+        self.ids = []
+        self.links = []
+        self.tables = 0
+        self.images = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if "id" in attributes:
+            self.ids.append(attributes["id"])
+        if tag == "a" and (attributes.get("href") or "").startswith("#"):
+            self.links.append(attributes["href"][1:])
+        if tag == "table":
+            self.tables += 1
+        if tag == "img":
+            self.images.append(attributes.get("src") or "")
+
+
+def render_html(markdown: str, pack: dict) -> str:
+    if pack["research"].get("delivery_mode", "archive") == "archive":
+        raise ValueError("归档报告沿用原网页。更新或新交付请登记完整或受限模式")
+    try:
+        from markdown_it import MarkdownIt
+    except ImportError as error:
+        raise ValueError("生成 HTML 需要在当前环境安装 requirements-report.txt") from error
+
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    tokens = md.parse(markdown)
+    anchors = []
+    for index, token in enumerate(tokens[:-1]):
+        if token.type == "heading_open" and token.tag == "h2":
+            anchor = f"section-{len(anchors) + 1}"
+            anchors.append((anchor, tokens[index + 1].content))
+            token.attrSet("id", anchor)
+    content = md.renderer.render(tokens, md.options, {})
+    source_table_count = sum(token.type == "table_open" for token in tokens)
+    source_index = _DocumentIndex()
+    source_index.feed(content)
+    if source_index.tables != source_table_count:
+        raise ValueError("生成网页时丢失源稿表格")
+    # Markdown table output is controlled by the library. Give wide tables local scroll.
+    content = content.replace("<table>", '<div class="table-scroll" tabindex="0"><table>')
+    content = content.replace("</table>", "</table></div>")
+
+    assessment = assess_price(pack)
+    sections = {
+        RESEARCH_SCOPE: lambda: _scope(pack, assessment),
+        "{{financial_summary}}": lambda: _financials(pack),
+        "{{valuation_summary}}": lambda: _valuation(assessment, pack),
+        "{{governance_conclusion}}": lambda: _governance(pack),
+        "{{price_conclusion}}": lambda: _price(pack, assessment),
+    }
+    for marker, section in sections.items():
+        if marker in markdown:
+            placeholder = f"<p>{marker}</p>"
+            if content.count(placeholder) != 1:
+                raise ValueError(f"{marker} 须为独立段落，且不能放在代码块或表格中")
+            content = content.replace(placeholder, section())
+
+    limitations = ""
+    if pack["research"]["delivery_mode"] == "limited":
+        items = "".join(f"<li>{escape(item)}</li>" for item in pack["research"]["limitations"])
+        limitations = f'<aside class="limitations" aria-label="研究范围"><strong>受限交付</strong><ul>{items}</ul></aside>'
+    navigation = "".join(f'<li><a href="#{anchor}">{escape(title)}</a></li>' for anchor, title in anchors)
+    title = escape(pack["research"]["company_name"] + "深度研究报告")
+    style = (ASSETS / "report.css").read_text(encoding="utf-8")
+    document = (
+        '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{title}</title><style>{style}</style></head><body>'
+        f'<nav aria-label="报告目录"><ul>{navigation}</ul></nav>'
+        f'<main>{limitations}{content}</main></body></html>\n'
+    )
+    index = _DocumentIndex()
+    index.feed(document)
+    unique = set(index.ids)
+    if len(unique) != len(index.ids) or not set(index.links).issubset(unique):
+        raise ValueError("网页存在重复锚点或失效目录链接")
+    if any(not src.startswith("data:image/") for src in index.images):
+        raise ValueError("单文件网页中的图片须以数据地址内嵌，确保离线可读")
+    return document
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--facts", type=Path, required=True)
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    paths = {args.facts.resolve(), args.report.resolve(), args.output.resolve()}
+    if len(paths) != 3 or args.output.suffix.lower() != ".html":
+        parser.error("输出须为与事实包和底稿不同的 HTML 文件")
+    try:
+        report = args.report.read_text(encoding="utf-8")
+        pack = load_json(args.facts)
+        result = validate_report(report, pack)
+        if not result.ok:
+            print(format_result(result))
+            return 1
+        document = render_html(report, pack)
+        with NamedTemporaryFile(mode="w", dir=args.output.parent, encoding="utf-8", delete=False) as handle:
+            staged = Path(handle.name)
+            try:
+                handle.write(document)
+                handle.close()
+                staged.replace(args.output)
+            finally:
+                staged.unlink(missing_ok=True)
+    except (OSError, ValueError) as error:
+        print(f"生成网页失败：{error}")
+        return 1
+    print(format_result(result))
+    print(f"已生成 HTML 网页：{args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

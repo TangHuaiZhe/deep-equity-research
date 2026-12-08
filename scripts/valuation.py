@@ -1,0 +1,248 @@
+"""Recalculate discounted cash flow and compare it with the identified security's quote."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+
+SCENARIOS = {"bear": "悲观", "base": "基准", "bull": "乐观"}
+VERDICTS = {
+    "attractive": "具备吸引力",
+    "wait": "等待更好价格",
+    "unattractive": "缺乏吸引力",
+    "undetermined": "暂无法判断",
+}
+
+
+@dataclass(frozen=True)
+class DiscountedScenario:
+    periods: tuple[tuple[float, float, float], ...]
+    terminal_value: float
+    terminal_present_value: float
+    operating_present_value: float
+    equity_value: float
+    per_share: float
+
+
+@dataclass(frozen=True)
+class PriceAssessment:
+    verdict: str
+    reason: str
+    quote: float | None
+    quote_at: str | None
+    currency: str | None
+    valuation_date: str | None
+    scenarios: dict[str, DiscountedScenario]
+    benchmark: str | None
+    discount: float | None
+
+    @property
+    def values(self) -> dict[str, float]:
+        return {key: value.per_share for key, value in self.scenarios.items()}
+
+    @property
+    def ceiling(self) -> float | None:
+        if self.benchmark is None or self.discount is None:
+            return None
+        value = self.values[self.benchmark]
+        return value * (1 - self.discount) if value > 0 else None
+
+    @property
+    def margin(self) -> float | None:
+        if self.ceiling is None or self.quote is None:
+            return None
+        return 1 - self.quote / self.values[self.benchmark]
+
+    def change(self, scenario: str) -> float | None:
+        if self.quote is None or scenario not in self.values:
+            return None
+        return self.values[scenario] / self.quote - 1
+
+
+def finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _number(value: Any, label: str) -> float:
+    if not finite_number(value):
+        raise ValueError(f"{label} 必须是有限数字")
+    return float(value)
+
+
+def _record(value: Any, label: str) -> dict:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} 必须是对象")
+    return value
+
+
+def _has_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenario:
+    rate = _number(scenario.get("discount_rate"), f"{label}.discount_rate")
+    shares = _number(scenario.get("shares"), f"{label}.shares")
+    if rate <= -1 or shares <= 0:
+        raise ValueError(f"{label} 的折现率须高于 −100%，普通股数须大于零")
+    flows = scenario.get("cash_flows")
+    if not isinstance(flows, list) or not flows:
+        raise ValueError(f"{label} 缺少逐期自由现金流")
+    previous_time = present_value = 0.0
+    log_rate = math.log1p(rate)
+    periods = []
+    for position, entry in enumerate(flows):
+        period = f"{label}.cash_flows[{position}]"
+        row = _record(entry, period)
+        years = _number(row.get("years"), f"{period}.years")
+        amount = _number(row.get("amount"), f"{period}.amount")
+        if years <= previous_time:
+            raise ValueError(f"{label} 的现金流折现时点须为正数且递增")
+        try:
+            discounted = _number(amount * math.exp(-years * log_rate), f"{period} 的现值")
+        except OverflowError as error:
+            raise ValueError(f"{period} 的折现参数超出可计算范围") from error
+        present_value += discounted
+        periods.append((years, amount, discounted))
+        previous_time = years
+
+    terminal = _record(scenario.get("terminal"), f"{label}.terminal")
+    terminal_value = terminal_present_value = 0.0
+    if terminal.get("type") == "perpetuity":
+        growth = _number(terminal.get("growth_rate"), f"{label}.terminal.growth_rate")
+        next_cash = _number(terminal.get("next_cash_flow"), f"{label}.terminal.next_cash_flow")
+        if not -1 < growth < rate:
+            raise ValueError(f"{label} 的永续增速须大于 −100% 并低于折现率")
+        terminal_value = _number(next_cash / (rate - growth), f"{label} 的终值")
+        terminal_present_value = _number(
+            terminal_value * math.exp(-previous_time * log_rate), f"{label} 的终值现值"
+        )
+    elif terminal.get("type") != "finite":
+        raise ValueError(f"{label} 的终值须使用永续自由现金流或有限寿命现金流")
+
+    adjustments = scenario.get("equity_adjustments")
+    if not isinstance(adjustments, list):
+        raise ValueError(f"{label}.equity_adjustments 必须列出权益调整项目")
+    operating_value = _number(present_value + terminal_present_value, f"{label} 的现金流合计现值")
+    equity_value = operating_value
+    for item in adjustments:
+        adjustment = _record(item, f"{label}.equity_adjustments")
+        if not _has_text(adjustment.get("name")) or not _has_text(adjustment.get("basis")):
+            raise ValueError(f"{label} 的权益调整缺少名称或依据")
+        if adjustment.get("kind") not in {"non_operating", "debt", "other_claim"}:
+            raise ValueError(f"{label} 的权益调整类型无效")
+        if method == "fcfe" and adjustment["kind"] == "debt":
+            raise ValueError(f"{label} 的股权自由现金流估值不能重复扣债")
+        amount = _number(adjustment.get("amount"), f"{label} 的权益调整金额")
+        if adjustment["kind"] in {"debt", "other_claim"} and amount > 0:
+            raise ValueError(f"{label} 的债务和其他优先索取权使用扣减金额")
+        equity_value += amount
+    equity_value = _number(equity_value, f"{label} 的普通股权益价值")
+    per_share = _number(equity_value / shares, f"{label} 的每股价值")
+    return DiscountedScenario(tuple(periods), terminal_value, terminal_present_value,
+                              operating_value, equity_value, per_share)
+
+
+def _security_matches(record: dict, research: dict, label: str) -> None:
+    if any(not _has_text(research.get(key)) or record.get(key) != research[key]
+           for key in ("ticker", "exchange", "security_class")):
+        raise ValueError(f"{label} 的证券代码、交易所和股份类别必须与研究主体一致")
+
+
+def _currency(record: dict, label: str) -> str:
+    value = record.get("currency")
+    if not isinstance(value, str) or len(value) != 3 or not value.isascii() or not value.isalpha() or value != value.upper():
+        raise ValueError(f"{label} 需要大写三字母币种代码")
+    return value
+
+
+def assess_price(pack: dict) -> PriceAssessment:
+    """Evaluate the current report contract. Inputs use currency units and individual shares."""
+    research = _record(pack.get("research"), "research")
+    try:
+        cutoff = date.fromisoformat(research["as_of_date"])
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError("估值比较缺少有效的研究基准日") from error
+
+    quote = quote_at = quote_currency = None
+    if pack.get("quote") is not None:
+        item = _record(pack["quote"], "quote")
+        _security_matches(item, research, "行情")
+        quote_currency = _currency(item, "行情")
+        quote = _number(item.get("price"), "quote.price")
+        quote_at = item.get("as_of")
+        try:
+            timestamp = datetime.fromisoformat(quote_at)
+        except (TypeError, ValueError) as error:
+            raise ValueError("行情需要带时区的交易时点") from error
+        if timestamp.utcoffset() is None or timestamp.date() > cutoff or quote <= 0:
+            raise ValueError("行情须为研究基准日前或当日的正数价格，并包含时区")
+        if research.get("as_of_time"):
+            try:
+                decision_time = datetime.fromisoformat(research["as_of_time"])
+            except (TypeError, ValueError) as error:
+                raise ValueError("研究截止时点无效") from error
+            if decision_time.utcoffset() is None or decision_time.date() != cutoff or timestamp > decision_time:
+                raise ValueError("研究截止时点须注明时区并与基准日一致，不能采用之后的行情")
+        if research.get("market_data_as_of") not in {None, quote_at}:
+            raise ValueError("行情时点与研究口径中登记的行情时点不一致")
+        sources = {item["id"]: item for item in pack.get("sources", [])
+                   if isinstance(item, dict) and isinstance(item.get("id"), str)}
+        references = item.get("source_ids")
+        if not isinstance(references, list) or not references or any(
+            not isinstance(ref, str) or ref not in sources for ref in references
+        ):
+            raise ValueError("行情须引用已登记的来源")
+        if not any(sources[ref].get("type") in {"market_data_skill", "exchange", "financial_skill"}
+                   for ref in references):
+            raise ValueError("行情须来自交易所或专用金融数据工具")
+
+    computed: dict[str, DiscountedScenario] = {}
+    valuation_date = valuation_currency = benchmark = discount = None
+    if pack.get("valuation") is not None:
+        valuation = _record(pack["valuation"], "valuation")
+        _security_matches(valuation, research, "估值")
+        valuation_currency = _currency(valuation, "估值")
+        valuation_date = valuation.get("as_of_date")
+        if valuation_date != cutoff.isoformat():
+            raise ValueError("估值基准日须与研究基准日一致，先滚动估值再比较现价")
+        method = valuation.get("method")
+        if method not in {"fcff", "fcfe"}:
+            raise ValueError("内在价值仅使用企业自由现金流或股权自由现金流折现")
+        scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
+        for key in SCENARIOS:
+            computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method)
+        if not computed["bear"].per_share <= computed["base"].per_share <= computed["bull"].per_share:
+            raise ValueError("三情景每股价值未按悲观、基准、乐观排列，请核对模型或情景名称")
+        benchmark = valuation.get("benchmark_scenario")
+        if benchmark not in SCENARIOS or not _has_text(valuation.get("margin_basis")):
+            raise ValueError("须指定安全边际的情景价值基准及折价依据")
+        discount = _number(valuation.get("required_discount"), "valuation.required_discount")
+        if not 0 <= discount < 1:
+            raise ValueError("所需安全边际折价须介于 0%（含）与 100%（不含）")
+        if quote_currency and quote_currency != valuation_currency:
+            raise ValueError("行情与估值币种不同，须先按有证据的汇率换算到同一口径")
+
+    assessment = _record(pack.get("price_assessment"), "price_assessment")
+    verdict = assessment.get("verdict")
+    reason = assessment.get("reason")
+    if verdict not in VERDICTS or not isinstance(reason, str) or not reason.strip():
+        raise ValueError("最终价格结论须包含四类判断之一和具体依据")
+    comparable = quote is not None and bool(computed)
+    if research.get("delivery_mode") == "complete" and not comparable:
+        raise ValueError("完整报告须具备可比较的行情与自由现金流折现估值，请按证据改为受限交付")
+    if comparable == (verdict == "undetermined"):
+        raise ValueError("报价与估值缺失时判为暂无法判断，两项齐备时须给出价格判断")
+    result = PriceAssessment(verdict, reason.strip(), quote, quote_at, quote_currency or valuation_currency,
+                             valuation_date, computed, benchmark, discount)
+    if verdict == "attractive" and (
+        result.ceiling is None or (quote > result.ceiling and not math.isclose(quote, result.ceiling, rel_tol=1e-12))
+    ):
+        raise ValueError("现价未达到安全边际要求，不能判为具备吸引力")
+    return result

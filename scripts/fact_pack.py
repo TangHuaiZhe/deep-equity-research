@@ -27,6 +27,10 @@ def build_template(args: argparse.Namespace) -> dict:
             "exchange": args.exchange,
             "as_of_date": args.as_of_date,
             "financials_through": args.financials_through,
+            "delivery_mode": args.delivery_mode,
+            "limitations": [],
+            "security_class": args.security_class,
+            "listed_at": args.listed_at,
             "market_data_as_of": None,
             "currency": args.currency,
             "unit": args.unit,
@@ -38,13 +42,19 @@ def build_template(args: argparse.Namespace) -> dict:
         "relationships": [],
         "insider_transactions": [],
         "insider_coverage": {
+            "status": "limited",
             "start_date": None,
             "end_date": args.as_of_date,
             "source_ids": [],
             "no_records_statement": None,
+            "limitation": None,
         },
         "assumptions": [],
         "conflicts": [],
+        "institution_forecasts": [],
+        "quote": None,
+        "valuation": None,
+        "price_assessment": {"verdict": None, "reason": None},
     }
 
 
@@ -88,7 +98,10 @@ def parser() -> argparse.ArgumentParser:
     init_parser.add_argument("--ticker", required=True)
     init_parser.add_argument("--exchange", required=True)
     init_parser.add_argument("--as-of-date", required=True)
-    init_parser.add_argument("--financials-through", required=True)
+    init_parser.add_argument("--financials-through")
+    init_parser.add_argument("--delivery-mode", choices=("complete", "limited", "archive"), default="complete")
+    init_parser.add_argument("--security-class")
+    init_parser.add_argument("--listed-at")
     init_parser.add_argument("--currency", required=True)
     init_parser.add_argument("--unit", default="million")
     init_parser.add_argument("--accounting-standard", required=True)
@@ -111,7 +124,11 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (OSError, ValueError) as error:
+        print(f"事实包处理失败：{error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

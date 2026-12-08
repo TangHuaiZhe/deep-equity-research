@@ -10,7 +10,7 @@
 npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 ```
 
-在新的 Codex 会话中输入「用 `$deep-equity-research` 深度研究贵州茅台」。
+在新的 Codex 会话中输入「用 `$deep-equity-research` 深度研究贵州茅台」。[网页生成及校验](references/report-delivery.md)列出离线图文交付的运行方式。
 
 [技能与研究方法](SKILL.md) · [事实包与校验](references/fact-pack-schema.md) · [研究报告](https://tanghuaizhe.github.io/deep-equity-research/) · [许可证](LICENSE)
 

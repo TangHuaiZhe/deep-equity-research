@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
+from research_core import REPORT_BLOCKS, derive_financial_metrics, governance_screen, validate_fact_pack, validate_report
+from valuation import assess_price
+
+
+def delivery_pack(pack=None):
+    pack = build_complete_pack() if pack is None else pack
+    research = pack["research"]
+    research.update(delivery_mode="complete", security_class="ordinary")
+    security = {key: research[key] for key in ("ticker", "exchange", "security_class", "currency")}
+    pack["insider_coverage"]["status"] = "complete"
+    for trade in pack["insider_transactions"]:
+        trade.update(nature="active", disclosed_at=trade["executed_at"])
+    pack["quote"] = dict(security, price=70.0, as_of=research["market_data_as_of"], source_ids=["MARKET"])
+    pack["sources"].append({"id": "MARKET", "type": "exchange", "name": "合成交易所", "title": "合成行情"})
+    pack["valuation"] = dict(
+        security, as_of_date=research["as_of_date"], method="fcff", benchmark_scenario="base",
+        required_discount=0.25, margin_basis="合成压力情景现金流变化较大。",
+        scenarios={
+            key: {"cash_flows": [{"years": 1, "amount": amount}], "terminal": {"type": "finite"},
+                  "discount_rate": 0.1, "equity_adjustments": [], "shares": 10}
+            for key, amount in (("bear", 550), ("base", 1100), ("bull", 1650))
+        },
+    )
+    pack["price_assessment"] = {"verdict": "attractive", "reason": "合成样本的现价低于最高观察价。"}
+    return pack
+
+
+def delivery_draft(pack):
+    text = build_report(pack).replace("研究日期：2025-11-30；最新财报期间：FY2024。", "{{research_scope}}")
+    for block, chapter in REPORT_BLOCKS.items():
+        title = f"## {chapter}\n"
+        before, body = text.split(title, 1)
+        after = "\n## " + body.split("\n## ", 1)[1] if "\n## " in body else ""
+        section = body.split("\n## ", 1)[0]
+        if block in {"price_conclusion", "financial_summary"}:
+            section = ""
+        text = before + title + "\n{{" + block + "}}\n\n" + section.strip() + "\n" + after
+    return text.replace("3. 内部人交易。[S:SRC-INS-001]", "3. 内部人交易。[S:SRC-INS-001]\n4. 交易行情。[S:MARKET]")
+
+
+class EvidenceRegressionTests(unittest.TestCase):
+    def test_normalizes_amount_scales_and_rejects_wrong_derived_value(self):
+        pack = build_raw_pack()
+        gross = next(f for f in pack["facts"] if f["id"] == "F-FY2024-GROSS_PROFIT")
+        gross.update(value=660_000, unit="CNY_thousand")
+        pack, _ = derive_financial_metrics(pack)
+        ratio = next(f for f in pack["facts"] if f["id"] == "F-FY2024-GROSS_MARGIN")
+        self.assertAlmostEqual(ratio["value"], 0.44)
+        self.assertTrue(validate_fact_pack(pack).ok)
+        ratio["value"] = 440
+        self.assertTrue(any("统一口径复算" in error for error in validate_fact_pack(pack).errors))
+
+    def test_rejects_ambiguous_versions_and_mixed_currency(self):
+        pack = build_raw_pack()
+        gross = next(f for f in pack["facts"] if f["id"] == "F-FY2024-GROSS_PROFIT")
+        pack["facts"].append(dict(gross, id="SECOND-VERSION"))
+        with self.assertRaisesRegex(ValueError, "多个版本"):
+            derive_financial_metrics(pack)
+        pack["facts"].pop()
+        gross["unit"] = "HKD_million"
+        with self.assertRaisesRegex(ValueError, "币种不一致"):
+            derive_financial_metrics(pack)
+
+    def test_requires_each_input_to_reach_a_covered_financial_field(self):
+        pack = build_raw_pack()
+        gross = next(f for f in pack["facts"] if f["id"] == "F-FY2024-GROSS_PROFIT")
+        pack["sources"][0]["coverage"].remove("gross_profit")
+        pack["sources"].append({"id": "MEDIA", "type": "media", "name": "合成媒体", "title": "合成新闻"})
+        gross["source_ids"].append("MEDIA")
+        derived, _ = derive_financial_metrics(pack)
+        self.assertTrue(any("gross_margin 未追溯" in error for error in validate_fact_pack(derived).errors))
+
+    def test_forecasts_reject_future_unknown_source_and_empty_aggregate(self):
+        pack = build_complete_pack()
+        pack["institution_forecasts"] = [
+            {"id": "UNVERIFIED", "kind": "aggregate", "value": 12, "sample_count": 0,
+             "source_ids": ["UNREGISTERED"], "published_at": "2026-01-01"}
+        ]
+        errors = " ".join(validate_fact_pack(pack).errors)
+        for message in ("晚于研究基准日", "不存在的来源", "样本数须大于零"):
+            self.assertIn(message, errors)
+
+    def test_reconciles_internal_forecast_statistics(self):
+        pack = build_complete_pack()
+        base = {"kind": "estimate", "source_ids": ["SRC-REL-001"], "period": "FY2026",
+                "period_type": "FY", "metric": "归母净利润", "currency": "CNY", "unit": "CNY_million",
+                "published_at": "2025-11-01", "locator": "合成预测表"}
+        forecasts = [dict(base, id=f"EST{n}", institution=f"合成机构 {n}", value=n) for n in range(1, 4)]
+        aggregate = dict(base, id="ALL", institution="研究样本", kind="aggregate", value=2, aggregation="median",
+                         calculation={"input_forecast_ids": ["EST1", "EST2", "EST3"]},
+                         estimate_as_of="2025-11-30", sample_window=["2025-11-01", "2025-11-30"], sample_count=3)
+        pack["institution_forecasts"] = [*forecasts, aggregate]
+        self.assertTrue(validate_fact_pack(pack).ok)
+        aggregate["value"] = 20
+        self.assertTrue(any("样本复算不符" in error for error in validate_fact_pack(pack).errors))
+
+    def test_governance_checks_date_and_keeps_parent_trades_separate(self):
+        pack = delivery_pack()
+        trade = pack["insider_transactions"][0]
+        trade["action"] = "decrease"
+        pack["insider_transactions"].append(dict(trade, id="DIRECTOR", role="independent_director", action="increase"))
+        self.assertTrue(validate_fact_pack(pack).ok)
+        conclusion, rows = governance_screen(pack)
+        self.assertEqual((conclusion, rows), ("exclude", [trade]))
+        trade["executed_at"] = "2026-01-01"
+        self.assertTrue(any("executed_at 晚于" in err for err in validate_fact_pack(pack).errors))
+        trade["executed_at"] = trade["disclosed_at"]
+        pack["insider_coverage"].update(start_date="2021-11-30", end_date="2024-11-30")
+        self.assertIn("增减持检索未覆盖至研究基准日", validate_fact_pack(pack).errors)
+        pack["insider_coverage"].update(status="limited", limitation="最新披露未取得")
+        self.assertTrue(validate_fact_pack(pack).ok)
+        self.assertEqual(governance_screen(pack)[0], "undetermined")
+
+    def test_archive_accepts_older_forecast_fields_and_transaction_ranges(self):
+        pack = build_complete_pack()
+        pack["insider_transactions"][0]["trade_date"] = "2024-05-29 至 2024-05-31"
+        pack["institution_forecasts"] = [
+            {"id": "LEGACY", "institution": "合成机构", "period": "FY2026", "metric": "归母净利润",
+             "currency": "CNY", "unit": "CNY_million", "value": 20, "published_at": "2025-11-01",
+             "source_id": "SRC-REL-001", "locator": "合成预测表"}
+        ]
+        self.assertTrue(validate_fact_pack(pack).ok)
+        pack["insider_transactions"][0]["trade_date"] = "2025-11-29 至 2025-12-01"
+        self.assertTrue(any("trade_date 晚于" in error for error in validate_fact_pack(pack).errors))
+
+
+class DeliveryContractTests(unittest.TestCase):
+    def test_calculates_per_share_price_room_and_enforces_the_threshold(self):
+        pack = delivery_pack()
+        result = assess_price(pack)
+        self.assertAlmostEqual(result.values["base"], 100)
+        self.assertAlmostEqual(result.ceiling, 75)
+        self.assertAlmostEqual(result.margin, 0.3)
+        self.assertAlmostEqual(result.change("bear"), 50 / 70 - 1)
+        pack["quote"]["price"] = 76
+        with self.assertRaisesRegex(ValueError, "安全边际"):
+            assess_price(pack)
+        pack["price_assessment"]["verdict"] = "wait"
+        pack["quote"]["currency"] = "HKD"
+        with self.assertRaisesRegex(ValueError, "币种不同"):
+            assess_price(pack)
+
+    def test_finite_and_perpetuity_paths_and_cash_flow_alignment(self):
+        pack = delivery_pack()
+        for scenario in pack["valuation"]["scenarios"].values():
+            scenario["terminal"] = {"type": "perpetuity", "growth_rate": 0.02, "next_cash_flow": 88}
+        result = assess_price(pack)
+        self.assertAlmostEqual(result.values["base"], 200)
+        self.assertAlmostEqual(result.scenarios["base"].terminal_present_value, 1000)
+        pack["valuation"]["scenarios"]["base"]["terminal"]["growth_rate"] = 0.1
+        with self.assertRaisesRegex(ValueError, "永续增速"):
+            assess_price(pack)
+
+    def test_no_false_verdict_and_no_free_form_prices(self):
+        pack = delivery_pack()
+        draft = delivery_draft(pack)
+        self.assertTrue(validate_report(draft, pack).ok, validate_report(draft, pack).errors)
+        for substitution in ("现价 10 元，合理价值 100 元", "{{price_conclusion}}\n\n新增价格 160 元"):
+            self.assertFalse(validate_report(draft.replace("{{price_conclusion}}", substitution), pack).ok)
+        scope_conflict = draft.replace("{{research_scope}}", "{{research_scope}}\n\n现价：99 元")
+        self.assertFalse(validate_report(scope_conflict, pack).ok)
+        pack["valuation"] = None
+        self.assertFalse(validate_fact_pack(pack).ok)
+
+    def test_valid_short_history_and_valid_limited_report(self):
+        raw = build_raw_pack()
+        raw["facts"] = [f for f in raw["facts"] if f["period"] not in ("FY2021", "FY2022")
+                        or (f["period"] == "FY2022" and f["metric"] == "equity_parent")]
+        short, _ = derive_financial_metrics(raw)
+        pack = delivery_pack(short)
+        pack["research"].update(listed_at="2023-08-01", financial_history_note="只取得两个完整财年")
+        self.assertTrue(validate_fact_pack(pack).ok, validate_fact_pack(pack).errors)
+        pack["research"].update(delivery_mode="limited", limitations=["行情未取得，暂不判断价格"])
+        pack["quote"] = None
+        pack["price_assessment"] = {"verdict": "undetermined", "reason": "行情未取得。"}
+        draft = delivery_draft(pack).replace("## 二、竞争优势与护城河\n测试内容。\n\n", "")
+        self.assertNotIn("竞争优势与护城河", draft)
+        self.assertTrue(validate_report(draft, pack).ok, validate_report(draft, pack).errors)
+
+    @unittest.skipUnless(importlib.util.find_spec("markdown_it"), "HTML 测试需要网页依赖")
+    def test_real_output_keeps_tables_charts_and_verdict_and_detects_tampering(self):
+        pack = delivery_pack()
+        pack["insider_transactions"][0]["action"] = "decrease"
+        draft = delivery_draft(pack).replace("测试内容。", "|指标|情况|\n|---|---|\n|研发|合成记录|", 1)
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            facts, markdown, html = [folder / name for name in ("facts.json", "report.md", "report.html")]
+            facts.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+            markdown.write_text(draft, encoding="utf-8")
+            names = ["--facts", str(facts), "--report", str(markdown)]
+            render = [sys.executable, str(ROOT / "scripts" / "render_report.py"), *names, "--output", str(html)]
+            output = subprocess.run(render, capture_output=True, text=True)
+            self.assertEqual(output.returncode, 0, output.stdout + output.stderr)
+            document = html.read_text(encoding="utf-8")
+            for expected in ("<td>合成记录</td>", "营收趋势", "营收同比", "每股价格与内在价值", "最高观察价",
+                             "研究口径", "逐期折现和权益桥接", "终值现值", "投资结论：不考虑"):
+                self.assertIn(expected, document)
+            verify = [sys.executable, str(ROOT / "scripts" / "validate_report.py"), *names, "--html", str(html)]
+            result = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            html.write_text(document.replace("<td>合成记录</td>", ""), encoding="utf-8")
+            result = subprocess.run(verify, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("最终 HTML 网页与底稿及模型不一致", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
