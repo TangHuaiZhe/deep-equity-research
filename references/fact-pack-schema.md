@@ -200,9 +200,9 @@ python3 scripts/validate_report.py --facts facts.json --report report.md --html 
 
 | 区块 | 必需内容 |
 |---|---|
-| `quote` | `price` 为正数每股价格，`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。 |
-| `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为每股价值币种，`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
-| 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate`、`shares` 和 `equity_adjustments`。 |
+| `quote` | `market_cap` 为正数总市值（公司整体口径，币种单位），是估值比较的基准；`price` 为可选的每股价格，只作展示；`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。 |
+| `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为权益价值币种，`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
+| 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate` 和 `equity_adjustments`；金额用币种单位，情景输出的是公司整体权益价值，不需要每股价值或股数。 |
 | 终值 | `terminal.type` 为 `perpetuity`（永续）时提供 `growth_rate`（增长率）及 `next_cash_flow`（终值后首期自由现金流），折现率应高于增速。`finite`（有限寿命）时清算与复原现金流已经包含在预测现金流内。 |
 | 权益调整 | 各调整记录 `name`、`basis`（可追溯依据）、`amount`（带符号金额）和 `kind`，取 `non_operating`（非经营资产）、`debt`（债务）或 `other_claim`（其他优先索取权）。债务和优先索取权为扣减项。涉及股权自由现金流时不再扣债。无调整时使用空数组。 |
 | `price_assessment` | `verdict` 取 `attractive`（具备吸引力）、`wait`（等待更好价格）、`unattractive`（缺乏吸引力）或 `undetermined`（暂无法判断）。`reason` 写出研究依据和主要反方风险，或导致无法判断的缺口。现价高于最高观察价时不能选择具备吸引力。 |

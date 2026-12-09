@@ -1001,7 +1001,7 @@ def _validate_report_blocks(report, pack, headings, result):
         rf"^{re.escape(RESEARCH_SCOPE)}[ \t]*$", introductory, re.MULTILINE
     ):
         result.errors.append("报告开头须使用独立的 {{research_scope}} 生成研究口径")
-    if re.search(r"(?:研究日期|最新财报期间|行情时点|行情截至|当前价格|现价)[ \t*]*[：:]",
+    if re.search(r"(?:研究日期|最新财报期间|行情时点|行情截至|当前价格|现价|当前总市值|总市值)[ \t*]*[：:]",
                  introductory):
         result.errors.append("开头的行情和研究时点由 {{research_scope}} 生成，避免手动填写重复值")
     for block, chapter in REPORT_BLOCKS.items():

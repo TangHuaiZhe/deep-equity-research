@@ -21,14 +21,15 @@ def delivery_pack(pack=None):
     pack["insider_coverage"]["status"] = "complete"
     for trade in pack["insider_transactions"]:
         trade.update(nature="active", disclosed_at=trade["executed_at"])
-    pack["quote"] = dict(security, price=70.0, as_of=research["market_data_as_of"], source_ids=["MARKET"])
+    pack["quote"] = dict(security, market_cap=700.0, price=70.0,
+                         as_of=research["market_data_as_of"], source_ids=["MARKET"])
     pack["sources"].append({"id": "MARKET", "type": "exchange", "name": "合成交易所", "title": "合成行情"})
     pack["valuation"] = dict(
         security, as_of_date=research["as_of_date"], method="fcff", benchmark_scenario="base",
         required_discount=0.25, margin_basis="合成压力情景现金流变化较大。",
         scenarios={
             key: {"cash_flows": [{"years": 1, "amount": amount}], "terminal": {"type": "finite"},
-                  "discount_rate": 0.1, "equity_adjustments": [], "shares": 10}
+                  "discount_rate": 0.1, "equity_adjustments": []}
             for key, amount in (("bear", 550), ("base", 1100), ("bull", 1650))
         },
     )
@@ -136,14 +137,16 @@ class EvidenceRegressionTests(unittest.TestCase):
 
 
 class DeliveryContractTests(unittest.TestCase):
-    def test_calculates_per_share_price_room_and_enforces_the_threshold(self):
+    def test_compares_market_cap_with_equity_value_and_enforces_the_threshold(self):
         pack = delivery_pack()
         result = assess_price(pack)
-        self.assertAlmostEqual(result.values["base"], 100)
-        self.assertAlmostEqual(result.ceiling, 75)
+        self.assertAlmostEqual(result.values["base"], 1000)
+        self.assertAlmostEqual(result.ceiling, 750)
         self.assertAlmostEqual(result.margin, 0.3)
-        self.assertAlmostEqual(result.change("bear"), 50 / 70 - 1)
-        pack["quote"]["price"] = 76
+        self.assertAlmostEqual(result.change("bear"), 500 / 700 - 1)
+        self.assertAlmostEqual(result.market_cap, 700)
+        self.assertAlmostEqual(result.price, 70)
+        pack["quote"]["market_cap"] = 760
         with self.assertRaisesRegex(ValueError, "安全边际"):
             assess_price(pack)
         pack["price_assessment"]["verdict"] = "wait"
@@ -156,7 +159,7 @@ class DeliveryContractTests(unittest.TestCase):
         for scenario in pack["valuation"]["scenarios"].values():
             scenario["terminal"] = {"type": "perpetuity", "growth_rate": 0.02, "next_cash_flow": 88}
         result = assess_price(pack)
-        self.assertAlmostEqual(result.values["base"], 200)
+        self.assertAlmostEqual(result.values["base"], 2000)
         self.assertAlmostEqual(result.scenarios["base"].terminal_present_value, 1000)
         pack["valuation"]["scenarios"]["base"]["terminal"]["growth_rate"] = 0.1
         with self.assertRaisesRegex(ValueError, "永续增速"):
@@ -203,7 +206,7 @@ class DeliveryContractTests(unittest.TestCase):
             output = subprocess.run(render, capture_output=True, text=True)
             self.assertEqual(output.returncode, 0, output.stdout + output.stderr)
             document = html.read_text(encoding="utf-8")
-            for expected in ("<td>合成记录</td>", "营收趋势", "营收同比", "每股价格与内在价值", "最高观察价",
+            for expected in ("<td>合成记录</td>", "营收趋势", "营收同比", "公司市值与内在价值", "最高观察市值",
                              "研究口径", "逐期折现和权益桥接", "终值现值", "投资结论：不考虑"):
                 self.assertIn(expected, document)
             verify = [sys.executable, str(ROOT / "scripts" / "validate_report.py"), *names, "--html", str(html)]

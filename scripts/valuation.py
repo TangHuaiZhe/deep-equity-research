@@ -1,4 +1,4 @@
-"""Recalculate discounted cash flow and compare it with the identified security's quote."""
+"""Recalculate discounted cash flow and compare the whole-company equity value with the market capitalization."""
 
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ class DiscountedScenario:
     terminal_present_value: float
     operating_present_value: float
     equity_value: float
-    per_share: float
 
 
 @dataclass(frozen=True)
 class PriceAssessment:
     verdict: str
     reason: str
-    quote: float | None
+    market_cap: float | None
+    price: float | None
     quote_at: str | None
     currency: str | None
     valuation_date: str | None
@@ -40,7 +40,7 @@ class PriceAssessment:
 
     @property
     def values(self) -> dict[str, float]:
-        return {key: value.per_share for key, value in self.scenarios.items()}
+        return {key: value.equity_value for key, value in self.scenarios.items()}
 
     @property
     def ceiling(self) -> float | None:
@@ -51,14 +51,14 @@ class PriceAssessment:
 
     @property
     def margin(self) -> float | None:
-        if self.ceiling is None or self.quote is None:
+        if self.ceiling is None or self.market_cap is None:
             return None
-        return 1 - self.quote / self.values[self.benchmark]
+        return 1 - self.market_cap / self.values[self.benchmark]
 
     def change(self, scenario: str) -> float | None:
-        if self.quote is None or scenario not in self.values:
+        if self.market_cap is None or scenario not in self.values:
             return None
-        return self.values[scenario] / self.quote - 1
+        return self.values[scenario] / self.market_cap - 1
 
 
 def finite_number(value: Any) -> bool:
@@ -88,9 +88,8 @@ def _has_text(value: Any) -> bool:
 
 def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenario:
     rate = _number(scenario.get("discount_rate"), f"{label}.discount_rate")
-    shares = _number(scenario.get("shares"), f"{label}.shares")
-    if rate <= -1 or shares <= 0:
-        raise ValueError(f"{label} 的折现率须高于 −100%，普通股数须大于零")
+    if rate <= -1:
+        raise ValueError(f"{label} 的折现率须高于 −100%")
     flows = scenario.get("cash_flows")
     if not isinstance(flows, list) or not flows:
         raise ValueError(f"{label} 缺少逐期自由现金流")
@@ -144,9 +143,8 @@ def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenar
             raise ValueError(f"{label} 的债务和其他优先索取权使用扣减金额")
         equity_value += amount
     equity_value = _number(equity_value, f"{label} 的普通股权益价值")
-    per_share = _number(equity_value / shares, f"{label} 的每股价值")
     return DiscountedScenario(tuple(periods), terminal_value, terminal_present_value,
-                              operating_value, equity_value, per_share)
+                              operating_value, equity_value)
 
 
 def _security_matches(record: dict, research: dict, label: str) -> None:
@@ -163,26 +161,30 @@ def _currency(record: dict, label: str) -> str:
 
 
 def assess_price(pack: dict) -> PriceAssessment:
-    """Evaluate the current report contract. Inputs use currency units and individual shares."""
+    """Evaluate the current report contract. Amounts use currency units of the whole company."""
     research = _record(pack.get("research"), "research")
     try:
         cutoff = date.fromisoformat(research["as_of_date"])
     except (TypeError, ValueError, KeyError) as error:
         raise ValueError("估值比较缺少有效的研究基准日") from error
 
-    quote = quote_at = quote_currency = None
+    market_cap = price = quote_at = quote_currency = None
     if pack.get("quote") is not None:
         item = _record(pack["quote"], "quote")
         _security_matches(item, research, "行情")
         quote_currency = _currency(item, "行情")
-        quote = _number(item.get("price"), "quote.price")
+        market_cap = _number(item.get("market_cap"), "quote.market_cap")
+        if item.get("price") is not None:
+            price = _number(item.get("price"), "quote.price")
+            if price <= 0:
+                raise ValueError("行情每股价格须为正数")
         quote_at = item.get("as_of")
         try:
             timestamp = datetime.fromisoformat(quote_at)
         except (TypeError, ValueError) as error:
             raise ValueError("行情需要带时区的交易时点") from error
-        if timestamp.utcoffset() is None or timestamp.date() > cutoff or quote <= 0:
-            raise ValueError("行情须为研究基准日前或当日的正数价格，并包含时区")
+        if timestamp.utcoffset() is None or timestamp.date() > cutoff or market_cap <= 0:
+            raise ValueError("行情须为研究基准日前或当日的正数总市值，并包含时区")
         if research.get("as_of_time"):
             try:
                 decision_time = datetime.fromisoformat(research["as_of_time"])
@@ -218,8 +220,8 @@ def assess_price(pack: dict) -> PriceAssessment:
         scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
         for key in SCENARIOS:
             computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method)
-        if not computed["bear"].per_share <= computed["base"].per_share <= computed["bull"].per_share:
-            raise ValueError("三情景每股价值未按悲观、基准、乐观排列，请核对模型或情景名称")
+        if not computed["bear"].equity_value <= computed["base"].equity_value <= computed["bull"].equity_value:
+            raise ValueError("三情景权益价值未按悲观、基准、乐观排列，请核对模型或情景名称")
         benchmark = valuation.get("benchmark_scenario")
         if benchmark not in SCENARIOS or not _has_text(valuation.get("margin_basis")):
             raise ValueError("须指定安全边际的情景价值基准及折价依据")
@@ -234,15 +236,17 @@ def assess_price(pack: dict) -> PriceAssessment:
     reason = assessment.get("reason")
     if verdict not in VERDICTS or not isinstance(reason, str) or not reason.strip():
         raise ValueError("最终价格结论须包含四类判断之一和具体依据")
-    comparable = quote is not None and bool(computed)
+    comparable = market_cap is not None and bool(computed)
     if research.get("delivery_mode") == "complete" and not comparable:
         raise ValueError("完整报告须具备可比较的行情与自由现金流折现估值，请按证据改为受限交付")
     if comparable == (verdict == "undetermined"):
         raise ValueError("报价与估值缺失时判为暂无法判断，两项齐备时须给出价格判断")
-    result = PriceAssessment(verdict, reason.strip(), quote, quote_at, quote_currency or valuation_currency,
+    result = PriceAssessment(verdict, reason.strip(), market_cap, price, quote_at,
+                             quote_currency or valuation_currency,
                              valuation_date, computed, benchmark, discount)
     if verdict == "attractive" and (
-        result.ceiling is None or (quote > result.ceiling and not math.isclose(quote, result.ceiling, rel_tol=1e-12))
+        result.ceiling is None
+        or (market_cap > result.ceiling and not math.isclose(market_cap, result.ceiling, rel_tol=1e-12))
     ):
-        raise ValueError("现价未达到安全边际要求，不能判为具备吸引力")
+        raise ValueError("当前总市值未达到安全边际要求，不能判为具备吸引力")
     return result

@@ -53,6 +53,18 @@ def _unit_label(unit: str) -> str:
     return f"{UNIT_LABELS[scale or 'unit']}{label}"
 
 
+AMOUNT_SCALE = 100_000_000.0
+
+
+def _billions(value: float) -> str:
+    return _number(value / AMOUNT_SCALE)
+
+
+def _billion_label(currency: str) -> str:
+    label = _unit_label(currency)
+    return "亿元" if label == "人民币" else f"亿{label}"
+
+
 def _fiscal_label(period: str) -> str:
     return f"{period[2:]} 财年" if period.startswith("FY") else period
 
@@ -69,7 +81,7 @@ def _bar_chart(title: str, unit: str, rows: list[tuple[str, float]], caption: st
     for label, value in rows:
         end = (value - low) / span * 100
         left, width = min(baseline, end), abs(end - baseline)
-        reference = {"当前价格": "price", "最高观察价": "ceiling"}.get(label, "scenario")
+        reference = {"当前总市值": "price", "最高观察市值": "ceiling"}.get(label, "scenario")
         bars.append(
             f'<li><span>{escape(label)}</span>'
             f'<span class="track" aria-hidden="true" style="--zero:{baseline:.6f}%">'
@@ -105,15 +117,15 @@ def _governance(pack: dict) -> str:
 def _scope(pack: dict, assessment: PriceAssessment) -> str:
     research = pack["research"]
     share_class = research.get("security_class") or "股份类别未核验"
-    price = ("未取得" if assessment.quote is None
-             else f"{_number(assessment.quote)} {_unit_label(assessment.currency)}／股")
+    market_cap = ("未取得" if assessment.market_cap is None
+                  else f"{_billions(assessment.market_cap)} {_billion_label(assessment.currency or '')}")
     fields = (
         ("研究日期", research.get("as_of_time") or research["as_of_date"]),
         ("证券", f'{research["ticker"]} · {research["exchange"]} · {SECURITY_LABELS.get(share_class, share_class)}'),
         ("最新财报期间", research.get("financials_through") or "未取得"),
         ("财务报告币种", _unit_label(research["currency"])),
         ("行情时点", assessment.quote_at or "未取得"),
-        ("当前价格", price),
+        ("当前总市值", market_cap),
     )
     terms = "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in fields)
     return f'<dl class="report-scope" aria-label="研究口径">{terms}</dl>'
@@ -123,28 +135,28 @@ def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, cu
     scenario = valuation["scenarios"][key]
     result = assessment.scenarios[key]
     rows = "".join(
-        f'<tr><th scope="row">{years:.10g}</th><td>{_number(cash_flow)}</td><td>{_number(present)}</td></tr>'
+        f'<tr><th scope="row">{years:.10g}</th><td>{_billions(cash_flow)}</td><td>{_billions(present)}</td></tr>'
         for years, cash_flow, present in result.periods
     )
     terminal = scenario["terminal"]
     if terminal["type"] == "perpetuity":
-        info = f'永续增速 {_percent(terminal["growth_rate"])}，首期现金流 {_number(terminal["next_cash_flow"])}'
+        info = (f'永续增速 {_percent(terminal["growth_rate"])}，'
+                f'首期现金流 {_billions(terminal["next_cash_flow"])} {currency}')
     else:
         info = "现值来自各预测期现金流，清算或复原现金流已列入预测期"
     bridge = [
-        _cell("终值", _number(result.terminal_value)),
-        _cell("终值现值", _number(result.terminal_present_value)),
-        _cell("现金流合计现值", _number(result.operating_present_value)),
+        _cell("终值", _billions(result.terminal_value)),
+        _cell("终值现值", _billions(result.terminal_present_value)),
+        _cell("现金流合计现值", _billions(result.operating_present_value)),
     ]
     if result.operating_present_value > 0:
         bridge.append(_cell("终值现值占比", _percent(result.terminal_present_value / result.operating_present_value)))
     for item in scenario["equity_adjustments"]:
-        bridge.append(_cell(item["name"] + "（" + item["basis"] + "）", _number(item["amount"])))
-    bridge.append(_cell("普通股权益价值", _number(result.equity_value)))
-    bridge.append(_cell("每股价值", _number(result.per_share)))
+        bridge.append(_cell(item["name"] + "（" + item["basis"] + "）", _billions(item["amount"])))
+    bridge.append(_cell("普通股权益价值", _billions(result.equity_value)))
     change = assessment.change(key)
     if change is not None:
-        bridge.append(_cell("每股价值较现价", _percent(change)))
+        bridge.append(_cell("权益价值较总市值", _percent(change)))
     return (
         f'<details><summary>{SCENARIOS[key]}情景逐期折现和权益桥接</summary><p>{info}。</p>'
         '<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th>'
@@ -156,14 +168,13 @@ def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, cu
 def _valuation(assessment: PriceAssessment, pack: dict) -> str:
     if not assessment.values:
         return "<p>自由现金流估值缺失，暂不输出数值。</p>"
-    currency = _unit_label(assessment.currency)
+    currency = _billion_label(assessment.currency or "")
     valuation = pack["valuation"]
     method = {"fcff": "企业自由现金流折现", "fcfe": "股权自由现金流折现"}[valuation["method"]]
     rows = "".join(
         f'<tr><th scope="row">{label}</th>'
         f'<td>{_percent(valuation["scenarios"][key]["discount_rate"])}</td>'
-        f'<td>{_number(valuation["scenarios"][key]["shares"])}</td>'
-        f'<td>{_number(assessment.values[key])}</td></tr>'
+        f'<td>{_billions(assessment.values[key])}</td></tr>'
         for key, label in SCENARIOS.items()
     )
     basis = escape(valuation["margin_basis"])
@@ -171,8 +182,8 @@ def _valuation(assessment: PriceAssessment, pack: dict) -> str:
     return (
         f'<p>{method}。估值基准日 {assessment.valuation_date}。</p>'
         '<div class="table-scroll" tabindex="0"><table><thead><tr>'
-        f'<th scope="col">情景</th><th scope="col">折现率</th><th scope="col">普通股数</th>'
-        f'<th scope="col">每股价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
+        f'<th scope="col">情景</th><th scope="col">折现率</th>'
+        f'<th scope="col">权益价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
         f'<p>安全边际采用{SCENARIOS[assessment.benchmark]}情景，要求折价 '
         f'{_percent(assessment.discount)}。{basis}</p>{details}'
     )
@@ -184,31 +195,33 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
     content = f'<p class="verdict"><strong>价格判断：{verdict}</strong></p><p>{escape(assessment.reason)}</p>'
     if outcome in {"exclude", "undetermined"}:
         content += f'<p><strong>{GOVERNANCE[outcome]}</strong></p>'
-    quote, currency = assessment.quote, assessment.currency
+    market_cap, currency = assessment.market_cap, assessment.currency
     rows = []
-    if quote is not None:
-        rows.append(("当前价格", quote))
-    rows.extend((f"{SCENARIOS[key]}每股价值", value) for key, value in assessment.values.items())
+    if market_cap is not None:
+        rows.append(("当前总市值", market_cap))
+    rows.extend((f"{SCENARIOS[key]}权益价值", value) for key, value in assessment.values.items())
     if assessment.ceiling is not None:
-        rows.append(("最高观察价", assessment.ceiling))
+        rows.append(("最高观察市值", assessment.ceiling))
     if rows:
         caption = []
-        if quote is not None:
+        if market_cap is not None:
             refs = " ".join("[S:" + ref + "]" for ref in pack["quote"]["source_ids"])
             caption.append(f"行情时点 {assessment.quote_at} {refs}")
         if assessment.valuation_date:
             caption.append(f"自由现金流折现估值基准日 {assessment.valuation_date}，模型见第七章")
-        content += _bar_chart("每股价格与内在价值", f"{_unit_label(currency)}／股", rows, "。".join(caption) + "。")
+        scaled = [(label, value / AMOUNT_SCALE) for label, value in rows]
+        content += _bar_chart("公司市值与内在价值", _billion_label(currency or ""), scaled,
+                              "。".join(caption) + "。")
     comparison = []
-    for label, value in (("基准情景较现价", assessment.change("base")),
-                         ("悲观情景较现价", assessment.change("bear")),
+    for label, value in (("基准情景较总市值", assessment.change("base")),
+                         ("悲观情景较总市值", assessment.change("bear")),
                          ("实际安全边际", assessment.margin)):
         if value is not None:
             comparison.append(_cell(label, _percent(value)))
     if comparison:
         content += '<div class="table-scroll" tabindex="0"><table><tbody>' + "".join(comparison) + "</tbody></table></div>"
     if assessment.benchmark is not None and assessment.ceiling is None:
-        content += "<p>安全边际价值基准非正，折价比例与最高观察价不适用。</p>"
+        content += "<p>安全边际价值基准非正，折价比例与最高观察市值不适用。</p>"
     return content
 
 
