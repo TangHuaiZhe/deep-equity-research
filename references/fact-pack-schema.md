@@ -30,7 +30,7 @@ research/<证券代码>/<研究基准日>/report.md
 | `assumptions` | 估值和预测假设；不得伪装成已披露事实 |
 | `conflicts` | 来源冲突、处理状态和采用口径 |
 | `institution_forecasts` | 机构预测、可核验汇总及预测缺口 |
-| `quote`、`valuation`、`price_assessment` | 证券行情、逐期自由现金流折现及现价判断 |
+| `quote`、`valuation`、`price_assessment` | 证券行情、逐期自由现金流折现及市值判断 |
 
 可用 `python3 scripts/fact_pack.py init ...` 生成空白骨架。初始化文件故意不能通过完整校验，只有补齐真实来源和数据后才应通过。
 
@@ -205,6 +205,6 @@ python3 scripts/validate_report.py --facts facts.json --report report.md --html 
 | 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate` 和 `equity_adjustments`；金额用币种单位，情景输出的是公司整体权益价值，不需要每股价值或股数。 |
 | 终值 | `terminal.type` 为 `perpetuity`（永续）时提供 `growth_rate`（增长率）及 `next_cash_flow`（终值后首期自由现金流），折现率应高于增速。`finite`（有限寿命）时清算与复原现金流已经包含在预测现金流内。 |
 | 权益调整 | 各调整记录 `name`、`basis`（可追溯依据）、`amount`（带符号金额）和 `kind`，取 `non_operating`（非经营资产）、`debt`（债务）或 `other_claim`（其他优先索取权）。债务和优先索取权为扣减项。涉及股权自由现金流时不再扣债。无调整时使用空数组。 |
-| `price_assessment` | `verdict` 取 `attractive`（具备吸引力）、`wait`（等待更好价格）、`unattractive`（缺乏吸引力）或 `undetermined`（暂无法判断）。`reason` 写出研究依据和主要反方风险，或导致无法判断的缺口。现价高于最高观察价时不能选择具备吸引力。 |
+| `price_assessment` | `verdict` 取 `attractive`（具备吸引力）、`wait`（等待更好价格）、`unattractive`（缺乏吸引力）或 `undetermined`（暂无法判断）。`reason` 写出研究依据和主要反方风险，或导致无法判断的缺口。当前总市值高于最高观察市值时不能选择具备吸引力。 |
 
 完整模式须有可比行情和现金流折现模型。受限模式可缺其一或两项，并以「暂无法判断」交付。完整网页固定区块从这些数据生成，正文仍须解释估值的经营输入、来源及敏感性。
