@@ -828,7 +828,13 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if chapter not in chapter_titles:
             result.errors.append(f"报告缺少章节：{chapter}")
     if mode != "archive":
-        official_order = (*expected_chapters[:-1], buffett_title, questions_title, "来源附录", conclusion_title)
+        official_order = (
+            *expected_chapters[:-1],
+            buffett_title,
+            questions_title,
+            conclusion_title,
+            "来源附录",
+        )
         present = [title for title in chapter_titles if title in official_order]
         if present != [title for title in official_order if title in present]:
             result.errors.append("报告章节必须按规范顺序编排且不能重复")
@@ -866,8 +872,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append(f"报告缺少章节：{questions_title}")
     else:
         following = chapter_headings[questions_index + 1 :]
-        if not following or following[0][1] != "来源附录":
-            result.errors.append("理解检验章必须紧接在来源附录之前")
+        if not following or following[0][1] != conclusion_title:
+            result.errors.append(f"理解检验章必须紧接在{conclusion_title}之前")
         questions_end = following[0].start() if following else len(report_text)
         questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
         questions = numbered_items.findall(questions_text)
@@ -876,12 +882,10 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
 
     if conclusion_title in chapter_titles:
         conclusion_index = chapter_titles.index(conclusion_title)
-        if (
-            conclusion_index != len(chapter_titles) - 1
-            or "来源附录" not in chapter_titles[:conclusion_index]
-        ):
-            result.errors.append("价格吸引力结论必须位于来源附录之后并作为报告末节")
-        elif not report_text[chapter_headings[conclusion_index].end() :].strip():
+        trailing = chapter_titles[conclusion_index + 1 :]
+        if trailing != ["来源附录"]:
+            result.errors.append("价格吸引力结论必须紧接在来源附录之前，来源附录作为报告末节")
+        elif not report_text[chapter_headings[conclusion_index].end() : chapter_headings[conclusion_index + 1].start()].strip():
             result.errors.append("价格吸引力结论缺少明确判断及依据")
     elif mode != "archive":
         result.errors.append(f"报告缺少末节：{conclusion_title}")

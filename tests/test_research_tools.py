@@ -321,15 +321,15 @@ FY2022、FY2023、FY2024 的营收、毛利率、净利率、ROE、资产负债�
 4. 模块销量增加会带来多少额外营运资金需求？
 5. 哪些证据可以检验客户是否开始自研控制模块？
 
+## 最终结论：当前价格是否具备吸引力
+
+暂无法判断。缺少维持性投入，无法建立可与现价比较的自由现金流折现估值。
+
 ## 来源附录
 
 1. 财务数据。[S:SRC-FIN-001]
 2. 产业链关系。[S:SRC-REL-001]
 3. 内部人交易。[S:SRC-INS-001]
-
-## 最终结论：当前价格是否具备吸引力
-
-暂无法判断。缺少维持性投入，无法建立可与现价比较的自由现金流折现估值。
 """
 
 
@@ -416,24 +416,24 @@ class ReportValidationTests(unittest.TestCase):
 
         self.assertTrue(result.ok, result.errors)
 
-    def test_price_conclusion_follows_sources_and_has_content(self) -> None:
+    def test_price_conclusion_precedes_sources_and_has_content(self) -> None:
         pack = build_complete_pack()
         report = build_report(pack)
         heading = "## 最终结论：当前价格是否具备吸引力"
         preceding, conclusion = report.split(heading, 1)
-        misplaced = preceding.replace("## 来源附录", f"{heading}{conclusion}\n## 来源附录")
+        body, sources = conclusion.split("\n## 来源附录", 1)
+        misplaced = f"{preceding}## 来源附录{sources}\n{heading}{body}"
 
         self.assertNotIn("报告缺少末节", "\n".join(validate_report(report, pack).warnings))
         self.assertIn(
-            "价格吸引力结论必须位于来源附录之后并作为报告末节",
+            "价格吸引力结论必须紧接在来源附录之前，来源附录作为报告末节",
             validate_report(misplaced, pack).errors,
         )
         self.assertIn(
             "价格吸引力结论缺少明确判断及依据",
-            validate_report(f"{preceding}{heading}\n", pack).errors,
+            validate_report(f"{preceding}{heading}\n\n## 来源附录{sources}", pack).errors,
         )
-        legacy = validate_report(preceding, pack)
-        self.assertTrue(legacy.ok, legacy.errors)
+        legacy = validate_report(f"{preceding}## 来源附录{sources}", pack)
         self.assertIn("报告缺少末节", "\n".join(legacy.warnings))
 
     def test_report_requires_buffett_check_in_new_structure(self) -> None:
@@ -485,27 +485,35 @@ class ReportValidationTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertTrue(any("营收" in error and "FY2024" in error for error in result.errors))
 
-    def test_report_requires_questions_before_sources(self) -> None:
+    def test_report_requires_questions_before_conclusion(self) -> None:
         pack = build_complete_pack()
         report = build_report(pack)
         before_questions, content_after_heading = report.split("\n## 十一、理解检验：五个关键问题", 1)
-        questions, sources = content_after_heading.split("\n## 来源附录", 1)
+        questions, rest = content_after_heading.split("\n## 最终结论：当前价格是否具备吸引力", 1)
 
-        missing = validate_report(f"{before_questions}\n## 来源附录{sources}", pack)
+        missing = validate_report(
+            f"{before_questions}\n## 最终结论：当前价格是否具备吸引力{rest}", pack
+        )
         self.assertIn("报告缺少章节：十一、理解检验：五个关键问题", missing.errors)
 
         misplaced = validate_report(
-            f"{before_questions}\n## 来源附录{sources}\n## 十一、理解检验：五个关键问题{questions}",
+            f"{before_questions}\n## 最终结论：当前价格是否具备吸引力{rest}\n"
+            f"## 十一、理解检验：五个关键问题{questions}",
             pack,
         )
-        self.assertIn("理解检验章必须紧接在来源附录之前", misplaced.errors)
+        self.assertIn(
+            "理解检验章必须紧接在最终结论：当前价格是否具备吸引力之前", misplaced.errors
+        )
 
     def test_questions_chapter_requires_exactly_five_numbered_items(self) -> None:
         pack = build_complete_pack()
         report = build_report(pack)
         reports = {
             4: report.replace("5. 哪些证据可以检验客户是否开始自研控制模块？\n", ""),
-            6: report.replace("\n## 来源附录", "6. 多余的题目？\n\n## 来源附录"),
+            6: report.replace(
+                "\n## 最终结论：当前价格是否具备吸引力",
+                "6. 多余的题目？\n\n## 最终结论：当前价格是否具备吸引力",
+            ),
         }
         for count, edited_report in reports.items():
             with self.subTest(count=count):
