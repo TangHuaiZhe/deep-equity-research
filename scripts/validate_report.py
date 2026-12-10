@@ -29,6 +29,21 @@ def main() -> int:
                 actual = Path(args.html).read_text(encoding="utf-8")
                 if actual != expected:
                     result.errors.append("最终 HTML 网页与底稿及模型不一致，请重新生成并校验")
+
+        # 表格格式体检：markdown 分隔行/列数错位、渲染后管道文本泄漏
+        # 这类问题不会让上面的一致性校验失败（HTML 仍是同一份生成的），但读者看到的是乱码
+        try:
+            from table_lint import check_html, check_markdown
+
+            _, md_issues, _ = check_markdown(report_text, 160, 9, False)
+            table_issues = [i for i in md_issues if i.level == "E"]
+            if args.html and Path(args.html).exists():
+                table_issues += [i for i in check_html(Path(args.html).read_text(encoding="utf-8")) if i.level == "E"]
+            for issue in table_issues:
+                where = f"L{issue.line}" if issue.line else "HTML"
+                result.errors.append(f"表格格式 {issue.code} {where}：{issue.message}（可运行 scripts/table_lint.py --fix 修复）")
+        except ImportError:
+            pass
     except (OSError, ValueError) as error:
         print(f"报告校验失败：{error}")
         return 1
