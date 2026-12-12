@@ -155,12 +155,44 @@ def _quote_fields(pack: dict, assessment: PriceAssessment) -> list[tuple[str, st
             label = str(item.get("label") or "").strip()
             parts.append(f"{label} {_number(price)} {unit}".strip())
         if parts:
-            return [("当前股价（收盘）", " · ".join(parts))]
+            fields = [("当前股价（收盘）", " · ".join(parts))]
+            caps = _market_caps(pack)
+            if caps and assessment.market_cap:
+                unit = _billion_label(assessment.currency or "")
+                listed = " · ".join(
+                    f'{row["label"].split()[0]} 口径 {_billions(row["cap"])} {unit}' for row in caps
+                )
+                fields.append(("全股本市值（各市场价 × 总股本）", listed))
+            return fields
     price = quote.get("price")
     if price is None:
         return []
     unit = CASH_UNITS.get(str(quote.get("currency") or assessment.currency or "").upper(), "")
     return [("当前股价（收盘）", f"{_number(price)} {unit}".strip())]
+
+
+def _market_caps(pack: dict) -> list[dict]:
+    """各地上市股份按本地报价乘总股本折算为报告币种的全股本市值。"""
+    quote = pack.get("quote") or {}
+    total = quote.get("total_shares")
+    markets = quote.get("markets") or []
+    if not isinstance(total, (int, float)) or total <= 0 or len(markets) < 2:
+        return []
+    rows = []
+    for item in markets:
+        price = item.get("price")
+        if not isinstance(price, (int, float)) or price <= 0:
+            continue
+        fx = item.get("fx_to_report")
+        if not isinstance(fx, (int, float)) or fx <= 0:
+            fx = 1.0
+        rows.append({
+            "label": str(item.get("label") or "").strip(),
+            "price": price,
+            "unit": CASH_UNITS.get(str(item.get("currency") or "").upper(), ""),
+            "cap": total * price * fx,
+        })
+    return rows
 
 
 def _scope(pack: dict, assessment: PriceAssessment) -> str:
@@ -177,7 +209,7 @@ def _scope(pack: dict, assessment: PriceAssessment) -> str:
     price_fields = _quote_fields(pack, assessment)
     fields += (
         ("行情时点", _readable_time(assessment.quote_at)),
-        ("当前总市值", market_cap),
+        ("当前总市值（按报价合计）", market_cap),
     )
     terms = "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in fields)
     if price_fields:
@@ -223,6 +255,36 @@ def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, cu
         f'<div class="table-scroll" tabindex="0"><table><tbody>{"".join(bridge)}</tbody></table></div></details>'
     )
 
+def _market_table(pack: dict, assessment: PriceAssessment) -> str:
+    """多地上市时并列三种市值口径，避免用合计市值判断两地各自的贵贱。"""
+    caps = _market_caps(pack)
+    benchmark = assessment.values.get(assessment.benchmark) if assessment.benchmark else None
+    if not caps or not benchmark:
+        return ""
+    unit = _billion_label(assessment.currency or "")
+    ceiling = assessment.ceiling
+
+    def row(label: str, price: str, cap: float) -> str:
+        change = cap / benchmark - 1
+        cells = [f'<td>{price}</td>', f'<td>{_billions(cap)}</td>', f'<td>{_percent(change)}</td>']
+        cells.append(f'<td>{_percent(cap / ceiling - 1)}</td>' if ceiling else "<td>不适用</td>")
+        return f'<tr><th scope="row">{escape(label)}</th>{"".join(cells)}</tr>'
+
+    rows = []
+    if assessment.market_cap:
+        rows.append(row("按报价合计", "—", assessment.market_cap))
+    for item in caps:
+        rows.append(row(item["label"], f'{_number(item["price"])} {item["unit"]}'.strip(), item["cap"]))
+    table = ('<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">市值口径</th>'
+             f'<th scope="col">每股价格</th><th scope="col">全股本市值（{unit}）</th>'
+             '<th scope="col">市值较基准权益价值</th><th scope="col">市值较最高观察市值</th>'
+             f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+    note = ('<p>三种口径对应不同问题：按报价合计是今天买下全部股份的即时成本，'
+            'A、H 两行是同一份现金流在两个市场的定价。判断贵贱用你实际能买的那一边；'
+            '混合口径只用于并购或整体收购。两列均为市值除以对应价值减一，正数表示市值高于该价值。</p>')
+    return note + table
+
+
 def _valuation(assessment: PriceAssessment, pack: dict) -> str:
     if not assessment.values:
         return "<p>自由现金流估值缺失，暂不输出数值。</p>"
@@ -237,13 +299,14 @@ def _valuation(assessment: PriceAssessment, pack: dict) -> str:
     )
     basis = escape(valuation["margin_basis"])
     details = "".join(_discount_details(key, assessment, valuation, currency) for key in SCENARIOS)
+    market_table = _market_table(pack, assessment)
     return (
         f'<p>{method}。估值基准日 {assessment.valuation_date}。</p>'
         '<div class="table-scroll" tabindex="0"><table><thead><tr>'
         f'<th scope="col">情景</th><th scope="col">折现率</th>'
         f'<th scope="col">权益价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
         f'<p>安全边际采用{SCENARIOS[assessment.benchmark]}情景，要求折价 '
-        f'{_percent(assessment.discount)}。{basis}</p>{details}'
+        f'{_percent(assessment.discount)}。{basis}</p>{market_table}{details}'
     )
 
 
@@ -278,6 +341,21 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
             comparison.append(_cell(label, _percent(value)))
     if comparison:
         content += '<div class="table-scroll" tabindex="0"><table><tbody>' + "".join(comparison) + "</tbody></table></div>"
+    caps = _market_caps(pack)
+    benchmark_value = assessment.values.get(assessment.benchmark) if assessment.benchmark else None
+    if caps and benchmark_value and assessment.ceiling:
+        unit = _billion_label(assessment.currency or "")
+        pieces = []
+        for item in caps:
+            change = item["cap"] / benchmark_value - 1
+            word = "高" if change >= 0 else "低"
+            gap = item["cap"] / assessment.ceiling - 1
+            pieces.append(
+                f'{item["label"].split()[0]} 口径 {_billions(item["cap"])} {unit}，'
+                f'较基准价值{word} {_percent(abs(change))}，'
+                f'{"高于" if gap >= 0 else "低于"}最高观察市值 {_percent(abs(gap))}'
+            )
+        content += f'<p>分市场看：{"；".join(pieces)}。</p>'
     if assessment.benchmark is not None and assessment.ceiling is None:
         content += "<p>安全边际价值基准非正，折价比例与最高观察市值不适用。</p>"
     return content
