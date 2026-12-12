@@ -502,7 +502,7 @@ class ReportValidationTests(unittest.TestCase):
             pack,
         )
         self.assertIn(
-            "理解检验章必须紧接在最终结论：当前价格是否具备吸引力之前", misplaced.errors
+            "理解检验章必须紧接在来源附录之前，结论已放在开篇", misplaced.errors
         )
 
     def test_questions_chapter_requires_exactly_five_numbered_items(self) -> None:

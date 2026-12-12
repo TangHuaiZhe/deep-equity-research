@@ -37,9 +37,29 @@ def delivery_pack(pack=None):
     return pack
 
 
+TOP_CONCLUSION_DRAFT = """## 结论速览
+
+{{price_conclusion}}
+
+**投资结论：** 值得进一步研究，等待更好的价格。
+
+> **买入本质上是在赌：** 合成样本的模块需求能延续到下一财年。
+>
+> **最大预期差：** 合成共识低估了客户更换成本。
+>
+> **主要赔率来源：** 内在价值增长。
+>
+> **预计验证窗口：** FY2025 年报。
+>
+> **最早失败信号：** 模块出货量连续两期下滑。
+"""
+
+
 def delivery_draft(pack):
     text = build_report(pack).replace("研究日期：2025-11-30；最新财报期间：FY2024。", "{{research_scope}}")
     for block, chapter in REPORT_BLOCKS.items():
+        if chapter not in text:
+            continue
         title = f"## {chapter}\n"
         before, body = text.split(title, 1)
         after = "\n## " + body.split("\n## ", 1)[1] if "\n## " in body else ""
@@ -47,7 +67,13 @@ def delivery_draft(pack):
         if block in {"price_conclusion", "financial_summary"}:
             section = ""
         text = before + title + "\n{{" + block + "}}\n\n" + section.strip() + "\n" + after
-    return text.replace("3. 内部人交易。[S:SRC-INS-001]", "3. 内部人交易。[S:SRC-INS-001]\n4. 交易行情。[S:MARKET]")
+    before_sources, sources = text.split("\n## 来源附录", 1)
+    before_sources = before_sources.split("\n## 最终结论：当前价格是否具备吸引力", 1)[0].rstrip("\n")
+    text = f"{before_sources}\n\n## 来源附录{sources}"
+    intro, chapters = text.split("## 一、公司如何赚钱", 1)
+    text = f"{intro}{TOP_CONCLUSION_DRAFT}\n## 一、公司如何赚钱{chapters}"
+    return text.replace(
+        "3. 内部人交易。[S:SRC-INS-001]", "3. 内部人交易。[S:SRC-INS-001]\n4. 交易行情。[S:MARKET]")
 
 
 class EvidenceRegressionTests(unittest.TestCase):

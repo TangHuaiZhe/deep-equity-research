@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -114,20 +115,77 @@ def _governance(pack: dict) -> str:
     return heading + (f"<p>{escape(detail)}</p>" if detail else "")
 
 
+CASH_UNITS = {"CNY": "元", "HKD": "港元", "USD": "美元"}
+
+
+def _readable_time(value: str | None) -> str:
+    """把 2026-12-10T20:30:00+08:00 这类时点改成便于阅读的中文写法。"""
+    if not value:
+        return "未取得"
+    text = str(value).strip()
+    try:
+        import datetime as _dt
+
+        parsed = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text
+    out = f"{parsed.year}年{parsed.month}月{parsed.day}日"
+    if parsed.hour or parsed.minute:
+        out += f" {parsed.hour:02d}:{parsed.minute:02d}"
+    offset = parsed.utcoffset()
+    if offset is not None:
+        minutes = int(offset.total_seconds() // 60)
+        sign = "+" if minutes >= 0 else "-"
+        hours, mins = divmod(abs(minutes), 60)
+        out += f"（UTC{sign}{hours}" + (f":{mins:02d}" if mins else "") + "）"
+    return out
+
+
+def _quote_fields(pack: dict, assessment: PriceAssessment) -> list[tuple[str, str]]:
+    """按市场列出当前股价；A/H 两地上市时逐项给出。"""
+    quote = pack.get("quote") or {}
+    markets = quote.get("markets") or []
+    if markets:
+        parts = []
+        for item in markets:
+            price = item.get("price")
+            if price is None:
+                continue
+            unit = CASH_UNITS.get(str(item.get("currency") or "").upper(), "")
+            label = str(item.get("label") or "").strip()
+            parts.append(f"{label} {_number(price)} {unit}".strip())
+        if parts:
+            return [("当前股价（收盘）", " · ".join(parts))]
+    price = quote.get("price")
+    if price is None:
+        return []
+    unit = CASH_UNITS.get(str(quote.get("currency") or assessment.currency or "").upper(), "")
+    return [("当前股价（收盘）", f"{_number(price)} {unit}".strip())]
+
+
 def _scope(pack: dict, assessment: PriceAssessment) -> str:
     research = pack["research"]
     share_class = research.get("security_class") or "股份类别未核验"
     market_cap = ("未取得" if assessment.market_cap is None
                   else f"{_billions(assessment.market_cap)} {_billion_label(assessment.currency or '')}")
     fields = (
-        ("研究日期", research.get("as_of_time") or research["as_of_date"]),
+        ("研究日期", _readable_time(research.get("as_of_time") or research["as_of_date"])),
         ("证券", f'{research["ticker"]} · {research["exchange"]} · {SECURITY_LABELS.get(share_class, share_class)}'),
         ("最新财报期间", research.get("financials_through") or "未取得"),
         ("财务报告币种", _unit_label(research["currency"])),
-        ("行情时点", assessment.quote_at or "未取得"),
+    )
+    price_fields = _quote_fields(pack, assessment)
+    fields += (
+        ("行情时点", _readable_time(assessment.quote_at)),
         ("当前总市值", market_cap),
     )
     terms = "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in fields)
+    if price_fields:
+        wide = "".join(
+            f'<div class="scope-price"><dt>{label}</dt><dd>{escape(value)}</dd></div>'
+            for label, value in price_fields
+        )
+        terms = terms + wide
     return f'<dl class="report-scope" aria-label="研究口径">{terms}</dl>'
 
 
@@ -206,7 +264,7 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
         caption = []
         if market_cap is not None:
             refs = " ".join("[S:" + ref + "]" for ref in pack["quote"]["source_ids"])
-            caption.append(f"行情时点 {assessment.quote_at} {refs}")
+            caption.append(f"行情时点 {_readable_time(assessment.quote_at)} {refs}")
         if assessment.valuation_date:
             caption.append(f"自由现金流折现估值基准日 {assessment.valuation_date}，模型见第七章")
         scaled = [(label, value / AMOUNT_SCALE) for label, value in rows]
@@ -290,6 +348,175 @@ def _financials(pack: dict) -> str:
     table = (f'<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th>'
              f'{table_head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
     return "".join(charts) + table
+
+
+
+EVIDENCE_TAG = re.compile(r"\[(F|P|REL|INS|S):([A-Za-z0-9_.:-]+)\]")
+RELATION_LABELS = {
+    "customer": "客户", "supplier": "供应商", "upstream": "上游", "downstream": "下游",
+    "channel": "渠道", "integrator": "集成商", "partner": "合作方",
+}
+ROLE_LABELS = {
+    "actual_controller": "实际控制人", "controlling_shareholder": "控股股东",
+    "acting_in_concert": "一致行动人", "director": "董事", "independent_director": "独立董事",
+    "supervisor": "监事", "executive": "高管", "related_party": "关联方",
+}
+ACTION_LABELS = {"increase": "增持", "decrease": "减持"}
+SOURCE_TYPE_LABELS = {
+    "financial_skill": "金融数据工具", "market_data_skill": "行情工具", "company_filing": "公司公告",
+    "exchange": "交易所", "regulator": "监管机构", "research": "研究机构", "media": "媒体", "other": "其他",
+}
+
+
+def _fact_value(fact: dict) -> str:
+    value = fact.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "无有效数值"
+    if fact.get("unit") == "ratio":
+        return _percent(value)
+    unit = _unit_label(str(fact.get("unit") or ""))
+    return f"{_number(value)}{(' ' + unit) if unit and unit != fact.get('unit') else ''}".strip()
+
+
+def _source_links(refs) -> str:
+    return "、".join(
+        f'<a class="evidence-src" href="#ev-S-{escape(ref)}">{escape(ref)}</a>' for ref in refs
+    )
+
+
+def _evidence_known(pack: dict) -> set[tuple[str, str]]:
+    known = set()
+    for kind, key in (("F", "facts"), ("P", "products"), ("REL", "relationships"),
+                      ("INS", "insider_transactions"), ("S", "sources")):
+        for item in pack.get(key) or []:
+            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                known.add((kind, item["id"]))
+    return known
+
+
+def _linkify_evidence(html: str, known: set[tuple[str, str]]) -> str:
+    def replace(match: re.Match) -> str:
+        kind, ident = match.group(1), match.group(2)
+        if (kind, ident) not in known:
+            return match.group(0)
+        return f'<a class="ev" href="#ev-{kind}-{ident}" title="查看证据：{kind}:{ident}">{kind}:{ident}</a>'
+    return EVIDENCE_TAG.sub(replace, html)
+
+
+def _evidence_index(pack: dict) -> str:
+    groups: list[tuple[str, list[str]]] = []
+
+    facts = sorted(pack.get("facts") or [], key=lambda f: (str(f.get("data_date") or ""), str(f.get("id"))))
+    rows = []
+    for fact in facts:
+        detail = f'{escape(str(fact.get("label") or ""))}（{escape(str(fact.get("period") or ""))}）{escape(_fact_value(fact))}'
+        refs = [ref for ref in fact.get("source_ids") or [] if isinstance(ref, str)]
+        if refs:
+            detail += f' · 来源 {_source_links(refs)}'
+        rows.append(f'<li id="ev-F-{escape(fact["id"])}"><span class="evidence-id">F:{escape(fact["id"])}</span>'
+                    f'<span>{detail}</span></li>')
+    groups.append(("事实记录（F）", rows))
+
+    rows = []
+    for product in pack.get("products") or []:
+        detail = f'{escape(str(product.get("name") or ""))}｜{escape(str(product.get("use") or ""))}'
+        if product.get("charging_model"):
+            detail += f'｜收费：{escape(str(product["charging_model"]))}'
+        refs = [ref for ref in product.get("source_ids") or [] if isinstance(ref, str)]
+        if refs:
+            detail += f' · 来源 {_source_links(refs)}'
+        rows.append(f'<li id="ev-P-{escape(product["id"])}"><span class="evidence-id">P:{escape(product["id"])}</span>'
+                    f'<span>{detail}</span></li>')
+    groups.append(("产品与服务（P）", rows))
+
+    rows = []
+    for relation in pack.get("relationships") or []:
+        label = RELATION_LABELS.get(str(relation.get("relation")), str(relation.get("relation") or ""))
+        detail = (f'{escape(label)}：{escape(str(relation.get("subject") or ""))}'
+                  f' ↔ {escape(str(relation.get("counterparty") or ""))}')
+        if relation.get("evidence_period"):
+            detail += f'（{escape(str(relation["evidence_period"]))}）'
+        refs = [ref for ref in relation.get("source_ids") or [] if isinstance(ref, str)]
+        if refs:
+            detail += f' · 来源 {_source_links(refs)}'
+        rows.append(f'<li id="ev-REL-{escape(relation["id"])}"><span class="evidence-id">REL:{escape(relation["id"])}</span>'
+                    f'<span>{detail}</span></li>')
+    groups.append(("客户与上下游关系（REL）", rows))
+
+    rows = []
+    for transaction in pack.get("insider_transactions") or []:
+        parts = [escape(str(transaction.get("person") or ""))]
+        role = ROLE_LABELS.get(str(transaction.get("role")))
+        if role:
+            parts.append(role)
+        action = ACTION_LABELS.get(str(transaction.get("action")))
+        if action:
+            parts.append(action)
+        if transaction.get("executed_at"):
+            parts.append(escape(str(transaction["executed_at"])))
+        if isinstance(transaction.get("shares"), int):
+            parts.append(f'{transaction["shares"]:,} 股')
+        detail = "，".join(parts)
+        refs = [ref for ref in transaction.get("source_ids") or [] if isinstance(ref, str)]
+        if refs:
+            detail += f' · 来源 {_source_links(refs)}'
+        rows.append(f'<li id="ev-INS-{escape(transaction["id"])}"><span class="evidence-id">INS:{escape(transaction["id"])}</span>'
+                    f'<span>{detail}</span></li>')
+    groups.append(("增减持记录（INS）", rows))
+
+    rows = []
+    for source in pack.get("sources") or []:
+        kind = SOURCE_TYPE_LABELS.get(str(source.get("type")), str(source.get("type") or ""))
+        detail = (f'{escape(str(source.get("name") or ""))}（{escape(kind)}）｜'
+                  f'{escape(str(source.get("title") or ""))}')
+        if source.get("published_at"):
+            detail += f'｜{escape(str(source["published_at"]))}'
+        url = source.get("url")
+        if isinstance(url, str) and url.startswith(("http://", "https://")):
+            detail += f' · <a class="evidence-src" href="{escape(url)}" target="_blank" rel="noreferrer">原始链接</a>'
+        rows.append(f'<li id="ev-S-{escape(source["id"])}"><span class="evidence-id">S:{escape(source["id"])}</span>'
+                    f'<span>{detail}</span></li>')
+    groups.append(("来源（S）", rows))
+
+    total = sum(len(rows) for _, rows in groups)
+    body = "".join(
+        f'<h4>{escape(title)}</h4><ul class="evidence-list">{"".join(rows)}</ul>'
+        for title, rows in groups if rows
+    )
+    return (
+        '<details class="evidence-index" id="evidence-index">'
+        f'<summary>证据索引：{total} 条记录（点击展开）</summary>'
+        '<p class="evidence-hint">正文中的方括号标签是小号链接，点击后跳到这里的对应记录；'
+        '事实、产品与关系记录都标注了来源编号，来源编号可继续点击查看原始出处。</p>'
+        f'{body}</details>'
+    )
+
+
+EVIDENCE_SCRIPT = """<script>
+(function () {
+  function open(target) {
+    var block = target.closest('details');
+    if (block) block.open = true;
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#ev-"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    open(target);
+    history.replaceState(null, '', link.getAttribute('href'));
+  });
+  function fromHash() {
+    if (!window.location.hash || window.location.hash.indexOf('#ev-') !== 0) return;
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) open(target);
+  }
+  window.addEventListener('load', fromHash);
+  window.addEventListener('hashchange', fromHash);
+})();
+</script>"""
 
 
 TOC_SCRIPT = """<script>
@@ -397,6 +624,9 @@ def render_html(markdown: str, pack: dict) -> str:
     # Markdown table output is controlled by the library. Give wide tables local scroll.
     content = content.replace("<table>", '<div class="table-scroll" tabindex="0"><table>')
     content = content.replace("</table>", "</table></div>")
+    content = _linkify_evidence(content, _evidence_known(pack))
+    if known := _evidence_known(pack):
+        content += _evidence_index(pack)
 
     assessment = assess_price(pack)
     sections = {
@@ -428,7 +658,7 @@ def render_html(markdown: str, pack: dict) -> str:
         '<nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p>'
         f'<ul>{navigation}</ul></nav>'
         f'<main>{limitations}{content}</main></div>'
-        f'{TOC_SCRIPT}</body></html>\n'
+        f'{EVIDENCE_SCRIPT}{TOC_SCRIPT}</body></html>\n'
     )
     index = _DocumentIndex()
     index.feed(document)

@@ -30,15 +30,18 @@ REQUIRED_TREND_METRICS = (
 )
 FINANCIAL_SOURCE_TYPES = {"financial_skill"}
 FILING_SOURCE_TYPES = {"company_filing", "exchange", "regulator"}
-PRICE_CONCLUSION = "最终结论：当前价格是否具备吸引力"
+TOP_CONCLUSION = "结论速览"
+LEGACY_CONCLUSION = "最终结论：当前价格是否具备吸引力"
 RESEARCH_SCOPE = "{{research_scope}}"
 DELIVERY_MODES = {"complete", "limited", "archive"}
 REPORT_BLOCKS = {
     "financial_summary": "四、财务质量与资本效率",
     "governance_conclusion": "九、结论与跟踪清单",
     "valuation_summary": "七、市场预期、估值与安全边际",
-    "price_conclusion": PRICE_CONCLUSION,
+    "price_conclusion": TOP_CONCLUSION,
 }
+TOP_CONCLUSION_LABELS = ("投资结论", "买入本质上是在赌", "最大预期差", "主要赔率来源", "预计验证窗口", "最早失败信号")
+MANUAL_PRICE_RE = re.compile(r"(?:现价|当前股价|股价|当前总市值|总市值|市值|目标价|合理价值|价格)\s*(?:为|是|约|[:：])?\s*[0-9]")
 VALID_FACT_STATUS = {"reported", "calculated", "missing", "not_applicable"}
 VALID_CONFIDENCE = {"high", "medium", "low", "unresolved"}
 VALID_RELATIONS = {
@@ -818,7 +821,6 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     buffett_title = "十、巴菲特十二条准则速览"
     questions_title = "十一、理解检验：五个关键问题"
     legacy_questions_title = "十、理解检验：五个关键问题"
-    conclusion_title = PRICE_CONCLUSION
     chapter_headings = list(
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
@@ -829,10 +831,10 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append(f"报告缺少章节：{chapter}")
     if mode != "archive":
         official_order = (
+            TOP_CONCLUSION,
             *expected_chapters[:-1],
             buffett_title,
             questions_title,
-            conclusion_title,
             "来源附录",
         )
         present = [title for title in chapter_titles if title in official_order]
@@ -872,25 +874,28 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             result.errors.append(f"报告缺少章节：{questions_title}")
     else:
         following = chapter_headings[questions_index + 1 :]
-        if not following or following[0][1] != conclusion_title:
-            result.errors.append(f"理解检验章必须紧接在{conclusion_title}之前")
+        if not following or following[0][1] not in {"来源附录", LEGACY_CONCLUSION}:
+            result.errors.append("理解检验章必须紧接在来源附录之前，结论已放在开篇")
         questions_end = following[0].start() if following else len(report_text)
         questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
         questions = numbered_items.findall(questions_text)
         if len(questions) != 5:
             result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
 
-    if conclusion_title in chapter_titles:
-        conclusion_index = chapter_titles.index(conclusion_title)
-        trailing = chapter_titles[conclusion_index + 1 :]
+    if mode != "archive":
+        _validate_top_conclusion(report_text, chapter_headings, chapter_titles, result)
+        if chapter_titles and chapter_titles[-1] != "来源附录":
+            result.errors.append("来源附录必须是报告末节，结论与正文不得排在其后")
+    elif LEGACY_CONCLUSION in chapter_titles:
+        legacy_index = chapter_titles.index(LEGACY_CONCLUSION)
+        trailing = chapter_titles[legacy_index + 1:]
         if trailing != ["来源附录"]:
             result.errors.append("价格吸引力结论必须紧接在来源附录之前，来源附录作为报告末节")
-        elif not report_text[chapter_headings[conclusion_index].end() : chapter_headings[conclusion_index + 1].start()].strip():
+        elif not report_text[chapter_headings[legacy_index].end():
+                             chapter_headings[legacy_index + 1].start()].strip():
             result.errors.append("价格吸引力结论缺少明确判断及依据")
-    elif mode != "archive":
-        result.errors.append(f"报告缺少末节：{conclusion_title}")
     elif questions_title != legacy_questions_title:
-        result.warnings.append(f"报告缺少末节：{conclusion_title}。新版报告须给出判断及依据")
+        result.warnings.append(f"报告缺少末节：{LEGACY_CONCLUSION}。新版报告须给出判断及依据")
 
     if mode == "archive" and ("研究日期" not in report_text or "最新财报期间" not in report_text):
         result.errors.append("报告前置说明缺少研究日期或最新财报期间")
@@ -999,7 +1004,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
 def _validate_report_blocks(report, pack, headings, result):
     titles = [heading[1] for heading in headings]
     first_chapter = next((heading.start() for heading in headings
-                          if heading[1] == "来源附录" or re.match(r"[一二三四五六七八九十]+、", heading[1])), len(report))
+                          if heading[1] in {TOP_CONCLUSION, "来源附录"}
+                          or re.match(r"[一二三四五六七八九十]+、", heading[1])), len(report))
     introductory = report[:first_chapter]
     if report.count(RESEARCH_SCOPE) != 1 or not re.search(
         rf"^{re.escape(RESEARCH_SCOPE)}[ \t]*$", introductory, re.MULTILINE
@@ -1028,10 +1034,29 @@ def _validate_report_blocks(report, pack, headings, result):
         body = report[headings[index].end():end].strip()
         if not headings[index].end() <= candidates[0].end() <= end:
             result.errors.append(f"{marker} 须位于{chapter}")
-        if block == "price_conclusion" and body != marker:
-            result.errors.append("最终价格结论由结构化底稿生成，正文末节只放对应标记")
+        if block == "price_conclusion" and not body.startswith(marker):
+            result.errors.append(f"开篇结论须以 {marker} 生成的价格判断开头")
         if block == "governance_conclusion" and not body.startswith(marker):
             result.errors.append("增减持判断须位于结论章首行")
+
+
+def _validate_top_conclusion(report, headings, titles, result):
+    if TOP_CONCLUSION not in titles:
+        result.errors.append(f"报告缺少开篇结论：{TOP_CONCLUSION}")
+        return
+    index = titles.index(TOP_CONCLUSION)
+    if any(re.match(r"[一二三四五六七八九十]+、", title) or title == "来源附录" for title in titles[:index]):
+        result.errors.append(f"{TOP_CONCLUSION}必须写在所有正文章节之前，结论置顶")
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[headings[index].end() : end]
+    if not body.strip():
+        result.errors.append(f"{TOP_CONCLUSION}缺少价格判断与投资结论")
+        return
+    for label in TOP_CONCLUSION_LABELS:
+        if label not in body:
+            result.errors.append(f"{TOP_CONCLUSION}须给出「{label}」，结论与核心赌注置顶")
+    if MANUAL_PRICE_RE.search(body):
+        result.errors.append("开篇的价格与市值由 {{price_conclusion}} 生成，正文不手写数字")
 
 
 def format_result(result: ValidationResult) -> str:
