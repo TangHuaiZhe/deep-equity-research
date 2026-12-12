@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SAP SE深度研究报告</title><style>:root {
+  color-scheme: light;
+  color: #142a2c;
+  background: #f3f5f1;
+  font: 16px/1.65 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body { margin: 0 auto; max-width: 86rem; padding: clamp(.75rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.report-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
+.toc { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: .2rem 0 .2rem .85rem; border-left: 1px solid #d5dfda; font-size: .86rem; }
+.toc-title { margin: 0 0 .45rem; font-size: .78rem; letter-spacing: .12em; color: #425957; }
+.toc ul { display: block; list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: .26rem .4rem; border-radius: .3rem; color: #4a615e; text-decoration: none; line-height: 1.4; }
+.toc a:hover { background: #eef3ef; color: #075a59; }
+.toc a[aria-current="true"] { background: #e8f3ed; color: #064741; font-weight: 600; box-shadow: inset .18rem 0 0 #16746b; }
+main { min-width: 0; padding: clamp(.9rem, 4vw, 3rem); background: #fff; }
+h1, h2, h3 { line-height: 1.3; }
+h2 { margin: 2.4rem 0 1rem; padding-bottom: .45rem; border-bottom: 1px solid #d5dfda; scroll-margin-top: 1rem; }
+p, figure { margin: .8rem 0 1rem; }
+a { color: #075a59; text-underline-offset: .17em; }
+img { max-width: 100%; height: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0 1.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem .7rem; text-align: left; border-bottom: 1px solid #d5dfda; }
+th { background: #edf2ee; }
+.table-scroll th, .table-scroll td { min-width: 5rem; }
+.data-chart { border: 1px solid #d5dfda; padding: clamp(.7rem, 3vw, 1.25rem); }
+figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .7rem; }
+.chart-unit, .chart-source { color: #425957; font-size: .85rem; }
+.chart-source { margin-bottom: 0; }
+.bars { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.bars li, .chart-scale { display: grid; grid-template-columns: 7.5em minmax(1.5rem, 1fr) 6em; gap: .55rem; align-items: center; }
+.chart-scale { color: #425957; margin-top: .35rem; }
+.chart-scale span { grid-column: 2; display: flex; justify-content: space-between; border-top: 1px solid #9fb4ac; }
+.track { background: #e6eeea; height: .65rem; position: relative; }
+.track::before { position: absolute; content: ""; width: 1px; height: .95rem; top: -.15rem; left: var(--zero); background: #55746e; }
+.bar { position: absolute; height: 100%; left: var(--left); width: var(--width); background: #16746b; }
+.bar[data-reference="price"] { background: #1a4558; }
+.bar[data-reference="ceiling"] { background: #865728; }
+.chart-value { font-variant-numeric: tabular-nums; text-align: right; }
+.limitations { background: #f7f0e0; border-left: .25rem solid #816339; padding: .8rem 1rem; }
+.limitations ul { margin: .35rem 0 0; }
+.verdict { color: #064741; padding: .5rem .7rem; background: #e8f3ed; }
+blockquote { margin: 1rem 0 1.4rem; padding: .1rem 0 .1rem 1rem; border-left: .25rem solid #16746b; background: #f7faf7; color: #1d3d3c; }
+blockquote p { margin: .5rem 0; }
+pre { overflow: auto; padding: .7rem; background: #f1f4f1; }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; margin: 1.1rem 0 .6rem; padding: 0; }
+.kpi-strip .kpi { padding: .7rem .8rem; border-left: .22rem solid #16746b; background: #f7faf7; }
+.kpi-strip dt { color: #425957; font-size: .82rem; letter-spacing: .04em; }
+.kpi-strip .kpi-value { margin: .1rem 0 .15rem; font-size: 1.32rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #064741; }
+.kpi-strip .kpi-note { margin: 0; color: #55746e; font-size: .76rem; line-height: 1.45; }
+.report-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .85rem; padding: .8rem; background: #edf2ee; }
+.report-scope .scope-price { grid-column: span 3; }
+.report-scope dt { color: #425957; font-size: .85rem; }
+.report-scope dd { margin: 0; }
+details { margin: .7rem 0; }
+summary { cursor: pointer; color: #075a59; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (max-width: 60rem) {
+  .report-shell { grid-template-columns: minmax(0, 1fr); }
+  .report-scope .scope-price { grid-column: span 2; }
+  .toc { position: sticky; top: 0; z-index: 10; max-height: none; overflow-x: auto; overflow-y: hidden; padding: .45rem 0; border-left: 0; border-bottom: 1px solid #d5dfda; background: #f3f5f1; }
+  .toc-title { display: none; }
+  .toc ul { display: flex; gap: .4rem; }
+  .toc li { flex: 0 0 auto; }
+  .toc a { white-space: nowrap; padding: .18rem .55rem; border: 1px solid #d5dfda; border-radius: 999px; }
+  .toc a[aria-current="true"] { border-color: #16746b; box-shadow: none; }
+  h2 { scroll-margin-top: 3.6rem; }
+}
+@media (max-width: 30rem) {
+  .bars li, .chart-scale { grid-template-columns: 6.4em minmax(1rem, 1fr) 4.7em; gap: .35rem; font-size: .86rem; }
+  .table-scroll { font-size: .88rem; }
+  .report-scope .scope-price { grid-column: auto; }
+}
+@media print {
+  .report-shell { display: block; }
+  .toc { position: static; max-height: none; border: 0; }
+  .toc li { display: inline; }
+  .toc a { padding: 0 .4rem 0 0; }
+}
+/* 正文证据标签：小号、可点击、不打断阅读 */
+.ev { font-size: .72em; line-height: 1; letter-spacing: .01em; color: #5a7370; text-decoration: none; padding: 0 .1em; border-bottom: 1px dotted #b9c9c4; vertical-align: .12em; white-space: nowrap; }
+.ev:hover, .ev:focus-visible { color: #075a59; background: #eef3ef; border-bottom-color: #16746b; }
+/* 表格内证据：只留一个上标字母，让数字占主导 */
+.ev-mark { font-size: .72em; line-height: 0; vertical-align: super; margin-left: .12em; }
+.ev-mark .ev { font-size: 1em; padding: 0 .05em; border-bottom: none; vertical-align: baseline; color: #7d938e; }
+.ev-mark .ev:hover, .ev-mark .ev:focus-visible { color: #075a59; background: none; }
+td .ev { font-size: .62em; color: #7f9691; border-bottom-color: #cfdad6; }
+.evidence-index { margin: 2rem 0 0; padding: .7rem .9rem; border: 1px solid #d5dfda; background: #f8faf7; font-size: .88rem; }
+.evidence-index summary { cursor: pointer; font-weight: 600; color: #064741; }
+.evidence-index summary:hover { color: #075a59; }
+.evidence-hint { margin: .6rem 0 0; color: #425957; font-size: .84rem; }
+.evidence-index h4 { margin: 1.1rem 0 .35rem; font-size: .92rem; color: #425957; letter-spacing: .02em; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .22rem; }
+.evidence-list li { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: .6rem; padding: .25rem .2rem; border-bottom: 1px dashed #e3eae6; scroll-margin-top: 1rem; }
+.evidence-list li:target { background: #e8f3ed; }
+.evidence-id { color: #55746e; font-variant-numeric: tabular-nums; font-size: .85em; }
+.evidence-src { font-size: .95em; }
+@media (max-width: 30rem) { .evidence-list li { grid-template-columns: 1fr; gap: .05rem; } }
+</style></head><body><div class="report-shell"><nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p><ul><li><a href="#section-1">结论速览</a></li><li><a href="#section-2">一、公司如何赚钱</a></li><li><a href="#section-3">二、竞争优势与护城河</a></li><li><a href="#section-4">三、经济特征与护城河类比</a></li><li><a href="#section-5">四、财务质量与资本效率</a></li><li><a href="#section-6">五、管理层与资本配置</a></li><li><a href="#section-7">六、未来增长与关键变量</a></li><li><a href="#section-8">七、市场预期、估值与安全边际</a></li><li><a href="#section-9">八、核心投资命题与反方论证</a></li><li><a href="#section-10">九、结论与跟踪清单</a></li><li><a href="#section-11">十、巴菲特十二条准则速览</a></li><li><a href="#section-12">十一、理解检验：五个关键问题</a></li><li><a href="#section-13">来源附录</a></li></ul></nav><main><h1>SAP SE（SAP）深度个股研究</h1>
+<dl class="kpi-strip" aria-label="关键指标"><div class="kpi"><dt>PE（TTM）</dt><dd class="kpi-value">32,119,676.02 倍</dd><dd class="kpi-note">滚动归母净利 7.161e-05 亿美元（2025 年报<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup>）</dd></div><div class="kpi"><dt>PB</dt><dd class="kpi-value">5,158,771.81 倍</dd><dd class="kpi-note">2025-12-31 归母净资产 0.00044586 亿美元<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-EQ" title="查看证据：F:F-FY2025-EQ">F</a></sup></dd></div><div class="kpi"><dt>ROE</dt><dd class="kpi-value">15.91%</dd><dd class="kpi-note">2025 年报加权平均<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></dd></div><div class="kpi"><dt>毛利率</dt><dd class="kpi-value">72.86%</dd><dd class="kpi-note">2025 年报<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup></dd></div><div class="kpi"><dt>资产负债率</dt><dd class="kpi-value">35.94%</dd><dd class="kpi-note">2025-12-31 合并口径<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F</a></sup></dd></div></dl><dl class="report-scope" aria-label="研究口径"><div><dt>研究日期</dt><dd>2026年12月11日</dd></div><div><dt>证券</dt><dd>SAP · NYSE · 美国存托凭证（ADR）</dd></div><div><dt>最新财报期间</dt><dd>2025-12-31</dd></div><div><dt>财务报告币种</dt><dd>欧元</dd></div><div><dt>行情时点</dt><dd>2026年12月10日 16:00（UTC-5）</dd></div><div><dt>当前总市值（按报价合计）</dt><dd>2,300.09 亿美元</dd></div><div class="scope-price"><dt>当前股价（收盘）</dt><dd>XETRA 欧元 186.6 · NYSE ADR 美元 199.28 美元</dd></div><div class="scope-price"><dt>全股本市值（各市场价 × 总股本）</dt><dd>XETRA 口径 2,317.64 亿美元 · NYSE 口径 2,300.09 亿美元</dd></div></dl>
+<p>SAP 在两个市场分别上市：法兰克福 XETRA 以欧元计价，纽约证交所以 ADR 计价，1 股 ADR 对应 1 股普通股。行情源给出的总市值按 ADR 价格乘总股本计算，因此格式表里的&quot;按报价合计&quot;一栏等于 NYSE 全股本口径；两家交易所的分别持股数未取得，不另造一个混合数字。</p>
+<h2 id="section-1">结论速览</h2>
+<p class="verdict"><strong>价格判断：等待更好价格</strong></p><p>基准情景权益价值与当前总市值接近，乐观情景需云收入持续 20% 以上增长且利润率升至 36% 才明显高于现价，悲观情景下行约三成；内在价值没有为 25% 安全边际留出空间，但现金流折现结果不支持在此价格卖出</p><p><strong>增减持筛选无法判断</strong></p><figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong><span class="chart-unit">亿美元</span></figcaption><ul class="bars"><li><span>当前总市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="price" style="--left:-0.000000%;--width:65.522342%"></span></span><span class="chart-value">2,300.09</span></li><li><span>悲观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:42.962910%"></span></span><span class="chart-value">1,508.17</span></li><li><span>基准权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:66.699072%"></span></span><span class="chart-value">2,341.4</span></li><li><span>乐观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">3,510.39</span></li><li><span>最高观察市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="ceiling" style="--left:-0.000000%;--width:50.024304%"></span></span><span class="chart-value">1,756.05</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>3,510.39</small></span></div><p class="chart-source">行情时点 2026年12月10日 16:00（UTC-5） <a class="ev" href="#ev-S-SRC-MKT-001" title="查看证据：S:SRC-MKT-001">S:SRC-MKT-001</a> <a class="ev" href="#ev-S-SRC-MKT-002" title="查看证据：S:SRC-MKT-002">S:SRC-MKT-002</a>。自由现金流折现估值基准日 2026-12-11，模型见第七章。</p></figure><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">基准情景较总市值</th><td>1.8%</td></tr><tr><th scope="row">悲观情景较总市值</th><td>-34.43%</td></tr><tr><th scope="row">实际安全边际</th><td>1.76%</td></tr></tbody></table></div><p>分市场看：XETRA 口径 2,317.64 亿美元，较基准价值低 1.01%，高于最高观察市值 31.98%；NYSE 口径 2,300.09 亿美元，较基准价值低 1.76%，高于最高观察市值 30.98%。</p>
+<p>生意质量初筛：通过（五年平均 ROIC 10.0%，五年累计自由现金流率 18.0%，净现比 136%，一美元检验 7.5 倍）。</p>
+<p><strong>投资结论：等待更好价格。</strong> 基准情景的自由现金流折现权益价值与当前总市值几乎重合，乐观情景需要云收入连续多年保持两成以上增长并把营业利润率推到 36% 才明显高于现价，悲观情景则指向三成左右的下行。现价为持有者保留了合理回报，但没有为新资金留出安全边际。</p>
+<blockquote>
+<p><strong>买入本质上是在赌：</strong> 企业核心系统向云迁移的最后一段仍能按现有价格卖出去，并且 Business Data Cloud 与 Joule 让每一家存量客户多付一笔钱，使收入在 2030 年前维持中高个位数增长、non-IFRS 营业利润率从 29.6% 升到 33% 以上。</p>
+<p><strong>最大预期差：</strong> 市场把云积压的高增长当成已经锁定的收入，本报告认为积压转化率与支持收入的收缩速度是同一个硬币的两面，若支持收入下滑快于云收入增量，总收入增速会在 2027 年后掉到高个位数以下。</p>
+<p><strong>主要赔率来源：</strong> 内在价值增长（云积压 772.9 亿欧元逐年确认）与当前无风险利率下 3.3% 的自由现金流收益率之间的再定价，而非估值倍数扩张。</p>
+<p><strong>预计验证窗口：</strong> 2027 财年全年业绩（2028 年 1 月披露）与 2026 年四季度云积压增速，两次披露可以判定核心赌注是否成立。</p>
+<p><strong>最早失败信号：</strong> 当前云积压固定汇率增速连续两个季度低于 20%，或软件支持收入同比降幅扩大到 10% 以上，两者同时出现即说明云收入增量补不上存量流失。</p>
+</blockquote>
+<h2 id="section-2">一、公司如何赚钱</h2>
+<p>SAP SE 注册于德国瓦尔多夫，在法兰克福与纽交所以及美国存托凭证形式交易，本报告使用纽交所 ADR（代码 SAP）的美元行情与总市值口径。公司股权高度分散，无控股股东与实际控制人，董事会与监事会为德国双层治理结构。它的生意可以用一句话概括：把大企业的财务、供应链、采购、制造、人力等核心流程装进一套标准化软件，再按订阅、支持和服务三种方式年复一年收费。</p>
+<h3>1.1 产品、客户与商业模式</h3>
+<p><strong>产品/服务表</strong></p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>具体产品/服务或品牌</th>
+<th>解决的问题与使用场景</th>
+<th>购买者/使用者</th>
+<th>收费方式</th>
+<th style="text-align:right">收入/利润贡献</th>
+<th>证据期间与来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SAP S/4HANA Cloud（RISE with SAP、GROW with SAP）</td>
+<td>把本地部署的 ECC 核心系统迁到标准化云 ERP，覆盖财务、供应链、采购、制造</td>
+<td>大型与中型企业的 CIO、CFO、供应链负责人</td>
+<td>按用户数与用量订阅，多年期合同，按交付进度确认收入</td>
+<td style="text-align:right">云 ERP 收入 18,119 百万欧元，同比 +28%（固定汇率 +32%） <sup class="ev-mark"><a class="ev" href="#ev-P-P-001" title="查看证据：P:P-001">P</a></sup></td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S</a></sup></td>
+</tr>
+<tr>
+<td>Business Data Cloud 与 Joule（AI 助手与智能体）</td>
+<td>统一企业语义层，让 AI 智能体读到可信的客户、物料与财务数据</td>
+<td>已上云客户的业务部门与数据团队</td>
+<td>按消费量与席位订阅，通常与云 ERP 捆绑</td>
+<td style="text-align:right">未单独披露 <sup class="ev-mark"><a class="ev" href="#ev-P-P-002" title="查看证据：P:P-002">P</a></sup></td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S</a></sup> <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+<tr>
+<td>软件支持服务（Software Support）</td>
+<td>为仍在本地的客户提供升级、补丁与合规支持</td>
+<td>尚未迁移的存量客户</td>
+<td>按软件许可价值的年度支持费率</td>
+<td style="text-align:right">收入 10,525 百万欧元，同比 -7% <sup class="ev-mark"><a class="ev" href="#ev-P-P-003" title="查看证据：P:P-003">P</a></sup></td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S</a></sup></td>
+</tr>
+<tr>
+<td>SAP Business Technology Platform 与行业云</td>
+<td>在标准 ERP 之上做扩展、集成与行业化定制</td>
+<td>客户 IT 部门与合作伙伴</td>
+<td>按计算、存储、接口调用量订阅</td>
+<td style="text-align:right">并入云收入，未单独披露 <sup class="ev-mark"><a class="ev" href="#ev-P-P-004" title="查看证据：P:P-004">P</a></sup></td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>收入结构决定了这门生意的形状。2025 年云收入 210.23 亿欧元（占总收入 57%）、云与软件合计 325.38 亿欧元（88%）、软件支持 105.25 亿欧元（29%）、软件许可 9.90 亿欧元（同比 -29%）、服务 42.62 亿欧元 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a> <a class="ev" href="#ev-F-F-CLOUD-REV" title="查看证据：F:F-CLOUD-REV">F:CLOUD-REV</a> <a class="ev" href="#ev-F-F-CLOUDSW-REV" title="查看证据：F:F-CLOUDSW-REV">F:CLOUDSW-REV</a> <a class="ev" href="#ev-F-F-SUPPORT-REV" title="查看证据：F:F-SUPPORT-REV">F:SUPPORT-REV</a> <a class="ev" href="#ev-F-F-LICENSE-REV" title="查看证据：F:F-LICENSE-REV">F:LICENSE-REV</a> <a class="ev" href="#ev-F-F-SERVICE-REV" title="查看证据：F:F-SERVICE-REV">F:SERVICE-REV</a>。成本主要流向研发（66.33 亿欧元，占营收 18.0%） <a class="ev" href="#ev-F-F-RD" title="查看证据：F:F-RD">F:RD</a>、云基础设施（向超大规模厂商采购算力）以及交付人力。每多卖一份云订阅的边际成本很低，云毛利率 74.2%（IFRS）/75.0%（non-IFRS），而服务业毛利率只有 25.1%，因此收入结构从服务与许可转向云，会持续抬高整体毛利率——2025 年 non-IFRS 综合毛利率为 73.8% <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>。</p>
+<p>公司在价值链中的位置是&quot;企业流程的标准制定者&quot;：它不拥有算力，也不做客户的流程咨询，但客户的账、货、单都跑在它的数据模型上。利润池因此被切成三块——SAP 拿订阅与支持的长尾收入，超大规模云厂商拿基础设施租金，系统集成商拿实施服务费。</p>
+<p><strong>客户公司表</strong></p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>客户公司全称</th>
+<th>所购产品/服务</th>
+<th>客户类型与所处环节</th>
+<th>关系证据及日期</th>
+<th style="text-align:right">销售额/占比</th>
+<th>持续性或集中度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AstraZeneca PLC</td>
+<td>RISE with SAP（云 ERP 迁移）</td>
+<td>制药，终端企业客户</td>
+<td>Q3 2026 业绩发布客户名单，2026-10-26 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-001" title="查看证据：REL:REL-001">R</a></sup></td>
+<td style="text-align:right">未披露</td>
+<td>多年期订阅，未披露集中度</td>
+</tr>
+<tr>
+<td>Infineon Technologies AG</td>
+<td>RISE with SAP</td>
+<td>半导体制造，终端企业客户</td>
+<td>同上 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-002" title="查看证据：REL:REL-002">R</a></sup></td>
+<td style="text-align:right">未披露</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>adidas AG</td>
+<td>RISE with SAP</td>
+<td>消费品，终端企业客户</td>
+<td>FY2025 业绩发布客户名单，2026-02-03 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-003" title="查看证据：REL:REL-003">R</a></sup></td>
+<td style="text-align:right">未披露</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>Henkel AG &amp; Co. KGaA</td>
+<td>Business Data Cloud 与 AI 场景</td>
+<td>化工与消费品，终端企业客户</td>
+<td>Q3 2026 业绩发布 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-004" title="查看证据：REL:REL-004">R</a></sup></td>
+<td style="text-align:right">未披露</td>
+<td>新增 AI 类支出，规模未披露</td>
+</tr>
+<tr>
+<td>Toyota Motor Philippines Corporation</td>
+<td>数据与 AI 平台</td>
+<td>汽车经销与制造，终端企业客户</td>
+<td>Q3 2026 业绩发布 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-005" title="查看证据：REL:REL-005">R</a></sup></td>
+<td style="text-align:right">未披露</td>
+<td>区域子公司级客户</td>
+</tr>
+</tbody>
+</table></div>
+<p>SAP 从不披露单一客户收入占比，上述名单只能证明关系存在，不能证明金额。这一点对判断很关键：客户高度分散既是护城河（没有单一大客户依赖），也意味着增长只能靠&quot;多卖一点给很多人&quot;，而不是靠几个大单。</p>
+<p><strong>上下游公司表</strong></p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>公司全称</th>
+<th>国家/市场</th>
+<th>提供或采购的内容</th>
+<th>与目标公司的直接/间接关系</th>
+<th>重要性/依赖度</th>
+<th>证据期间与来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上游</td>
+<td>Microsoft Corporation（Azure）</td>
+<td>美国</td>
+<td>云基础设施与 AI 算力</td>
+<td>直接采购，混合承载 SAP 云</td>
+<td>高：算力成本与区域合规能力受其约束 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-006" title="查看证据：REL:REL-006">R</a></sup></td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+<tr>
+<td>上游</td>
+<td>Amazon.com, Inc.（AWS）</td>
+<td>美国</td>
+<td>云基础设施</td>
+<td>直接采购 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-007" title="查看证据：REL:REL-007">R</a></sup></td>
+<td>高，同上</td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+<tr>
+<td>上游</td>
+<td>Alphabet Inc.（Google Cloud）</td>
+<td>美国</td>
+<td>云基础设施与数据服务</td>
+<td>直接采购 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-008" title="查看证据：REL:REL-008">R</a></sup></td>
+<td>中高</td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+<tr>
+<td>上游</td>
+<td>Alibaba Group（Alibaba Cloud）</td>
+<td>中国</td>
+<td>区域云基础设施</td>
+<td>直接采购，服务在华客户 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-009" title="查看证据：REL:REL-009">R</a></sup></td>
+<td>中：受数据跨境规则影响</td>
+<td>FY2025 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S</a></sup></td>
+</tr>
+<tr>
+<td>下游</td>
+<td>上述五家终端客户</td>
+<td>多国</td>
+<td>订阅与实施</td>
+<td>直接客户</td>
+<td>分散，无单一大客户</td>
+<td>2025-2026 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S</a></sup> <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-002" title="查看证据：S:SRC-FIL-002">S</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>上游依赖是这门生意最容易被忽略的一环：SAP 的云跑在别人的机房里（43 个数据中心、24 个地点、15 个国家，基础设施在超大规模厂商与自有设施之间分配） <a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S:SRC-CO-001</a>。上游约束落在两处：云毛利率的天花板由算力采购价决定；客户要求数据主权时，SAP 得跟着云厂商的区域布局走，议价权弱于自建算力的厂商。</p>
+<p><strong>竞争对手公司表</strong></p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>竞争对手全称</th>
+<th>代码/市场</th>
+<th>竞争环节</th>
+<th>产品与定位</th>
+<th>主要客户群体</th>
+<th>收入规模与份额</th>
+<th>毛利率/净利率/ROE（最新完整财年）</th>
+<th>与本公司的竞争方式</th>
+<th>证据期间与来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle Corporation</td>
+<td>ORCL / NYSE</td>
+<td>核心 ERP 与数据库</td>
+<td>Fusion ERP、NetSuite，绑定自有数据库与 OCI 云</td>
+<td>大型企业与中型企业</td>
+<td>FY2026 收入 673.57 亿美元</td>
+<td>毛利率未取得／净利率 25.2%／ROE 40.0%</td>
+<td>以数据库锁定与&quot;全栈自研云&quot;打价格与迁移补贴</td>
+<td>FY2026（截至 2026-05-31） <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+</tr>
+<tr>
+<td>Salesforce, Inc.</td>
+<td>CRM / NYSE</td>
+<td>前端（CRM）与数据云</td>
+<td>Sales、Service、Data Cloud、Agentforce</td>
+<td>销售与服务部门</td>
+<td>FY2026 收入 415.25 亿美元</td>
+<td>77.7%／18.0%／12.6%</td>
+<td>从客户前端向 ERP 相邻流程扩张，抢 AI 预算</td>
+<td>FY2026（截至 2026-01-31） <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+</tr>
+<tr>
+<td>Microsoft Corporation</td>
+<td>MSFT / NASDAQ</td>
+<td>平台与 ERP/CRM</td>
+<td>Dynamics 365、Power Platform、Azure AI</td>
+<td>全行业，尤其中型企业</td>
+<td>FY2026 收入 3,318.39 亿美元</td>
+<td>67.9%／40.3%／30.2%</td>
+<td>用云与办公套件的既有关系捆绑销售，压价抢单</td>
+<td>FY2026（截至 2026-06-30） <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+</tr>
+<tr>
+<td>ServiceNow, Inc.</td>
+<td>NOW / NYSE</td>
+<td>工作流与 IT 服务管理</td>
+<td>ITSM、HR、采购工作流，AI 智能体编排</td>
+<td>IT 与共享服务中心</td>
+<td>FY2025 收入 132.78 亿美元</td>
+<td>77.5%／13.2%／13.5%</td>
+<td>从流程外围向核心流程渗透，替代自建工作流</td>
+<td>FY2025（截至 2025-12-31） <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+</tr>
+<tr>
+<td>Workday, Inc.</td>
+<td>WDAY / NASDAQ</td>
+<td>人力与财务 SaaS</td>
+<td>HCM、Financial Management</td>
+<td>人力与财务部门</td>
+<td>FY2026 收入 95.52 亿美元</td>
+<td>未取得／7.3%／8.9%</td>
+<td>在人力资本与财务相邻模块上争夺云预算</td>
+<td>FY2026（截至 2026-01-31） <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>四家对手的财年截止日不同（Oracle 与 Workday 为 5 月与 1 月，Microsoft 为 6 月，ServiceNow 为 12 月），因此上表只做量级与结构对比，不做同期排名。间接替代方案是客户自建（用云原生工具自己拼一套流程系统）与超大规模厂商的行业应用；潜在进入者是 AI 原生创业公司，它们的威胁路径不是替换 ERP 主数据，而是从&quot;读数据、做决策&quot;这一层绕过 SAP 的界面。</p>
+<p><strong>与直接对手的基本面对比</strong></p>
+<p>最直接的对手是 Oracle（同为&quot;核心系统 + 数据库 + 自有云&quot;的组合）与 Salesforce（同为订阅制企业软件的高毛利样板）。</p>
+<p>差异一：规模与增速。SAP 2025 年收入 368 亿欧元（约 396 亿美元），Oracle FY2026 收入 673.57 亿美元，但 Oracle 的增长更多来自云基础设施（OCI）而非应用软件；SAP 的云收入增速 23%、云 ERP 增速 28%，在应用层是最快的一档。含义是：SAP 的增长质量更高（应用订阅的续约率与毛利率更稳），但总量更小、对单一产品线（云 ERP）的依赖更集中。</p>
+<p>差异二：盈利能力与杠杆。SAP 净利率 19.5%、ROE 15.9%、资产负债率 36.0%；Oracle 净利率 25.2%、ROE 40.0%、资产负债率 83.8% <a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S:SRC-PEER-001</a>。Oracle 的高 ROE 主要由杠杆与资本结构推动，SAP 的 ROE 更接近经营回报本身。含义是：同样的 ROE 数字不能直接比较，SAP 的 15.9% 里几乎没有杠杆贡献，一旦回购推进，权益基数缩小会把 ROE 机械性推高。</p>
+<p>差异三：资本强度。SAP 资本开支仅占收入 2.0%（7.39 亿欧元） <a class="ev" href="#ev-F-F-CAPEX" title="查看证据：F:F-CAPEX">F:CAPEX</a>，因为机房是租的；Oracle 自建 OCI，资本开支强度高出一个量级。含义是：SAP 的自由现金流转化率更高（2025 年 FCF 82.39 亿欧元，占营收 22%） <a class="ev" href="#ev-F-F-FCF" title="查看证据：F:F-FCF">F:FCF</a>，但也因此把云毛利率的一部分让给了上游云厂商。</p>
+<h3>1.2 政策与监管对商业模式的影响</h3>
+<p>三处政策敞口值得跟踪。第一是数据主权与跨境规则：欧盟《数据法》要求云服务可切换、数据可携，客户的迁移成本下降，对锁定型厂商是长期削弱，但 SAP 可以借&quot;应用在云上、数据可回迁&quot;争取从基础设施厂商手里拿回议价权。第二是行业监管（医药、金融、汽车）对数据驻留的要求，直接决定 SAP 在哪些区域必须与本地云厂商合作，构成合规成本而非收入限制。第三是反垄断与并购审查：公司近两年连续收购 Dremio、Prior Labs、Reltio，若监管收紧，外延补充数据能力的路径会变慢。以上三条目前都不构成业务存续风险，属于成本与节奏变量。</p>
+<h2 id="section-3">二、竞争优势与护城河</h2>
+<h3>2.1 客户粘性与定价权</h3>
+<p>SAP 的粘性不来自界面，而来自&quot;改一次要动全公司&quot;。核心 ERP 承载总账、成本中心、物料主数据与合规报表，迁移意味着流程重构、历史数据清洗与审计重做，客户的决策周期以年计。可核验的粘性证据有三个：云与软件收入占 88% <a class="ev" href="#ev-F-F-CLOUDSW-REV" title="查看证据：F:F-CLOUDSW-REV">F:CLOUDSW-REV</a>；总云积压 772.9 亿欧元、同比 +22%（固定汇率 +30%） <a class="ev" href="#ev-F-F-BACKLOG" title="查看证据：F:F-BACKLOG">F:BACKLOG</a>；Q3 2026 当前云积压 241.44 亿欧元、同比 +28% <a class="ev" href="#ev-F-F-Q3-CCB" title="查看证据：F:F-Q3-CCB">F:Q3-CCB</a>。积压是已签约未确认的收入，是比订单更硬的证据。</p>
+<p>定价权的证据则是混合的。云 ERP 收入固定汇率增长 32%，其中包含迁移客户的数量增长与单客户用量提升，公司未拆分价格贡献，无法单独证明提价能力。反向信号同样明确：客户净推荐值（NPS）从 12 降到 9，低于 12-16 的目标区间 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>；软件支持收入同比 -7% <a class="ev" href="#ev-F-F-SUPPORT-REV" title="查看证据：F:F-SUPPORT-REV">F:SUPPORT-REV</a>，说明存量客户在按计划撤离本地部署。<strong>判断：SAP 对已上云客户有较强定价权（迁移成本高、替换无门），对未迁移客户几乎没有（他们正在离开）。</strong></p>
+<h3>2.2 价值创造与价值捕获</h3>
+<p>SAP 为客户创造的价值是&quot;把跨部门、跨国的流程标准化&quot;，客户省下的是人力、库存与合规成本；捕获的价值体现在 73.8% 的 non-IFRS 毛利率与 28.2% 的 non-IFRS 营业利润率（104.20 亿欧元 / 368.00 亿欧元） <a class="ev" href="#ev-F-F-OP-NONIFRS" title="查看证据：F:F-OP-NONIFRS">F:OP-NONIFRS</a> <a class="ev" href="#ev-F-F-FY2025-REV" title="查看证据：F:F-FY2025-REV">F:FY2025-REV</a>。捕获比例不低，但也不是全部：一份企业云预算里，算力租金流向云厂商，实施费流向系统集成商，SAP 拿的是订阅那一块。</p>
+<p>机制上的错位在于：客户越依赖 AI 决策，越需要可信数据，而数据在 SAP 的语义层里——这是它想用 Business Data Cloud 把价值捕获比例重新拉高的原因。但 AI 也让&quot;读数据、给建议&quot;这一层可以被第三方接管，SAP 必须证明自己比客户的模型团队更懂流程。</p>
+<h3>2.3 护城河判断与演变</h3>
+<p><strong>结论：有护城河，但正在从&quot;转换成本&quot;单腿支撑转为&quot;转换成本 + 数据&quot;双腿支撑，转型期有变窄风险。</strong> 类型是转换成本（主）、无形资产（行业流程与合规知识、2,800 家合作伙伴生态、近 3,000 个伙伴方案）与规模经济（研发摊薄） <a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S:SRC-CO-001</a>。</p>
+<p>财务证据支持这个判断：non-IFRS 口径 ROIC 约 16.6%（税后经营利润 73.98 亿欧元 / 投入资本 446.87 亿欧元），若剔除 290.14 亿欧元商誉 <a class="ev" href="#ev-F-F-GOODWILL" title="查看证据：F:F-GOODWILL">F:GOODWILL</a>，有形资本回报率高达 47%，说明真正被占用的资本是并购来的，而不是厂房设备。这与&quot;护城河来自软件资产的复用&quot;一致。</p>
+<p>三个领先指标用于判断护城河变宽还是变窄：一是当前云积压增速（当前 +28%，若连续两个季度跌破 20% 即为变窄）；二是 NPS（12→9，若继续下滑说明产品体验在拖累续约）；三是软件支持收入的降幅（-7%，若扩大到 -10% 以上说明存量在加速流失而不是有序迁移）。</p>
+<h2 id="section-4">三、经济特征与护城河类比</h2>
+<h3>3.1 类比对象与选择依据</h3>
+<p>选三家机制不同但可对照的公司：Microsoft（平台 + 订阅 + 生态捆绑）、Adobe（从买断许可转订阅的换挡样本）、Oracle（核心系统装机基础往上云迁移）。选择依据是它们各自对应 SAP 的一个关键机制，而不是&quot;同行业、同高毛利&quot;。</p>
+<h3>3.2 逐项比较</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>类比公司及具体业务/时期</th>
+<th>相似的经济机制</th>
+<th>相似的护城河机制</th>
+<th>支持证据</th>
+<th>关键差异与适用边界</th>
+<th>对目标公司的研究启示</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Microsoft（Azure 与企业应用，FY2026）</td>
+<td>订阅收入 + 极高毛利 + 生态分成，收入随客户用量而非人头增长</td>
+<td>转换成本 + 平台网络效应</td>
+<td>毛利率 67.9%、净利率 40.3%、ROE 30.2% <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+<td>Microsoft 自有算力与办公入口，SAP 两者都没有；Microsoft 可以把云与应用打包压价</td>
+<td>SAP 的利润率上行空间受制于算力外购，32%-33% 的营业利润率假设已接近其结构上限</td>
+</tr>
+<tr>
+<td>Adobe（Creative Cloud 订阅转型，2013-2020）</td>
+<td>从许可买断转订阅，短期收入下滑、长期现金流质量提升</td>
+<td>转换成本 + 专业工作流嵌入</td>
+<td>转型期收入增速一度降到个位数后回升</td>
+<td>Adobe 客户是个人与专业用户，决策链短；SAP 客户是组织，迁移慢但更粘</td>
+<td>SAP 的支持收入下滑是转型的正常代价，不应单独解读为竞争失利；关键是云收入增量能否覆盖</td>
+</tr>
+<tr>
+<td>Oracle（Fusion ERP + OCI，FY2026）</td>
+<td>装机基础迁移上云，靠数据库锁定维持价格</td>
+<td>转换成本 + 数据锁定</td>
+<td>净利率 25.2%、ROE 40.0%、资产负债率 83.8% <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S</a></sup></td>
+<td>Oracle 自建云、杠杆更高、增速更多来自基础设施</td>
+<td>SAP 的估值不应套用 Oracle 的杠杆放大逻辑；SAP 的回报更依赖经营而非资本结构</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.3 类比结论与边界</h3>
+<p>SAP 在&quot;订阅化 + 转换成本&quot;这条机制上最像 Adobe 的转型期，在&quot;平台与生态&quot;上最像 Microsoft 的早期 Azure，但在资本结构上远离 Oracle。因此要盯的是<strong>云收入增量能否覆盖支持收入下滑、并且不把毛利率拖下来</strong>。这条验证线直接对应第六章的收入预测与第七章的利润率假设。</p>
+<h2 id="section-5">四、财务质量与资本效率</h2>
+<figure class="data-chart"><figcaption><strong>营收趋势</strong><span class="chart-unit">百万欧元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:73.241848%"></span></span><span class="chart-value">26,953</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:80.217391%"></span></span><span class="chart-value">29,520</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:84.801630%"></span></span><span class="chart-value">31,207</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:92.869565%"></span></span><span class="chart-value">34,176</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">36,800</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>36,800</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-REV" title="查看证据：F:F-FY2021-REV">F:FY2021-REV</a> <a class="ev" href="#ev-F-F-FY2022-REV" title="查看证据：F:F-FY2022-REV">F:FY2022-REV</a> <a class="ev" href="#ev-F-F-FY2023-REV" title="查看证据：F:F-FY2023-REV">F:FY2023-REV</a> <a class="ev" href="#ev-F-F-FY2024-REV" title="查看证据：F:F-FY2024-REV">F:FY2024-REV</a> <a class="ev" href="#ev-F-F-FY2025-REV" title="查看证据：F:F-FY2025-REV">F:FY2025-REV</a></p></figure><figure class="data-chart"><figcaption><strong>净资产收益率趋势</strong><span class="chart-unit">%</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:96.363413%"></span></span><span class="chart-value">15.33</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:36.327816%"></span></span><span class="chart-value">5.78</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:92.600458%"></span></span><span class="chart-value">14.73</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:44.328848%"></span></span><span class="chart-value">7.05</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">15.91</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0.00</small><small>15.91</small></span></div><p class="chart-source">完整财年，年报披露的加权平均口径。<a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F:FY2021-ROE</a> <a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F:FY2022-ROE</a> <a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F:FY2023-ROE</a> <a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a> <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a></p></figure><figure class="data-chart"><figcaption><strong>归母净利润趋势</strong><span class="chart-unit">百万欧元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:73.397570%"></span></span><span class="chart-value">5,256</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:31.894987%"></span></span><span class="chart-value">2,284</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:85.728250%"></span></span><span class="chart-value">6,139</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:43.625192%"></span></span><span class="chart-value">3,124</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">7,161</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>7,161</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-NP" title="查看证据：F:F-FY2021-NP">F:FY2021-NP</a> <a class="ev" href="#ev-F-F-FY2022-NP" title="查看证据：F:F-FY2022-NP">F:FY2022-NP</a> <a class="ev" href="#ev-F-F-FY2023-NP" title="查看证据：F:F-FY2023-NP">F:FY2023-NP</a> <a class="ev" href="#ev-F-F-FY2024-NP" title="查看证据：F:F-FY2024-NP">F:FY2024-NP</a> <a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a></p></figure><figure class="data-chart"><figcaption><strong>经营活动现金流趋势</strong><span class="chart-unit">百万欧元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:67.966361%"></span></span><span class="chart-value">6,223</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:61.675404%"></span></span><span class="chart-value">5,647</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:68.217562%"></span></span><span class="chart-value">6,246</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:56.869812%"></span></span><span class="chart-value">5,207</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">9,156</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>9,156</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F:FY2021-CFO</a> <a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a> <a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a> <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a> <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a></p></figure><figure class="data-chart"><figcaption><strong>投资活动现金流趋势</strong><span class="chart-unit">百万欧元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:68.800539%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:68.800539%"></span></span><span class="chart-value">-3,063</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:68.800539%"><span class="bar" data-reference="scenario" style="--left:68.800539%;--width:14.982031%"></span></span><span class="chart-value">667</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:68.800539%"><span class="bar" data-reference="scenario" style="--left:68.800539%;--width:31.199461%"></span></span><span class="chart-value">1,389</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:68.800539%"><span class="bar" data-reference="scenario" style="--left:66.711590%;--width:2.088949%"></span></span><span class="chart-value">-93</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:68.800539%"><span class="bar" data-reference="scenario" style="--left:47.124888%;--width:21.675651%"></span></span><span class="chart-value">-965</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-3,063</small><small>1,389</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F:FY2021-CFI</a> <a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F:FY2022-CFI</a> <a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F:FY2023-CFI</a> <a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a> <a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a></p></figure><figure class="data-chart"><figcaption><strong>筹资活动现金流趋势</strong><span class="chart-unit">百万欧元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:99.359634%;--width:0.640366%"></span></span><span class="chart-value">-56</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:27.535735%;--width:72.464265%"></span></span><span class="chart-value">-6,337</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:7.021155%;--width:92.978845%"></span></span><span class="chart-value">-8,131</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:54.705546%;--width:45.294454%"></span></span><span class="chart-value">-3,961</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:100.000000%"></span></span><span class="chart-value">-8,745</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-8,745</small><small>0</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F:FY2021-CFF</a> <a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F:FY2022-CFF</a> <a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a> <a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F:FY2024-CFF</a> <a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a></p></figure><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th><th scope="col">2021 财年</th><th scope="col">2022 财年</th><th scope="col">2023 财年</th><th scope="col">2024 财年</th><th scope="col">2025 财年</th></tr></thead><tbody><tr><th scope="row">营收（百万欧元）</th><td>26,953 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-REV" title="查看证据：F:F-FY2021-REV">F</a></sup></td><td>29,520 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REV" title="查看证据：F:F-FY2022-REV">F</a></sup></td><td>31,207 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REV" title="查看证据：F:F-FY2023-REV">F</a></sup></td><td>34,176 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REV" title="查看证据：F:F-FY2024-REV">F</a></sup></td><td>36,800 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REV" title="查看证据：F:F-FY2025-REV">F</a></sup></td></tr><tr><th scope="row">营收同比</th><td>-1.41% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-REVYOY" title="查看证据：F:F-FY2021-REVYOY">F</a></sup></td><td>9.52% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVYOY" title="查看证据：F:F-FY2022-REVYOY">F</a></sup></td><td>5.71% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVYOY" title="查看证据：F:F-FY2023-REVYOY">F</a></sup></td><td>9.51% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVYOY" title="查看证据：F:F-FY2024-REVYOY">F</a></sup></td><td>7.68% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVYOY" title="查看证据：F:F-FY2025-REVYOY">F</a></sup></td></tr><tr><th scope="row">毛利率</th><td>73.22% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-GM" title="查看证据：F:F-FY2021-GM">F</a></sup></td><td>72.77% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-GM" title="查看证据：F:F-FY2022-GM">F</a></sup></td><td>72.21% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-GM" title="查看证据：F:F-FY2023-GM">F</a></sup></td><td>72.95% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-GM" title="查看证据：F:F-FY2024-GM">F</a></sup></td><td>72.86% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup></td></tr><tr><th scope="row">净利率</th><td>19.5% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NM" title="查看证据：F:F-FY2021-NM">F</a></sup></td><td>7.74% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NM" title="查看证据：F:F-FY2022-NM">F</a></sup></td><td>19.67% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NM" title="查看证据：F:F-FY2023-NM">F</a></sup></td><td>9.14% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NM" title="查看证据：F:F-FY2024-NM">F</a></sup></td><td>19.46% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NM" title="查看证据：F:F-FY2025-NM">F</a></sup></td></tr><tr><th scope="row">净资产收益率</th><td>15.33% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F</a></sup></td><td>5.78% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F</a></sup></td><td>14.73% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F</a></sup></td><td>7.05% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F</a></sup></td><td>15.91% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></td></tr><tr><th scope="row">资产负债率</th><td>41.66% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-DA" title="查看证据：F:F-FY2021-DA">F</a></sup></td><td>40.62% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-DA" title="查看证据：F:F-FY2022-DA">F</a></sup></td><td>36.48% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-DA" title="查看证据：F:F-FY2023-DA">F</a></sup></td><td>38.3% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-DA" title="查看证据：F:F-FY2024-DA">F</a></sup></td><td>35.94% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F</a></sup></td></tr><tr><th scope="row">归母净利润（百万欧元）</th><td>5,256 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NP" title="查看证据：F:F-FY2021-NP">F</a></sup></td><td>2,284 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NP" title="查看证据：F:F-FY2022-NP">F</a></sup></td><td>6,139 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NP" title="查看证据：F:F-FY2023-NP">F</a></sup></td><td>3,124 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NP" title="查看证据：F:F-FY2024-NP">F</a></sup></td><td>7,161 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ANP" title="查看证据：F:F-FY2021-ANP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ANP" title="查看证据：F:F-FY2022-ANP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ANP" title="查看证据：F:F-FY2023-ANP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ANP" title="查看证据：F:F-FY2024-ANP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ANP" title="查看证据：F:F-FY2025-ANP">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润同比</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ANPYOY" title="查看证据：F:F-FY2021-ANPYOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ANPYOY" title="查看证据：F:F-FY2022-ANPYOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ANPYOY" title="查看证据：F:F-FY2023-ANPYOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ANPYOY" title="查看证据：F:F-FY2024-ANPYOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ANPYOY" title="查看证据：F:F-FY2025-ANPYOY">F</a></sup></td></tr><tr><th scope="row">经营活动现金流（百万欧元）</th><td>6,223 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F</a></sup></td><td>5,647 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F</a></sup></td><td>6,246 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F</a></sup></td><td>5,207 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F</a></sup></td><td>9,156 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F</a></sup></td></tr><tr><th scope="row">投资活动现金流（百万欧元）</th><td>-3,063 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F</a></sup></td><td>667 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F</a></sup></td><td>1,389 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F</a></sup></td><td>-93 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F</a></sup></td><td>-965 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F</a></sup></td></tr><tr><th scope="row">筹资活动现金流（百万欧元）</th><td>-56 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F</a></sup></td><td>-6,337 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F</a></sup></td><td>-8,131 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F</a></sup></td><td>-3,961 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F</a></sup></td><td>-8,745 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F</a></sup></td></tr></tbody></table></div>
+<p>五年趋势可以拆成两段。2021-2023 年是&quot;平稳但增长偏慢&quot;：营业收入 26,953、29,520、31,207 百万欧元 <a class="ev" href="#ev-F-F-FY2021-REV" title="查看证据：F:F-FY2021-REV">F:FY2021-REV</a> <a class="ev" href="#ev-F-F-FY2022-REV" title="查看证据：F:F-FY2022-REV">F:FY2022-REV</a> <a class="ev" href="#ev-F-F-FY2023-REV" title="查看证据：F:F-FY2023-REV">F:FY2023-REV</a>，2021 年同比下降 1.4%（对比 FY2020 的 27,338 百万欧元） <a class="ev" href="#ev-F-F-FY2021-REVYOY" title="查看证据：F:F-FY2021-REVYOY">F:FY2021-REVYOY</a> <a class="ev" href="#ev-F-F-FY2020-REV" title="查看证据：F:F-FY2020-REV">F:FY2020-REV</a>，随后两年回到 5%-10% 的增速 <a class="ev" href="#ev-F-F-FY2022-REVYOY" title="查看证据：F:F-FY2022-REVYOY">F:FY2022-REVYOY</a> <a class="ev" href="#ev-F-F-FY2023-REVYOY" title="查看证据：F:F-FY2023-REVYOY">F:FY2023-REVYOY</a>。2024-2025 年是&quot;重组后的加速&quot;：收入 34,176 与 36,800 百万欧元、增速 9.5% 与 7.7% <a class="ev" href="#ev-F-F-FY2024-REV" title="查看证据：F:F-FY2024-REV">F:FY2024-REV</a> <a class="ev" href="#ev-F-F-FY2025-REV" title="查看证据：F:F-FY2025-REV">F:FY2025-REV</a> <a class="ev" href="#ev-F-F-FY2024-REVYOY" title="查看证据：F:F-FY2024-REVYOY">F:FY2024-REVYOY</a> <a class="ev" href="#ev-F-F-FY2025-REVYOY" title="查看证据：F:F-FY2025-REVYOY">F:FY2025-REVYOY</a>。需要说明的是，FY2021-FY2022 采用的是 Qualtrics 停止经营业务重述后的持续经营口径，与更早公布的含 Qualtrics 全口径不可直接比较 <a class="ev" href="#ev-S-SRC-FIN-001" title="查看证据：S:SRC-FIN-001">S:SRC-FIN-001</a>。</p>
+<p>毛利率在 72.2%-73.2% 的窄区间内稳定（2021 年 73.2%、2025 年 72.9%） <a class="ev" href="#ev-F-F-FY2021-GM" title="查看证据：F:F-FY2021-GM">F:FY2021-GM</a> <a class="ev" href="#ev-F-F-FY2022-GM" title="查看证据：F:F-FY2022-GM">F:FY2022-GM</a> <a class="ev" href="#ev-F-F-FY2023-GM" title="查看证据：F:F-FY2023-GM">F:FY2023-GM</a> <a class="ev" href="#ev-F-F-FY2024-GM" title="查看证据：F:F-FY2024-GM">F:FY2024-GM</a> <a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F:FY2025-GM</a>，说明云化并未牺牲毛利，反而被云毛利率 75.0% 与支持业务的高毛利共同托住。净利率的波动远大于毛利率：2022 年 7.7%、2024 年 9.1%，2025 年回到 19.5% <a class="ev" href="#ev-F-F-FY2021-NM" title="查看证据：F:F-FY2021-NM">F:FY2021-NM</a> <a class="ev" href="#ev-F-F-FY2022-NM" title="查看证据：F:F-FY2022-NM">F:FY2022-NM</a> <a class="ev" href="#ev-F-F-FY2023-NM" title="查看证据：F:F-FY2023-NM">F:FY2023-NM</a> <a class="ev" href="#ev-F-F-FY2024-NM" title="查看证据：F:F-FY2024-NM">F:FY2024-NM</a> <a class="ev" href="#ev-F-F-FY2025-NM" title="查看证据：F:F-FY2025-NM">F:FY2025-NM</a>。2022 年低点与 Qualtrics 处置及公允价值变动有关，2024 年低点则直接由 32 亿欧元转型重组费用造成（2024 年支付 25 亿、2025 年支付 8 亿） <a class="ev" href="#ev-F-F-RESTRUCT" title="查看证据：F:F-RESTRUCT">F:RESTRUCT</a>——IFRS 营业利润 2024 年仅 46.65 亿欧元，2025 年升至 98.30 亿欧元、同比 +111% <a class="ev" href="#ev-F-F-OP-IFRS" title="查看证据：F:F-OP-IFRS">F:OP-IFRS</a>。</p>
+<p>资本回报要分两个口径。2025 年 non-IFRS 口径 ROIC 16.6%（见第三章）；按 IFRS 营业利润算的五年平均 ROIC 是 10.0%，2021-2025 年分别为 10.2%、8.8%、8.9%、7.2%、14.9%，税后按 29% 税率、投入资本取权益加借款与租赁负债减现金的期初期末均值 <a class="ev" href="#ev-S-SRC-XBRL-001" title="查看证据：S:SRC-XBRL-001">S:SRC-XBRL-001</a>。差的 6.6 个百分点分两块：2025 年当年两种口径相差 1.7 个百分点（non-IFRS 加回重组与收购摊销，但保留股份支付），其余 4.9 个百分点来自 2021-2024 年 IFRS 回报更低，2024 年 32 亿欧元重组把当年压到 7.2%。IFRS 口径是下限。两个口径都高于 8.8% 的资本成本，但下限只高出 1.2 个百分点，说明这门生意的超额回报没有毛利率看起来那么厚。</p>
+<p>ROE 的走势同理：2021 年 15.3%、2022 年 5.8%、2023 年 14.7%、2024 年 7.1%、2025 年 15.9% <a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F:FY2021-ROE</a> <a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F:FY2022-ROE</a> <a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F:FY2023-ROE</a> <a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a> <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a>。资产负债率从 41.7% 降到 36.0% <a class="ev" href="#ev-F-F-FY2021-DA" title="查看证据：F:F-FY2021-DA">F:FY2021-DA</a> <a class="ev" href="#ev-F-F-FY2022-DA" title="查看证据：F:F-FY2022-DA">F:FY2022-DA</a> <a class="ev" href="#ev-F-F-FY2023-DA" title="查看证据：F:F-FY2023-DA">F:FY2023-DA</a> <a class="ev" href="#ev-F-F-FY2024-DA" title="查看证据：F:F-FY2024-DA">F:FY2024-DA</a> <a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F:FY2025-DA</a>，主要来自借款从 130.94 亿欧元降至 61.50 亿欧元 <a class="ev" href="#ev-F-F-DEBT" title="查看证据：F:F-DEBT">F:DEBT</a>与现金流改善，而不是缩表。扣非净利润一行不适用 <a class="ev" href="#ev-F-F-FY2021-ANP" title="查看证据：F:F-FY2021-ANP">F:FY2021-ANP</a> <a class="ev" href="#ev-F-F-FY2022-ANP" title="查看证据：F:F-FY2022-ANP">F:FY2022-ANP</a> <a class="ev" href="#ev-F-F-FY2023-ANP" title="查看证据：F:F-FY2023-ANP">F:FY2023-ANP</a> <a class="ev" href="#ev-F-F-FY2024-ANP" title="查看证据：F:F-FY2024-ANP">F:FY2024-ANP</a> <a class="ev" href="#ev-F-F-FY2025-ANP" title="查看证据：F:F-FY2025-ANP">F:FY2025-ANP</a>：IFRS 下没有与 A 股&quot;扣非&quot;可比的口径，公司的 non-IFRS 营业利润只是剔除重组与收购相关摊销，且<strong>不剔除股份支付</strong>，与净利润口径不同，不能拿来替代。</p>
+<h3>4.1 杜邦拆解</h3>
+<p>2025 年 ROE 15.9% = 净利率 19.5% × 总资产周转率 0.52 × 权益乘数 1.56。归入&quot;高利润、低周转、低杠杆&quot;型。周转率低是因为商誉与无形资产占资产 41% 以上，杠杆低是因为公司长期维持净现金。ROE 再往上只能靠利润率，加杠杆的路走不通；100 亿欧元回购推进后，权益基数下降会把 ROE 机械性推高 2-3 个百分点，这部分要与经营改善分开看。</p>
+<h3>4.2 正常化盈利与现金流质量</h3>
+<p>正常化桥接：2025 年 IFRS 营业利润 98.30 亿欧元，加回转型重组相关调整后 non-IFRS 营业利润 104.20 亿欧元 <a class="ev" href="#ev-F-F-OP-NONIFRS" title="查看证据：F:F-OP-NONIFRS">F:OP-NONIFRS</a>；按 28.5%-29% 税率计算的税后经营利润约 74 亿欧元。经营现金流 91.56 亿欧元是归母净利润 71.61 亿欧元的 1.28 倍 <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a> <a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a>，现金含量健康；投资现金流 -9.65 亿欧元 <a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a>、筹资现金流 -87.45 亿欧元 <a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a>，后者主要是分红 27.43 亿欧元与回购 19.16 亿欧元。2021-2025 年三类现金流的方向一致：经营持续为正（62.23、56.47、62.46、52.07、91.56 亿欧元） <a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F:FY2021-CFO</a> <a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a> <a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a> <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a>，投资多数年份为流出或小额流入（-30.63、+6.67、+13.89、-0.93、-9.65 亿欧元） <a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F:FY2021-CFI</a> <a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F:FY2022-CFI</a> <a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F:FY2023-CFI</a> <a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a>，筹资持续大额流出（-0.56、-63.37、-81.31、-39.61、-87.45 亿欧元） <a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F:FY2021-CFF</a> <a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F:FY2022-CFF</a> <a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a> <a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F:FY2024-CFF</a>，反映的是&quot;经营造血 + 大额回购分红&quot;的资本配置，而不是融资依赖。</p>
+<p>有一处需要警惕：股份支付 16.95 亿欧元 <a class="ev" href="#ev-S-SRC-FIN-001" title="查看证据：S:SRC-FIN-001">S:SRC-FIN-001</a> <a class="ev" href="#ev-F-F-SBC" title="查看证据：F:F-SBC">F:SBC</a>被计入 non-IFRS 营业利润，公司并未加回。这使 non-IFRS 利润率比&quot;真正剔除非现金项&quot;的口径更保守，但也意味着利润率改善有一部分被股权稀释抵消——回购的作用之一就是冲掉这部分稀释。</p>
+<h3>4.3 资产属性与扩张成本</h3>
+<p>轻固定资产、轻营运资本。资本开支仅 7.39 亿欧元（占营收 2.0%） <a class="ev" href="#ev-F-F-CAPEX" title="查看证据：F:F-CAPEX">F:CAPEX</a>，折旧摊销 13.11 亿欧元 <a class="ev" href="#ev-F-F-DA" title="查看证据：F:F-DA">F:DA</a>，资本开支低于折旧，说明现有资产在自然折旧。营运资本为负（合同负债 67 亿欧元高于应收账款 57.90 亿欧元），客户先付钱再消费，扩张时不需要垫资。结论：收入每增加 1 元所需的增量固定资本与营运资本接近于零，边际扩张成本随规模下降，这是软件订阅模式的典型特征。</p>
+<h3>4.4 股东盈余与维持经营的现金检验</h3>
+<p>从正常化利润出发：税后经营利润约 74 亿欧元 + 折旧摊销 13.11 亿欧元 − 维持性资本开支（以 2025 年全部资本开支 7.39 亿欧元为上界）− 维持经营所需的新增营运资本（近零）≈ <strong>74-80 亿欧元</strong>。用实际自由现金流 82.39 亿欧元 <a class="ev" href="#ev-F-F-FCF" title="查看证据：F:F-FCF">F:FCF</a>交叉核对，区间成立。这也是第七章现金流预测的基期锚。</p>
+<h2 id="section-6">五、管理层与资本配置</h2>
+<h3>5.1 管理层动向与激励</h3>
+<p><strong>最近 3-5 年增减持明细表</strong></p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>交易日期/期间</th>
+<th>公告日期</th>
+<th>主体及当时身份</th>
+<th>增持/减持</th>
+<th>计划或实际成交</th>
+<th>方式</th>
+<th style="text-align:right">股数</th>
+<th style="text-align:right">价格/金额</th>
+<th>变动前后持股及比例</th>
+<th>状态</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2021-12 至 2026-12</td>
+<td>—</td>
+<td>董事、监事、高管及控股股东</td>
+<td>未完成系统检索</td>
+<td>—</td>
+<td>—</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td>—</td>
+<td>覆盖受限</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-S-SRC-FIL-003" title="查看证据：S:SRC-FIL-003">S</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>本次研究的覆盖是受限的：德国《证券交易法》要求董事与监事会成员的交易（Directors' Dealings）向公司及 BaFin 申报，但本次未完成对该披露渠道的逐笔检索，只核对了年报与业绩公告中的股本、回购与激励信息。因此<strong>增减持筛选无法判断</strong>，既不构成&quot;未发现减持&quot;的结论，也不触发第九章的&quot;仅主动减持&quot;规则。</p>
+<p>可以核验的是公司层面的资本配置，它与高管个人交易是两件事：2026 年 1 月 29 日宣布新的两年期回购计划，上限 100 亿欧元，2026 年 2 月启动、2027 年底前完成 <a class="ev" href="#ev-F-F-BUYBACK" title="查看证据：F:F-BUYBACK">F:BUYBACK</a>；此前三轮（2020、2022、2023-2025）累计回购约 5,600 万股、约 80 亿欧元 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>。2021-2025 年分红支付合计 127.50 亿欧元、回购支付合计 64.93 亿欧元，同期归母净利润合计 239.64 亿欧元。</p>
+<h3>5.2 管理层与企业家质地</h3>
+<ol>
+<li><strong>企业家精神与产业抱负</strong>：管理层把公司从&quot;卖许可&quot;改造成&quot;卖订阅&quot;，并在 2024 年主动承担 32 亿欧元重组费用换取 2025 年起的利润率跳升 <a class="ev" href="#ev-F-F-RESTRUCT" title="查看证据：F:F-RESTRUCT">F:RESTRUCT</a>。这是长期主义的行为证据，不是财技。</li>
+<li><strong>战略视野与规划</strong>：云转型的目标基本兑现——云收入 210.23 亿欧元、占总收入 57%，云 ERP 增长 28% <a class="ev" href="#ev-F-F-CLOUD-REV" title="查看证据：F:F-CLOUD-REV">F:CLOUD-REV</a> <a class="ev" href="#ev-F-F-CLOUDERP-REV" title="查看证据：F:F-CLOUDERP-REV">F:CLOUDERP-REV</a>。但公司自己也承认客户满意度未达标（NPS 12→9，低于 12-16 目标） <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>，说明&quot;卖出去&quot;快于&quot;用得好&quot;。</li>
+<li><strong>组织能力</strong>：员工 110,650 人，研发 37,965 人（34.3%） <a class="ev" href="#ev-F-F-EMP" title="查看证据：F:F-EMP">F:EMP</a>；公司称未来两年用 AI 提效约 30 亿欧元。组织规模已大，效率改善依赖工具而非人数扩张，这是可验证的承诺。</li>
+<li><strong>商业道德</strong>：2025 年 Teradata 诉讼相关费用约 2 亿欧元，压低了当年 IFRS 营业利润 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>。这是一次性法律成本，不构成治理红旗，但说明公司在数据平台领域的竞争手段曾被诉争。</li>
+<li><strong>创新魄力</strong>：研发费用率 18.0%，在成熟软件公司里属于高位；2026 年连续收购 Dremio、Prior Labs、Reltio<a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>，把钱投向数据与 AI 能力而不是回购最大化。</li>
+</ol>
+<p>资本配置的整体判断：<strong>理性，但正在从&quot;回购优先&quot;转向&quot;并购 + 回购并行&quot;</strong>。风险在于并购价格与整合，而不是掏空股东。</p>
+<h2 id="section-7">六、未来增长与关键变量</h2>
+<h3>6.1 业绩成长驱动力归因</h3>
+<p>历史增长（2024-2025 年）主要由内生驱动：云收入两年增量约 60 亿欧元，云 ERP 增长 28%，支持与许可合计下降约 20 亿欧元 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>。外延贡献很小——Dremio、Prior Labs、Reltio 的并表规模相对 368 亿欧元收入可忽略，且多在 2026 年下半年才完成。</p>
+<p>未来的增长桥接可以量化到三个变量：</p>
+<ol>
+<li><strong>云积压转化</strong>：772.9 亿欧元总积压、210.5 亿欧元当前积压 <a class="ev" href="#ev-F-F-BACKLOG" title="查看证据：F:F-BACKLOG">F:BACKLOG</a> <a class="ev" href="#ev-F-F-CCB" title="查看证据：F:F-CCB">F:CCB</a>，按当前云收入 210 亿欧元计算，当前积压相当于约 12 个月的云收入，提供 2-3 年的可见度。</li>
+<li><strong>支持收入衰减</strong>：支持收入 105.25 亿欧元、同比 -7% <a class="ev" href="#ev-F-F-SUPPORT-REV" title="查看证据：F:F-SUPPORT-REV">F:SUPPORT-REV</a>，每年减少约 7-8 亿欧元；云收入每年增加约 40 亿欧元，净效应为正，但差距在收窄。</li>
+<li><strong>客单价提升</strong>：Business Data Cloud 与 Joule 目前未单独披露收入 <a class="ev" href="#ev-P-P-002" title="查看证据：P:P-002">P:002</a>，只能通过云 ERP 的每客户收入间接观察，证据不足，按&quot;不提高增长率&quot;处理。</li>
+</ol>
+<h3>6.2 新增增长的价值判断</h3>
+<p>云业务的增量投入几乎只有研发与销售费用，不用建产能，新增收入的资本回报远高于 WACC。外延增长另算：商誉 290.14 亿欧元、占资产 41% <a class="ev" href="#ev-F-F-GOODWILL" title="查看证据：F:F-GOODWILL">F:GOODWILL</a>，标的增长不及预期时，减值是利润问题而不是现金流问题，所以并购是否创造价值取决于买入价格，目前证据不足以量化。<strong>判断：内生增长创造价值，外延增长按中性处理。</strong></p>
+<h3>6.3 长期关键变量与预测边界</h3>
+<p>未来 5-10 年最重要的三个变量：一是企业核心系统的云迁移渗透率（剩余本地客户还有多少愿意迁），二是 AI 功能能否单独收费（而不是被打包进订阅），三是软件支持收入的衰减速度。前两个可以合理预测（积压与合同结构提供了证据），第三个只能给区间——这也是三情景差异的主要来源。政策变量（数据主权、并购审查）影响节奏而非方向，不单独设情景。</p>
+<h2 id="section-8">七、市场预期、估值与安全边际</h2>
+<h3>7.1 估值方法适用性</h3>
+<p>SAP 的利润可信度高（现金流与净利润匹配、无重大重述）、盈利持续性强（88% 收入为订阅与支持）、维持经营的资本需求极低（资本开支 2%），符合企业自由现金流折现的适用条件。不采用市盈率或 EV/EBITDA 定价，是因为 2024-2025 年的利润被 32 亿欧元重组费用扭曲，倍数会给出误导性的&quot;便宜&quot;或&quot;昂贵&quot;。分部估值也不必要——云、软件、支持共享同一套研发与销售体系，拆分只会制造假设。</p>
+<h3>7.2 市场预期</h3>
+<p>行情口径：2026-12-10 收盘 199.28 美元（NYSE ADR），总市值 2,300.09 亿美元，PE(TTM) 24.70，PB 4.41 <a class="ev" href="#ev-S-SRC-MKT-001" title="查看证据：S:SRC-MKT-001">S:SRC-MKT-001</a>。财务以欧元列示，估值统一按 2026-12-10 收盘汇率 1.0761 折算为美元 <a class="ev" href="#ev-S-SRC-FX-001" title="查看证据：S:SRC-FX-001">S:SRC-FX-001</a>，与市值口径一致。</p>
+<p>需要区分的三类&quot;预期&quot;：公司指引（2026 年云收入 258-262 亿欧元、non-IFRS 营业利润 118-122 亿欧元、自由现金流约 100 亿欧元） <a class="ev" href="#ev-F-F-GUIDE-REV" title="查看证据：F:F-GUIDE-REV">F:GUIDE-REV</a> <a class="ev" href="#ev-F-F-GUIDE-OP" title="查看证据：F:F-GUIDE-OP">F:GUIDE-OP</a> <a class="ev" href="#ev-F-F-GUIDE-FCF" title="查看证据：F:F-GUIDE-FCF">F:GUIDE-FCF</a>、本报告的经营假设、以及价格隐含的假设。<strong>本次未取得可核验的机构一致预期</strong>：已查询金融数据工具与公开渠道，没有拿到带有效样本数、统计口径与样本窗口的机构预测，因此无法给出&quot;市场共识&quot;的数字，只能做反向估值。</p>
+<p>反向估值：在基准情景的现金流路径上反解永续增速，使权益价值等于当前总市值，得到约 2.35%（基准假设为 2.5%）。<strong>现价基本等于&quot;基准情景打折 2%&quot;，市场并未为 AI 或云积压支付额外溢价</strong>。</p>
+<h3>7.3 机构盈利预测</h3>
+<p>未取得可核验的机构预测样本。已查询渠道：金融数据工具（同花顺/Wind 口径）与公开研报检索；缺口原因是无法核实每期样本数、统计口径与样本窗口。公司指引单独列示于上节，不作为机构预测使用，也不参与本报告的内在价值计算。</p>
+<h3>7.4 未来超预期可能</h3>
+<p>可能超出共识的变量：云积压的转化速度快于预期（当前积压 +28% 已高于云收入 +26%，若持续，2027 年云收入增速可能上台阶）；AI 功能开始单独收费并抬高客单价。可能低于预期的变量：支持收入下滑加速、NPS 继续下降导致续约率走低、并购整合费用超支。</p>
+<h3>7.5 三情景估值</h3>
+<p>企业自由现金流折现。估值基准日 2026-12-11。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">情景</th><th scope="col">折现率</th><th scope="col">权益价值（亿美元）</th></tr></thead><tbody><tr><th scope="row">悲观</th><td>9.3%</td><td>1,508.17</td></tr><tr><th scope="row">基准</th><td>8.8%</td><td>2,341.4</td></tr><tr><th scope="row">乐观</th><td>8.3%</td><td>3,510.39</td></tr></tbody></table></div><p>安全边际采用基准情景，要求折价 25%。基准情景权益价值取 25% 折价：云积压转化与 AI 提效假设存在 2-3 年验证期，且当前无机构一致预期可交叉校验，需要覆盖增速与利润率同时低于假设的误差</p><p>三种口径对应不同问题：按报价合计是今天买下全部股份的即时成本，A、H 两行是同一份现金流在两个市场的定价。判断贵贱用你实际能买的那一边；混合口径只用于并购或整体收购。两列均为市值除以对应价值减一，正数表示市值高于该价值。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">市值口径</th><th scope="col">每股价格</th><th scope="col">全股本市值（亿美元）</th><th scope="col">市值较基准权益价值</th><th scope="col">市值较最高观察市值</th></tr></thead><tbody><tr><th scope="row">按报价合计</th><td>—</td><td>2,300.09</td><td>-1.76%</td><td>30.98%</td></tr><tr><th scope="row">XETRA 欧元</th><td>186.6</td><td>2,317.64</td><td>-1.01%</td><td>31.98%</td></tr><tr><th scope="row">NYSE ADR 美元</th><td>199.28 美元</td><td>2,300.09</td><td>-1.76%</td><td>30.98%</td></tr></tbody></table></div><details><summary>悲观情景逐期折现和权益桥接</summary><p>永续增速 1.8%，首期现金流 140.62 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>95.14</td><td>87.04</td></tr><tr><th scope="row">2</th><td>102.39</td><td>85.71</td></tr><tr><th scope="row">3</th><td>108.79</td><td>83.32</td></tr><tr><th scope="row">4</th><td>114.71</td><td>80.38</td></tr><tr><th scope="row">5</th><td>120.1</td><td>76.99</td></tr><tr><th scope="row">6</th><td>125.06</td><td>73.35</td></tr><tr><th scope="row">7</th><td>129.02</td><td>69.23</td></tr><tr><th scope="row">8</th><td>132.33</td><td>64.97</td></tr><tr><th scope="row">9</th><td>135.78</td><td>60.99</td></tr><tr><th scope="row">10</th><td>138.13</td><td>56.77</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>1,874.92</td></tr><tr><th scope="row">终值现值</th><td>770.51</td></tr><tr><th scope="row">现金流合计现值</th><td>1,509.26</td></tr><tr><th scope="row">终值现值占比</th><td>51.05%</td></tr><tr><th scope="row">现金及现金等价物（2025-12-31 现金 8,220 百万欧元，按 1.0761 折算）</th><td>88.46</td></tr><tr><th scope="row">借款（Borrowings）（2025-12-31 借款 6,150 百万欧元，按 1.0761 折算）</th><td>-66.18</td></tr><tr><th scope="row">租赁负债（2025-12-31 租赁负债 1,684 百万欧元，按 1.0761 折算）</th><td>-18.12</td></tr><tr><th scope="row">少数股东权益（2025-12-31 少数股东权益 488 百万欧元，按 1.0761 折算）</th><td>-5.25</td></tr><tr><th scope="row">普通股权益价值</th><td>1,508.17</td></tr><tr><th scope="row">权益价值较总市值</th><td>-34.43%</td></tr></tbody></table></div></details><details><summary>基准情景逐期折现和权益桥接</summary><p>永续增速 2.5%，首期现金流 204.95 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>98.25</td><td>90.3</td></tr><tr><th scope="row">2</th><td>112.47</td><td>95.01</td></tr><tr><th scope="row">3</th><td>126.23</td><td>98.01</td></tr><tr><th scope="row">4</th><td>139.18</td><td>99.32</td></tr><tr><th scope="row">5</th><td>151.27</td><td>99.22</td></tr><tr><th scope="row">6</th><td>162.18</td><td>97.77</td></tr><tr><th scope="row">7</th><td>172.23</td><td>95.43</td></tr><tr><th scope="row">8</th><td>181.6</td><td>92.49</td></tr><tr><th scope="row">9</th><td>190.75</td><td>89.29</td></tr><tr><th scope="row">10</th><td>199.95</td><td>86.03</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>3,253.1</td></tr><tr><th scope="row">终值现值</th><td>1,399.61</td></tr><tr><th scope="row">现金流合计现值</th><td>2,342.5</td></tr><tr><th scope="row">终值现值占比</th><td>59.75%</td></tr><tr><th scope="row">现金及现金等价物（2025-12-31 现金 8,220 百万欧元，按 1.0761 折算）</th><td>88.46</td></tr><tr><th scope="row">借款（Borrowings）（2025-12-31 借款 6,150 百万欧元，按 1.0761 折算）</th><td>-66.18</td></tr><tr><th scope="row">租赁负债（2025-12-31 租赁负债 1,684 百万欧元，按 1.0761 折算）</th><td>-18.12</td></tr><tr><th scope="row">少数股东权益（2025-12-31 少数股东权益 488 百万欧元，按 1.0761 折算）</th><td>-5.25</td></tr><tr><th scope="row">普通股权益价值</th><td>2,341.4</td></tr><tr><th scope="row">权益价值较总市值</th><td>1.8%</td></tr></tbody></table></div></details><details><summary>乐观情景逐期折现和权益桥接</summary><p>永续增速 3%，首期现金流 279.55 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>98.23</td><td>90.7</td></tr><tr><th scope="row">2</th><td>115.87</td><td>98.79</td></tr><tr><th scope="row">3</th><td>134.48</td><td>105.87</td></tr><tr><th scope="row">4</th><td>153.89</td><td>111.87</td></tr><tr><th scope="row">5</th><td>174.19</td><td>116.92</td></tr><tr><th scope="row">6</th><td>194.09</td><td>120.29</td></tr><tr><th scope="row">7</th><td>213.77</td><td>122.34</td></tr><tr><th scope="row">8</th><td>232.98</td><td>123.11</td></tr><tr><th scope="row">9</th><td>252.1</td><td>123</td></tr><tr><th scope="row">10</th><td>271.41</td><td>122.28</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>5,274.61</td></tr><tr><th scope="row">终值现值</th><td>2,376.32</td></tr><tr><th scope="row">现金流合计现值</th><td>3,511.49</td></tr><tr><th scope="row">终值现值占比</th><td>67.67%</td></tr><tr><th scope="row">现金及现金等价物（2025-12-31 现金 8,220 百万欧元，按 1.0761 折算）</th><td>88.46</td></tr><tr><th scope="row">借款（Borrowings）（2025-12-31 借款 6,150 百万欧元，按 1.0761 折算）</th><td>-66.18</td></tr><tr><th scope="row">租赁负债（2025-12-31 租赁负债 1,684 百万欧元，按 1.0761 折算）</th><td>-18.12</td></tr><tr><th scope="row">少数股东权益（2025-12-31 少数股东权益 488 百万欧元，按 1.0761 折算）</th><td>-5.25</td></tr><tr><th scope="row">普通股权益价值</th><td>3,510.39</td></tr><tr><th scope="row">权益价值较总市值</th><td>52.62%</td></tr></tbody></table></div></details>
+<p>两地的结论分开看。2026-12-10 收盘 XETRA 186.60 欧元、NYSE ADR 199.28 美元 <a class="ev" href="#ev-S-SRC-MKT-002" title="查看证据：S:SRC-MKT-002">S:SRC-MKT-002</a> <a class="ev" href="#ev-S-SRC-MKT-001" title="查看证据：S:SRC-MKT-001">S:SRC-MKT-001</a>，按隐含总股本 11.54 亿股折算，欧元口径全股本市值 2,155 亿欧元（约 2,318 亿美元），美元口径 2,300 亿美元，价差 0.8%——不足以把任一边的判断推到相反方向。<strong>两个市场给的是同一个答案：等待更好价格</strong>。下表的偏离度按同一基准计算：两边都低于基准权益价值、都高于最高观察市值，而 0.8% 的价差意味着在法兰克福买入并不比在纽约便宜。分市场股数未取得，两行都是全股本口径；表内&quot;按报价合计&quot;一行与 NYSE 行数值相同，原因是行情源的总市值本身按 ADR 价格计算，不是两家交易所分别求和。</p>
+<p>情景假设如下（三情景共用同一模型，只改变下表列出的假设）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>悲观</th>
+<th>基准</th>
+<th>乐观</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026 年收入（亿欧元）</td>
+<td>404</td>
+<td>406</td>
+<td>408</td>
+</tr>
+<tr>
+<td>2035 年收入（亿欧元）</td>
+<td>563</td>
+<td>739</td>
+<td>920</td>
+</tr>
+<tr>
+<td>2026→2035 收入年复合增速</td>
+<td>3.8%</td>
+<td>6.9%</td>
+<td>9.5%</td>
+</tr>
+<tr>
+<td>2035 年 non-IFRS 营业利润率</td>
+<td>30.0%</td>
+<td>33.3%</td>
+<td>36.5%</td>
+</tr>
+<tr>
+<td>折现率（WACC）</td>
+<td>9.3%</td>
+<td>8.8%</td>
+<td>8.3%</td>
+</tr>
+<tr>
+<td>永续增速</td>
+<td>1.8%</td>
+<td>2.5%</td>
+<td>3.0%</td>
+</tr>
+<tr>
+<td>终值现值占经营价值</td>
+<td>51.1%</td>
+<td>59.7%</td>
+<td>67.7%</td>
+</tr>
+<tr>
+<td>权益价值（亿美元）</td>
+<td>1,508</td>
+<td>2,341</td>
+<td>3,510</td>
+</tr>
+<tr>
+<td>相对当前总市值</td>
+<td>-34.4%</td>
+<td>+1.8%</td>
+<td>+52.6%</td>
+</tr>
+</tbody>
+</table></div>
+<p>关键输入来源：2026 年收入与利润率来自公司指引与本报告假设（A-001、A-003）；长期增速衰减依据云积压提供的可见度与支持收入收缩（A-002）；税率 29%、折旧摊销 3.5%、资本开支 2.0% 来自 2025 年实际与指引（A-004）。</p>
+<h3>7.6 可复算模型与价值桥接</h3>
+<p>基准情景的逐年中间值（单位：百万欧元，FCFF 已按 1.0761 折算为美元后再折现）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>年份</th>
+<th style="text-align:right">收入</th>
+<th style="text-align:right">增速</th>
+<th style="text-align:right">营业利润率</th>
+<th style="text-align:right">税后经营利润</th>
+<th style="text-align:right">折旧摊销</th>
+<th style="text-align:right">资本开支</th>
+<th style="text-align:right">FCFF（欧元）</th>
+<th style="text-align:right">FCFF（美元）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026</td>
+<td style="text-align:right">40,600</td>
+<td style="text-align:right">10.3%</td>
+<td style="text-align:right">29.6%</td>
+<td style="text-align:right">8,521</td>
+<td style="text-align:right">1,421</td>
+<td style="text-align:right">812</td>
+<td style="text-align:right">9,130</td>
+<td style="text-align:right">9,825</td>
+</tr>
+<tr>
+<td>2027</td>
+<td style="text-align:right">45,000</td>
+<td style="text-align:right">10.8%</td>
+<td style="text-align:right">30.6%</td>
+<td style="text-align:right">9,777</td>
+<td style="text-align:right">1,575</td>
+<td style="text-align:right">900</td>
+<td style="text-align:right">10,452</td>
+<td style="text-align:right">11,247</td>
+</tr>
+<tr>
+<td>2028</td>
+<td style="text-align:right">49,300</td>
+<td style="text-align:right">9.6%</td>
+<td style="text-align:right">31.4%</td>
+<td style="text-align:right">10,991</td>
+<td style="text-align:right">1,726</td>
+<td style="text-align:right">986</td>
+<td style="text-align:right">11,730</td>
+<td style="text-align:right">12,623</td>
+</tr>
+<tr>
+<td>2029</td>
+<td style="text-align:right">53,400</td>
+<td style="text-align:right">8.3%</td>
+<td style="text-align:right">32.0%</td>
+<td style="text-align:right">12,132</td>
+<td style="text-align:right">1,869</td>
+<td style="text-align:right">1,068</td>
+<td style="text-align:right">12,933</td>
+<td style="text-align:right">13,918</td>
+</tr>
+<tr>
+<td>2030</td>
+<td style="text-align:right">57,200</td>
+<td style="text-align:right">7.1%</td>
+<td style="text-align:right">32.5%</td>
+<td style="text-align:right">13,199</td>
+<td style="text-align:right">2,002</td>
+<td style="text-align:right">1,144</td>
+<td style="text-align:right">14,057</td>
+<td style="text-align:right">15,127</td>
+</tr>
+<tr>
+<td>2031</td>
+<td style="text-align:right">60,800</td>
+<td style="text-align:right">6.3%</td>
+<td style="text-align:right">32.8%</td>
+<td style="text-align:right">14,159</td>
+<td style="text-align:right">2,128</td>
+<td style="text-align:right">1,216</td>
+<td style="text-align:right">15,071</td>
+<td style="text-align:right">16,218</td>
+</tr>
+<tr>
+<td>2032</td>
+<td style="text-align:right">64,200</td>
+<td style="text-align:right">5.6%</td>
+<td style="text-align:right">33.0%</td>
+<td style="text-align:right">15,042</td>
+<td style="text-align:right">2,247</td>
+<td style="text-align:right">1,284</td>
+<td style="text-align:right">16,005</td>
+<td style="text-align:right">17,223</td>
+</tr>
+<tr>
+<td>2033</td>
+<td style="text-align:right">67,500</td>
+<td style="text-align:right">5.1%</td>
+<td style="text-align:right">33.1%</td>
+<td style="text-align:right">15,863</td>
+<td style="text-align:right">2,362</td>
+<td style="text-align:right">1,350</td>
+<td style="text-align:right">16,876</td>
+<td style="text-align:right">18,160</td>
+</tr>
+<tr>
+<td>2034</td>
+<td style="text-align:right">70,700</td>
+<td style="text-align:right">4.7%</td>
+<td style="text-align:right">33.2%</td>
+<td style="text-align:right">16,665</td>
+<td style="text-align:right">2,475</td>
+<td style="text-align:right">1,414</td>
+<td style="text-align:right">17,726</td>
+<td style="text-align:right">19,075</td>
+</tr>
+<tr>
+<td>2035</td>
+<td style="text-align:right">73,900</td>
+<td style="text-align:right">4.5%</td>
+<td style="text-align:right">33.3%</td>
+<td style="text-align:right">17,472</td>
+<td style="text-align:right">2,587</td>
+<td style="text-align:right">1,478</td>
+<td style="text-align:right">18,581</td>
+<td style="text-align:right">19,995</td>
+</tr>
+</tbody>
+</table></div>
+<p>权益桥接（基准情景，亿美元）：经营资产现值 943 + 终值现值 1,400 = 企业价值 2,342；加现金 88.5 <a class="ev" href="#ev-F-F-CASH" title="查看证据：F:F-CASH">F:CASH</a>、减借款 61.8 <a class="ev" href="#ev-F-F-DEBT" title="查看证据：F:F-DEBT">F:DEBT</a>、减租赁负债 18.1 <a class="ev" href="#ev-F-F-LEASE" title="查看证据：F:F-LEASE">F:LEASE</a>、减少数股东权益 5.3 <a class="ev" href="#ev-F-F-NCI" title="查看证据：F:F-NCI">F:NCI</a> ⇒ 普通股权益价值 2,341。</p>
+<p>有两项调整刻意没有计入，作为保守处理：一是其他金融资产 103.73 亿欧元（含 Sapphire Ventures 风险投资组合，约合 112 亿美元） <a class="ev" href="#ev-S-SRC-FIN-001" title="查看证据：S:SRC-FIN-001">S:SRC-FIN-001</a>，二是养老金准备。若计入第一项，权益价值会提高约 5%，报告不把未实现投资收益当作价值基础。</p>
+<p>折现率构建：无风险利率 4.0%（美元十年期口径）、股权风险溢价 5.5%、β 0.9，股权成本 8.95%；税前债务成本 3.5%、税率 29%，债务权重 2.8%（按 61.50 亿欧元借款 / 2,341 亿权益价值），WACC 8.8%。永续增速 2.5%，低于长期名义 GDP 增速，与&quot;成熟企业软件 + 存量客户&quot;的结构匹配。</p>
+<h3>7.7 不依赖估值倍数上升的回报检验</h3>
+<p>假设持有到 2030 年末，退出时 EV/FCFF 倍数维持当前的 23.4 倍（2026 年 FCFF 98.25 亿美元 / 2,300.09 亿市值），期间每年收到分红并按 4% 增长（2025 年分红 27.43 亿欧元 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>），解方程得到年化回报约 <strong>10.2%</strong>。这个数字不依赖倍数扩张：它来自 FCFF 从 2026 年 98 亿美元增长到 2030 年 151 亿美元，加上分红。若倍数压缩到 20 倍，年化回报降到约 6.5%，低于股权成本——这是&quot;价格合理但不便宜&quot;的另一种表达。</p>
+<h3>7.8 安全边际与敏感性</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>变量调整</th>
+<th style="text-align:right">权益价值（亿美元）</th>
+<th style="text-align:right">相对当前市值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基准</td>
+<td style="text-align:right">2,341</td>
+<td style="text-align:right">+1.8%</td>
+</tr>
+<tr>
+<td>WACC +0.5 个百分点</td>
+<td style="text-align:right">2,157</td>
+<td style="text-align:right">-6.2%</td>
+</tr>
+<tr>
+<td>WACC −0.5 个百分点</td>
+<td style="text-align:right">2,558</td>
+<td style="text-align:right">+11.2%</td>
+</tr>
+<tr>
+<td>永续增速 2.0%</td>
+<td style="text-align:right">2,232</td>
+<td style="text-align:right">-3.0%</td>
+</tr>
+<tr>
+<td>永续增速 3.0%</td>
+<td style="text-align:right">2,469</td>
+<td style="text-align:right">+7.4%</td>
+</tr>
+<tr>
+<td>收入增速整体 ×0.8（非减 20 个百分点）</td>
+<td style="text-align:right">2,088</td>
+<td style="text-align:right">-9.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p>所需安全边际取 25%，对应最高观察市值 1,756 亿美元（基准权益价值 ×0.75）。这个折价幅度的依据是：云积压转化与 AI 提效两项假设都需要 2-3 年验证，且没有机构一致预期可交叉校验，需要覆盖&quot;增速与利润率同时低于假设&quot;的联合误差；收入增速打八折的情景只让价值降 9%，说明主要风险不在增速而在利润率与折现率，25% 折价为这两项留了余量。当前总市值高于最高观察市值约 31%，安全边际不足。</p>
+<h2 id="section-9">八、核心投资命题与反方论证</h2>
+<h3>8.1 买入这家公司，本质上是在赌什么？</h3>
+<p><strong>一句话核心赌注</strong>：企业核心系统向云迁移的最后一段仍能按现有价格卖出去，Business Data Cloud 与 Joule 让存量客户多付一笔钱，从而让收入在 2030 年前维持中高个位数增长、non-IFRS 营业利润率从 29.6% 升到 33% 以上。</p>
+<p><strong>成立所需的关键假设</strong>：一是云积压的转化率维持在 25% 以上（当前云积压 +28%、云收入 +26% <a class="ev" href="#ev-F-F-Q3-CCB" title="查看证据：F:F-Q3-CCB">F:Q3-CCB</a> <a class="ev" href="#ev-F-F-Q3-CLOUD" title="查看证据：F:F-Q3-CLOUD">F:Q3-CLOUD</a>）；二是软件支持收入的年降幅不超过 8%，云收入增量足以覆盖；三是 AI 功能不引发新一轮价格战，non-IFRS 利润率得以按每年 0.4-0.5 个百分点爬升；四是并购不出现大额减值。</p>
+<p><strong>市场可能错在哪里</strong>：市场把 772.9 亿欧元总积压当成已锁定收入，忽略了积压的确认节奏与支持收入流失的对冲关系。本报告认为，若支持收入下滑快于预期，总收入增速在 2027 年后会掉到高个位数以下，而市场的定价（隐含永续增速约 2.35%）几乎没有为这种情形留出折价。</p>
+<p><strong>兑现路径与时间窗口</strong>：2026 年四季度披露的当前云积压增速、2027 财年全年收入与 non-IFRS 营业利润率、以及软件支持收入的同比降幅。验证窗口是 2027 财年全年业绩（2028 年 1 月披露）。</p>
+<p><strong>胜率与赔率来源</strong>：胜率来自转换成本（迁移一次要动全公司）与积压可见度；赔率来自&quot;基准情景已值现价 + 乐观情景有 52% 上行&quot;。但当前价格已把基准情景计入，赔率主要来自乐观情景的实现，而非错误定价修复。</p>
+<p><strong>最早失败信号</strong>：当前云积压固定汇率增速连续两个季度低于 20%；软件支持收入同比降幅扩大到 10% 以上；NPS 跌破 8。</p>
+<h3>8.2 乌鸦视角（空头审视）</h3>
+<p><strong>空头理由一：云积压是&quot;会计幻觉&quot;。</strong> 主张：总积压包含多年期合同的全部未确认金额，客户可以在续约时压缩用量，积压不等于收入。支持证据：支持收入同比 -7% <a class="ev" href="#ev-F-F-SUPPORT-REV" title="查看证据：F:F-SUPPORT-REV">F:SUPPORT-REV</a>，说明存量在流失；NPS 从 12 降到 9 <a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a>，客户满意度在恶化。催化剂：某一大客户公开宣布迁移到竞争对手或自建。推翻条件：当前云积压连续四个季度保持 25% 以上增速，且云收入增速跟随上行。</p>
+<p><strong>空头理由二：AI 会绕过 ERP 界面。</strong> 主张：客户可以用大模型直接读写数据仓库，SAP 的界面价值被削弱，定价权转移到模型与算力一侧。支持证据：Business Data Cloud 收入未单独披露 <a class="ev" href="#ev-P-P-002" title="查看证据：P:P-002">P:002</a>，无法证明客户为 AI 功能额外付费；云基础设施依赖 Microsoft、Amazon、Alphabet<a class="ev" href="#ev-REL-REL-006" title="查看证据：REL:REL-006">REL:006</a> <a class="ev" href="#ev-REL-REL-007" title="查看证据：REL:REL-007">REL:007</a> <a class="ev" href="#ev-REL-REL-008" title="查看证据：REL:REL-008">REL:008</a>，议价权在上游。催化剂：超大规模厂商推出直接面向 CFO 的财务智能体。推翻条件：SAP 披露 AI 相关产品的单独收入或客单价提升证据。</p>
+<p><strong>空头理由三：估值没有留出容错。</strong> 主张：23.4 倍的市值/2026 年 FCFF，在 8.8% 的 WACC 下只对应 2% 的价值空间；一旦 WACC 上行 0.5 个百分点，价值就低于市值 6%。支持证据：本报告敏感性表。催化剂：长端利率上行。推翻条件：自由现金流增速超过 12%，或回购使每股现金流增速超过总量增速。</p>
+<h2 id="section-10">九、结论与跟踪清单</h2>
+<p class="verdict"><strong>增减持筛选无法判断</strong></p><p>本次未完成对德国《证券交易法》董事及监事会成员交易（Directors&#x27; Dealings）披露的系统检索，仅核对年报与业绩公告中的股本与回购信息；个人及控股股东增减持筛选无法判断</p>
+<p>增减持方面，本次覆盖受限，无法给出&quot;仅主动减持&quot;的判断，因此不触发&quot;不考虑&quot;标记，也不构成治理层面的否决项。公司层面的回购（上限 100 亿欧元、2026-2027 年执行）属于资本配置，不计入高管增持。</p>
+<h3>9.1 核心胜率与赔率</h3>
+<p>核心赌注成立的概率判断为中性偏高：转换成本与积压可见度提供了较强的下限，NPS 下滑与支持收入收缩提供了明确的上限约束。当前价格已计入基准情景（价值空间不足 2%），失败情景（悲观 -34%）并未得到充分补偿，成功情景（乐观 +52%）需要多项假设同时成立。<strong>结论：值得进一步研究并持有，但新资金应等待价格回到具备 25% 安全边际的水平。置信度：中。</strong></p>
+<h3>9.2 新买、持有与退出的判断</h3>
+<ul>
+<li><strong>新买</strong>：不满足。当前总市值高于最高观察市值（基准权益价值 ×0.75）约 31%，回报预期约 10% 但下行 34%，风险收益不对称。</li>
+<li><strong>持有</strong>：可以持有。经营逻辑未被证伪，自由现金流收益率 3.3%、分红加回购的股东回报稳定，继续持有的预期回报高于股权成本。</li>
+<li><strong>退出</strong>：尚未触发。退出条件应是经营逻辑失效（见红线），而不是价格偏高；价格偏高只降低未来回报，不构成卖出理由。</li>
+</ul>
+<h3>9.3 一票否决红线</h3>
+<ol>
+<li><strong>当前云积压固定汇率增速连续两个季度低于 15%</strong>：直接击穿&quot;积压提供 2-3 年可见度&quot;的核心假设。</li>
+<li><strong>软件支持收入同比降幅连续两个季度超过 12%，同时云收入增速低于 20%</strong>：说明存量流失快于云收入补位，总收入增速将掉到中个位数。</li>
+<li><strong>non-IFRS 营业利润率连续两个财年低于 28%</strong>：说明 AI 投入与价格战吞噬了重组带来的效率改善，估值中的利润率爬升假设失效。</li>
+</ol>
+<h3>9.4 后续跟踪</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>核心假设</th>
+<th>最新指标</th>
+<th>预警/证伪阈值</th>
+<th>数据来源</th>
+<th>下一验证时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>云积压可转化为收入</td>
+<td>当前云积压 241.44 亿欧元、+28% <sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-CCB" title="查看证据：F:F-Q3-CCB">F</a></sup></td>
+<td>固定汇率增速 &lt;20% 预警，&lt;15% 证伪</td>
+<td>季度业绩发布</td>
+<td>2026 年四季度（2027 年 1 月）</td>
+</tr>
+<tr>
+<td>支持收入有序衰减</td>
+<td>-7% <sup class="ev-mark"><a class="ev" href="#ev-F-F-SUPPORT-REV" title="查看证据：F:F-SUPPORT-REV">F</a></sup></td>
+<td>降幅 &gt;10% 预警，&gt;12% 且云增速 &lt;20% 证伪</td>
+<td>年度与季度业绩</td>
+<td>2027 年 1 月</td>
+</tr>
+<tr>
+<td>利润率爬升</td>
+<td>2026 指引 118-122 亿欧元 <sup class="ev-mark"><a class="ev" href="#ev-F-F-GUIDE-OP" title="查看证据：F:F-GUIDE-OP">F</a></sup></td>
+<td>连续两财年 &lt;28% 证伪</td>
+<td>年度业绩</td>
+<td>2028 年 1 月</td>
+</tr>
+<tr>
+<td>AI 功能可变现</td>
+<td>未单独披露 <sup class="ev-mark"><a class="ev" href="#ev-P-P-002" title="查看证据：P:P-002">P</a></sup></td>
+<td>无单独收入披露则维持中性假设</td>
+<td>业绩发布与投资者日</td>
+<td>2027 年</td>
+</tr>
+<tr>
+<td>股东回报可持续</td>
+<td>回购上限 100 亿欧元 <sup class="ev-mark"><a class="ev" href="#ev-F-F-BUYBACK" title="查看证据：F:F-BUYBACK">F</a></sup></td>
+<td>回购规模缩减 &gt;50%</td>
+<td>公司公告</td>
+<td>2027 年底</td>
+</tr>
+</tbody>
+</table></div>
+<h3>9.5 决策过程与结果分开的复盘</h3>
+<p>本次为首次研究，没有同期的历史决策记录，无法评价&quot;当时的判断&quot;与&quot;后续结果&quot;的差异；后续更新时应先记录当期假设与结论，再与下一期实际数据对照，避免用事后信息倒推。</p>
+<h3>9.6 结论置信度与缺口</h3>
+<p>置信度中。影响结论的三个缺口：一是没有可核验的机构一致预期，无法判断研究判断与市场共识的分歧落在哪；二是德国董事交易披露未做系统检索，治理层面只能给&quot;无法判断&quot;；三是 ADR 与德国普通股的分市场股数未取得，&quot;按报价合计&quot;的即时收购成本没有独立计算，只能给两种全股本口径，两者相差 0.8%，且这 0.8% 未扣除跨市场转换与托管成本。</p>
+<h2 id="section-11">十、巴菲特十二条准则速览</h2>
+<ol>
+<li><strong>生意是否简单易懂？</strong> 简单：把企业核心流程做成订阅软件，按年收费。复杂之处在于收入要同时看云、支持、许可三条线的此消彼长，单看总收入会误判。</li>
+<li><strong>是否有持续稳定的经营历史？</strong> 稳定。近五年经营现金流 62.23、56.47、62.46、52.07、91.56 亿欧元，从未为负，即便 2024 年重组也未中断 <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a> <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a>。</li>
+<li><strong>长期前景是否良好？</strong> 良好但增速下台阶。云积压 772.9 亿欧元提供 2-3 年可见度，长期增速取决于剩余本地客户的迁移意愿。</li>
+<li><strong>管理层是否理性？</strong> 理性。32 亿欧元重组换 2025 年营业利润翻倍，100 亿欧元回购在净现金状态下执行，分红与回购合计占净利润七成以上。</li>
+<li><strong>管理层对股东是否坦诚？</strong> 较坦诚。公司主动披露 NPS 从 12 降到 9 并承认低于目标，也披露了 Teradata 诉讼费用，没有把坏消息藏在 non-IFRS 口径里。</li>
+<li><strong>管理层能否抵抗组织惯性？</strong> 部分做到。重组与 AI 提效 30 亿欧元的目标是主动收缩，但员工数仍在 11 万人以上，组织惯性的证据尚不充分。</li>
+<li><strong>净资产收益率是否显示出可持续的资本效率？</strong> 是，但需要正常化。2025 年 ROE 15.9% <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a>，几乎无杠杆贡献；剔除商誉后的有形资本回报率 47%，说明资本效率来自软件资产而非重资产。</li>
+<li><strong>真正的股东盈余是多少？</strong> 74-80 亿欧元（正常化税后经营利润 + 折旧摊销 − 维持性资本开支），与实际自由现金流 82.39 亿欧元 <a class="ev" href="#ev-F-F-FCF" title="查看证据：F:F-FCF">F:FCF</a>互相印证。</li>
+<li><strong>利润率是否高且可持续？</strong> 高且可持续。non-IFRS 营业利润率 28.2%，毛利率 73.8%，云毛利率 75.0%，重组后的一次性费用已基本出清。</li>
+<li><strong>每留存 1 元利润，是否至少创造 1 元市值？</strong> 通过。2021-2025 年归母净利润合计 239.64 亿欧元、现金分红 127.50 亿欧元，留存 112.14 亿欧元 <a class="ev" href="#ev-S-SRC-XBRL-001" title="查看证据：S:SRC-XBRL-001">S:SRC-XBRL-001</a> <a class="ev" href="#ev-F-F-BUYBACK" title="查看证据：F:F-BUYBACK">F:BUYBACK</a>；同期总市值按德国市场价格从 1,317 亿欧元升到 2,154 亿欧元，增量 836.74 亿欧元，是留存利润的 7.5 倍 <a class="ev" href="#ev-S-SRC-FIL-004" title="查看证据：S:SRC-FIL-004">S:SRC-FIL-004</a>。两端市盈率 24.9 倍与 24.7 倍，估值变动不到 20%，检验可用；换 ADR 价格口径结论不变。</li>
+<li><strong>市场给了企业什么价格，企业本身值多少钱？</strong> 市场给 2,300 亿美元总市值；折现给出的权益价值区间是 1,508-3,510 亿美元，基准 2,341 亿美元。</li>
+<li><strong>以当前价格能否留出足够的安全边际？</strong> 不能。基准价值仅比市值高 1.8%，距 25% 安全边际对应的最高观察市值还差约 31%。</li>
+</ol>
+<h2 id="section-12">十一、理解检验：五个关键问题</h2>
+<ol>
+<li>
+<p>SAP 的云收入增速 26% 而软件支持收入下降 7%，如果这两条线的增速在未来三年保持不变，总收入增速会是多少？请用 2025 年的收入结构（云 210 亿、支持 105 亿、服务 43 亿欧元）自己算一遍，并说明为什么&quot;云收入涨得快&quot;不等于&quot;公司增长快&quot;。</p>
+</li>
+<li>
+<p>一个已经用了 15 年 SAP ECC 的制造业客户，在决定是否迁移到 S/4HANA Cloud 时，真正影响决策的三项成本是什么？请分别说明它们如何影响 SAP 的续约率与定价权，并举出你能从公司披露中找到的对应指标。</p>
+</li>
+<li>
+<p>SAP 把云基础设施放在 Microsoft、Amazon、Alphabet 的机房里，这与&quot;护城河来自转换成本&quot;是什么关系？如果超大规模厂商直接向 CFO 销售财务智能体，SAP 的哪一层会被绕过、哪一层仍然稳固？</p>
+</li>
+<li>
+<p>100 亿欧元回购会让 ROE 机械性上升约 2-3 个百分点。请说明这部分上升与&quot;经营改善带来的 ROE 上升&quot;在财报上如何区分，以及为什么在用 ROE 判断资本效率时必须先做这项调整。</p>
+</li>
+<li>
+<p>2024 年 32 亿欧元重组费用让当年 IFRS 营业利润率降到 13.6%，2025 年回到 26.7%。如果你只看 2024 年的数字，会得出什么错误结论？请说明应该用哪个口径、哪些调整项，以及这些调整是否掩盖了真实的经营恶化。</p>
+</li>
+</ol>
+<h2 id="section-13">来源附录</h2>
+<ul>
+<li>德国市场行情：<a class="ev" href="#ev-S-SRC-MKT-002" title="查看证据：S:SRC-MKT-002">S:SRC-MKT-002</a> aktiencheck.de、stockinvest.us、MarketBeat 三个行情站点，SAP SE（XETRA）2026-12-10 收盘 186.60 欧元、前一日 193.22 欧元，查询时间 2026-12-12 13:35（UTC+8）。金融数据工具查询德国市场返回空，改用公开行情站点交叉核对。</li>
+<li>2020 年末市值：<a class="ev" href="#ev-S-SRC-FIL-004" title="查看证据：S:SRC-FIL-004">S:SRC-FIL-004</a> SAP SE 6-K（Exhibit 99.1，2021-03-10）年度回顾，2020-12-31 市值 1,317 亿欧元、2020-12-30 XETRA 收盘 107.22 欧元，用于一美元检验的期初市值。</li>
+<li>年度 IFRS 序列：<a class="ev" href="#ev-S-SRC-XBRL-001" title="查看证据：S:SRC-XBRL-001">S:SRC-XBRL-001</a> SEC XBRL companyconcept API（CIK 0001000184），营业利润、净利润、权益、借款、租赁负债、现金、资本开支、已付股息，FY2020-FY2025，查询时间 2026-12-12 13:40（UTC+8），用于五年平均 ROIC、自由现金流率与一美元检验。</li>
+<li>行情：<a class="ev" href="#ev-S-SRC-MKT-001" title="查看证据：S:SRC-MKT-001">S:SRC-MKT-001</a> seed_finance_lookup（Wind/同花顺双源），SAP SE（NYSE: SAP）2026-12-10 收盘 199.28 美元、总市值 2,300.09 亿美元、PE(TTM) 24.70、PB 4.41，查询时间 2026-12-11 09:36（UTC+8）。</li>
+<li>汇率：<a class="ev" href="#ev-S-SRC-FX-001" title="查看证据：S:SRC-FX-001">S:SRC-FX-001</a> 新浪财经 EUR/USD 历史行情，2026-12-10 收盘 1.0761，查询时间 2026-12-11 09:57（UTC+8）。</li>
+<li>财务数据：<a class="ev" href="#ev-S-SRC-FIN-001" title="查看证据：S:SRC-FIN-001">S:SRC-FIN-001</a> seed_finance_lookup 同花顺美股财报历史数据、现金流明细、毛利与成本三张返回表，覆盖 FY2021-FY2025 营业收入、毛利、归母净利润、总资产、总负债、归母权益、经营/投资/筹资现金流，查询时间 2026-12-11 09:40（UTC+8）。FY2021-FY2022 为 Qualtrics 停止经营业务重述后的持续经营口径。</li>
+<li>年度业绩与指引：<a class="ev" href="#ev-S-SRC-FIL-001" title="查看证据：S:SRC-FIL-001">S:SRC-FIL-001</a> SAP SE 6-K，Q4 及 FY2025 业绩发布（Exhibit 99.1），2026-02-03，含收入结构、non-IFRS 对账、云积压、2026 指引、回购计划与非财务指标。</li>
+<li>季度业绩：<a class="ev" href="#ev-S-SRC-FIL-002" title="查看证据：S:SRC-FIL-002">S:SRC-FIL-002</a> SAP SE 6-K，2026 年第三季度业绩发布（Exhibit 99.1），2026-10-26，含 Q3 2026 分业务收入、当前云积压、指引更新与客户名单。</li>
+<li>年报：<a class="ev" href="#ev-S-SRC-FIL-003" title="查看证据：S:SRC-FIL-003">S:SRC-FIL-003</a> SAP SE 2025 年度报告（20-F），2026-02-26，用于员工人数、风险因素与股本结构。</li>
+<li>公司与产品资料：<a class="ev" href="#ev-S-SRC-CO-001" title="查看证据：S:SRC-CO-001">S:SRC-CO-001</a> SAP 2025 年公司事实页与产品资料，43 个数据中心、24 个地点、15 个国家、2,800 家以上合作伙伴、云基础设施混合承载。</li>
+<li>同业财务：<a class="ev" href="#ev-S-SRC-PEER-001" title="查看证据：S:SRC-PEER-001">S:SRC-PEER-001</a> SEC XBRL companyconcept API，Oracle FY2026（2026-05-31）、Microsoft FY2026（2026-06-30）、Salesforce FY2026（2026-01-31）、ServiceNow FY2025（2025-12-31）、Workday FY2026（2026-01-31）的 Revenues、GrossProfit、NetIncomeLoss、StockholdersEquity、Assets、Liabilities 字段，查询时间 2026-12-11 09:55（UTC+8）。各公司财年截止日不同，仅作量级与结构对比。</li>
+<li>未取得项：机构一致预期（已查金融数据工具与公开渠道，无法核实样本数与统计口径）；德国董事及监事会成员交易披露（未完成系统检索）；ADR 与德国普通股的分市场股数（只做全股本口径，未计算按报价合计的即时收购成本）。</li>
+</ul>
+<details class="evidence-index" id="evidence-index"><summary>证据索引：138 条记录（点击展开）</summary><p class="evidence-hint">正文中的方括号标签是小号链接，点击后跳到这里的对应记录；事实、产品与关系记录都标注了来源编号，来源编号可继续点击查看原始出处。</p><h4>事实记录（F）</h4><ul class="evidence-list"><li id="ev-F-F-FY2020-EQ"><span class="evidence-id">F:F-FY2020-EQ</span><span>归属于母公司股东的权益（用于计算 FY2021 平均余额）（FY2020）29,716 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2020-REV"><span class="evidence-id">F:F-FY2020-REV</span><span>营业收入（FY2020，用于计算 FY2021 同比）（FY2020）27,338 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-ANP"><span class="evidence-id">F:F-FY2021-ANP</span><span>扣非归母净利润（当地可比口径）（FY2021）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-ANPYOY"><span class="evidence-id">F:F-FY2021-ANPYOY</span><span>扣非净利润同比增速（FY2021）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFF"><span class="evidence-id">F:F-FY2021-CFF</span><span>筹资活动现金流量净额（FY2021）-56 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFI"><span class="evidence-id">F:F-FY2021-CFI</span><span>投资活动现金流量净额（FY2021）-3,063 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFO"><span class="evidence-id">F:F-FY2021-CFO</span><span>经营活动现金流量净额（FY2021）6,223 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-DA"><span class="evidence-id">F:F-FY2021-DA</span><span>资产负债率（FY2021）41.66% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-EQ"><span class="evidence-id">F:F-FY2021-EQ</span><span>归属于母公司股东的权益（FY2021）38,853 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-GM"><span class="evidence-id">F:F-FY2021-GM</span><span>毛利率（FY2021）73.22% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-GP"><span class="evidence-id">F:F-FY2021-GP</span><span>毛利（FY2021）19,734 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-NM"><span class="evidence-id">F:F-FY2021-NM</span><span>净利率（归母）（FY2021）19.5% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-NP"><span class="evidence-id">F:F-FY2021-NP</span><span>归属于母公司股东的净利润（FY2021）5,256 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-REV"><span class="evidence-id">F:F-FY2021-REV</span><span>营业收入（FY2021）26,953 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-REVYOY"><span class="evidence-id">F:F-FY2021-REVYOY</span><span>营业收入同比增速（FY2021）-1.41% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-ROE"><span class="evidence-id">F:F-FY2021-ROE</span><span>ROE（净资产收益率）（FY2021）15.33% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-TA"><span class="evidence-id">F:F-FY2021-TA</span><span>资产总额（FY2021）71,174 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-TL"><span class="evidence-id">F:F-FY2021-TL</span><span>负债总额（FY2021）29,651 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-ANP"><span class="evidence-id">F:F-FY2022-ANP</span><span>扣非归母净利润（当地可比口径）（FY2022）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-ANPYOY"><span class="evidence-id">F:F-FY2022-ANPYOY</span><span>扣非净利润同比增速（FY2022）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFF"><span class="evidence-id">F:F-FY2022-CFF</span><span>筹资活动现金流量净额（FY2022）-6,337 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFI"><span class="evidence-id">F:F-FY2022-CFI</span><span>投资活动现金流量净额（FY2022）667 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFO"><span class="evidence-id">F:F-FY2022-CFO</span><span>经营活动现金流量净额（FY2022）5,647 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-DA"><span class="evidence-id">F:F-FY2022-DA</span><span>资产负债率（FY2022）40.62% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-EQ"><span class="evidence-id">F:F-FY2022-EQ</span><span>归属于母公司股东的权益（FY2022）40,186 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-GM"><span class="evidence-id">F:F-FY2022-GM</span><span>毛利率（FY2022）72.77% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-GP"><span class="evidence-id">F:F-FY2022-GP</span><span>毛利（FY2022）21,482 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-NM"><span class="evidence-id">F:F-FY2022-NM</span><span>净利率（归母）（FY2022）7.74% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-NP"><span class="evidence-id">F:F-FY2022-NP</span><span>归属于母公司股东的净利润（FY2022）2,284 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-REV"><span class="evidence-id">F:F-FY2022-REV</span><span>营业收入（FY2022）29,520 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-REVYOY"><span class="evidence-id">F:F-FY2022-REVYOY</span><span>营业收入同比增速（FY2022）9.52% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-ROE"><span class="evidence-id">F:F-FY2022-ROE</span><span>ROE（净资产收益率）（FY2022）5.78% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-TA"><span class="evidence-id">F:F-FY2022-TA</span><span>资产总额（FY2022）72,159 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-TL"><span class="evidence-id">F:F-FY2022-TL</span><span>负债总额（FY2022）29,311 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ANP"><span class="evidence-id">F:F-FY2023-ANP</span><span>扣非归母净利润（当地可比口径）（FY2023）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ANPYOY"><span class="evidence-id">F:F-FY2023-ANPYOY</span><span>扣非净利润同比增速（FY2023）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CFF"><span class="evidence-id">F:F-FY2023-CFF</span><span>筹资活动现金流量净额（FY2023）-8,131 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CFI"><span class="evidence-id">F:F-FY2023-CFI</span><span>投资活动现金流量净额（FY2023）1,389 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CFO"><span class="evidence-id">F:F-FY2023-CFO</span><span>经营活动现金流量净额（FY2023）6,246 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-DA"><span class="evidence-id">F:F-FY2023-DA</span><span>资产负债率（FY2023）36.48% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-EQ"><span class="evidence-id">F:F-FY2023-EQ</span><span>归属于母公司股东的权益（FY2023）43,157 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-GM"><span class="evidence-id">F:F-FY2023-GM</span><span>毛利率（FY2023）72.21% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-GP"><span class="evidence-id">F:F-FY2023-GP</span><span>毛利（FY2023）22,534 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-NM"><span class="evidence-id">F:F-FY2023-NM</span><span>净利率（归母）（FY2023）19.67% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-NP"><span class="evidence-id">F:F-FY2023-NP</span><span>归属于母公司股东的净利润（FY2023）6,139 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-REV"><span class="evidence-id">F:F-FY2023-REV</span><span>营业收入（FY2023）31,207 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-REVYOY"><span class="evidence-id">F:F-FY2023-REVYOY</span><span>营业收入同比增速（FY2023）5.71% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ROE"><span class="evidence-id">F:F-FY2023-ROE</span><span>ROE（净资产收益率）（FY2023）14.73% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-TA"><span class="evidence-id">F:F-FY2023-TA</span><span>资产总额（FY2023）68,331 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-TL"><span class="evidence-id">F:F-FY2023-TL</span><span>负债总额（FY2023）24,925 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-ANP"><span class="evidence-id">F:F-FY2024-ANP</span><span>扣非归母净利润（当地可比口径）（FY2024）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-ANPYOY"><span class="evidence-id">F:F-FY2024-ANPYOY</span><span>扣非净利润同比增速（FY2024）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CFF"><span class="evidence-id">F:F-FY2024-CFF</span><span>筹资活动现金流量净额（FY2024）-3,961 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CFI"><span class="evidence-id">F:F-FY2024-CFI</span><span>投资活动现金流量净额（FY2024）-93 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CFO"><span class="evidence-id">F:F-FY2024-CFO</span><span>经营活动现金流量净额（FY2024）5,207 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-DA"><span class="evidence-id">F:F-FY2024-DA</span><span>资产负债率（FY2024）38.3% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-EQ"><span class="evidence-id">F:F-FY2024-EQ</span><span>归属于母公司股东的权益（FY2024）45,438 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-GM"><span class="evidence-id">F:F-FY2024-GM</span><span>毛利率（FY2024）72.95% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-GP"><span class="evidence-id">F:F-FY2024-GP</span><span>毛利（FY2024）24,932 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-NM"><span class="evidence-id">F:F-FY2024-NM</span><span>净利率（归母）（FY2024）9.14% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-NP"><span class="evidence-id">F:F-FY2024-NP</span><span>归属于母公司股东的净利润（FY2024）3,124 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-REV"><span class="evidence-id">F:F-FY2024-REV</span><span>营业收入（FY2024）34,176 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-REVYOY"><span class="evidence-id">F:F-FY2024-REVYOY</span><span>营业收入同比增速（FY2024）9.51% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-ROE"><span class="evidence-id">F:F-FY2024-ROE</span><span>ROE（净资产收益率）（FY2024）7.05% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-TA"><span class="evidence-id">F:F-FY2024-TA</span><span>资产总额（FY2024）74,237 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-TL"><span class="evidence-id">F:F-FY2024-TL</span><span>负债总额（FY2024）28,431 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-BACKLOG"><span class="evidence-id">F:F-BACKLOG</span><span>总云积压（Total Cloud Backlog）（FY2025）77,290 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-BUYBACK"><span class="evidence-id">F:F-BUYBACK</span><span>两年期回购计划上限（FY2026-FY2027）10,000 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-CAPEX"><span class="evidence-id">F:F-CAPEX</span><span>购建固定资产与无形资产的资本开支（FY2025）739 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-CASH"><span class="evidence-id">F:F-CASH</span><span>现金及现金等价物（FY2025）8,220 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-CCB"><span class="evidence-id">F:F-CCB</span><span>当前云积压（Current Cloud Backlog）（FY2025）21,050 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-CLOUD-REV"><span class="evidence-id">F:F-CLOUD-REV</span><span>云业务收入（FY2025）21,023 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-CLOUDERP-REV"><span class="evidence-id">F:F-CLOUDERP-REV</span><span>云 ERP（SAP S/4HANA Cloud）收入（FY2025）18,119 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-CLOUDSW-REV"><span class="evidence-id">F:F-CLOUDSW-REV</span><span>云与软件收入合计（FY2025）32,538 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-DA"><span class="evidence-id">F:F-DA</span><span>折旧与摊销（现金流量表加回）（FY2025）1,311 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-DEBT"><span class="evidence-id">F:F-DEBT</span><span>借款（FY2025）6,150 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-EMP"><span class="evidence-id">F:F-EMP</span><span>员工人数（FY2025）110,650 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-003">SRC-FIL-003</a></span></li><li id="ev-F-F-FCF"><span class="evidence-id">F:F-FCF</span><span>自由现金流（经营现金流 − 资本开支）（FY2025）8,239 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-FY2025-ANP"><span class="evidence-id">F:F-FY2025-ANP</span><span>扣非归母净利润（当地可比口径）（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-ANPYOY"><span class="evidence-id">F:F-FY2025-ANPYOY</span><span>扣非净利润同比增速（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CFF"><span class="evidence-id">F:F-FY2025-CFF</span><span>筹资活动现金流量净额（FY2025）-8,745 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CFI"><span class="evidence-id">F:F-FY2025-CFI</span><span>投资活动现金流量净额（FY2025）-965 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CFO"><span class="evidence-id">F:F-FY2025-CFO</span><span>经营活动现金流量净额（FY2025）9,156 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-DA"><span class="evidence-id">F:F-FY2025-DA</span><span>资产负债率（FY2025）35.94% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-EQ"><span class="evidence-id">F:F-FY2025-EQ</span><span>归属于母公司股东的权益（FY2025）44,586 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-GM"><span class="evidence-id">F:F-FY2025-GM</span><span>毛利率（FY2025）72.86% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-GP"><span class="evidence-id">F:F-FY2025-GP</span><span>毛利（FY2025）26,814 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-NM"><span class="evidence-id">F:F-FY2025-NM</span><span>净利率（归母）（FY2025）19.46% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-NP"><span class="evidence-id">F:F-FY2025-NP</span><span>归属于母公司股东的净利润（FY2025）7,161 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-REV"><span class="evidence-id">F:F-FY2025-REV</span><span>营业收入（FY2025）36,800 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-REVYOY"><span class="evidence-id">F:F-FY2025-REVYOY</span><span>营业收入同比增速（FY2025）7.68% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-ROE"><span class="evidence-id">F:F-FY2025-ROE</span><span>ROE（净资产收益率）（FY2025）15.91% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-TA"><span class="evidence-id">F:F-FY2025-TA</span><span>资产总额（FY2025）70,362 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-TL"><span class="evidence-id">F:F-FY2025-TL</span><span>负债总额（FY2025）25,288 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-GOODWILL"><span class="evidence-id">F:F-GOODWILL</span><span>商誉（FY2025）29,014 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-LEASE"><span class="evidence-id">F:F-LEASE</span><span>租赁负债（FY2025）1,684 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-LICENSE-REV"><span class="evidence-id">F:F-LICENSE-REV</span><span>软件许可收入（FY2025）990 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-NCI"><span class="evidence-id">F:F-NCI</span><span>少数股东权益（FY2025）488 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-NETLIQ"><span class="evidence-id">F:F-NETLIQ</span><span>净流动性（公司口径）（FY2025）3,380 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-OP-IFRS"><span class="evidence-id">F:F-OP-IFRS</span><span>IFRS 营业利润（FY2025）9,830 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-OP-NONIFRS"><span class="evidence-id">F:F-OP-NONIFRS</span><span>non-IFRS 营业利润（FY2025）10,420 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-RD"><span class="evidence-id">F:F-RD</span><span>研发费用（FY2025）6,633 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-RESTRUCT"><span class="evidence-id">F:F-RESTRUCT</span><span>2024 转型计划总费用（FY2024-FY2025）3,200 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-SBC"><span class="evidence-id">F:F-SBC</span><span>股份支付费用（FY2025）1,695 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-SERVICE-REV"><span class="evidence-id">F:F-SERVICE-REV</span><span>服务收入（FY2025）4,262 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-SUPPORT-REV"><span class="evidence-id">F:F-SUPPORT-REV</span><span>软件支持收入（FY2025）10,525 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-F-F-Q3-CCB"><span class="evidence-id">F:F-Q3-CCB</span><span>Q3 2026 当前云积压（Q3 2026）24,144 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-Q3-CLOUD"><span class="evidence-id">F:F-Q3-CLOUD</span><span>Q3 2026 云收入（Q3 2026）6,668 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-Q3-FCF"><span class="evidence-id">F:F-Q3-FCF</span><span>Q3 2026 自由现金流（Q3 2026）1,720 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-Q3-OP"><span class="evidence-id">F:F-Q3-OP</span><span>Q3 2026 non-IFRS 营业利润（Q3 2026）3,030 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-Q3-REV"><span class="evidence-id">F:F-Q3-REV</span><span>Q3 2026 营业收入（Q3 2026）10,270 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-GUIDE-FCF"><span class="evidence-id">F:F-GUIDE-FCF</span><span>2026 年自由现金流指引（FY2026）10,000 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-GUIDE-OP"><span class="evidence-id">F:F-GUIDE-OP</span><span>2026 年 non-IFRS 营业利润指引中值（FY2026）12,000 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-F-F-GUIDE-REV"><span class="evidence-id">F:F-GUIDE-REV</span><span>2026 年云收入指引中值（FY2026）26,000 百万欧元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li></ul><h4>产品与服务（P）</h4><ul class="evidence-list"><li id="ev-P-P-001"><span class="evidence-id">P:P-001</span><span>SAP S/4HANA Cloud（含 RISE with SAP、GROW with SAP）｜把财务、供应链、采购、制造等核心流程迁移到标准化云 ERP，替代本地部署的 ECC｜收费：按用户数与用量订阅，多年期合同，收入按交付进度确认 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-P-P-002"><span class="evidence-id">P:P-002</span><span>Business Data Cloud 与 Joule（AI 助手/智能体）｜统一企业语义层，为 AI 智能体提供可信数据与业务流程上下文｜收费：按消费量与席位订阅，与 S/4HANA Cloud 捆绑销售 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a>、<a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li><li id="ev-P-P-003"><span class="evidence-id">P:P-003</span><span>软件支持服务（Software Support）｜为本地部署客户提供升级、补丁与合规支持，毛利率高但随云迁移收缩｜收费：按软件许可价值的年度支持费率收取 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-P-P-004"><span class="evidence-id">P:P-004</span><span>SAP Business Technology Platform（BTP）与行业云｜在标准 ERP 之上做扩展、集成与行业化定制，承载客户自建应用｜收费：按消费量（计算、存储、接口调用）订阅 · 来源 <a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li></ul><h4>客户与上下游关系（REL）</h4><ul class="evidence-list"><li id="ev-REL-REL-001"><span class="evidence-id">REL:REL-001</span><span>客户：SAP SE ↔ AstraZeneca PLC（Q3 2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-REL-REL-002"><span class="evidence-id">REL:REL-002</span><span>客户：SAP SE ↔ Infineon Technologies AG（Q3 2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-REL-REL-003"><span class="evidence-id">REL:REL-003</span><span>客户：SAP SE ↔ adidas AG（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-001">SRC-FIL-001</a></span></li><li id="ev-REL-REL-004"><span class="evidence-id">REL:REL-004</span><span>客户：SAP SE ↔ Henkel AG &amp; Co. KGaA（Q3 2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-REL-REL-005"><span class="evidence-id">REL:REL-005</span><span>客户：SAP SE ↔ Toyota Motor Philippines Corporation（Q3 2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-FIL-002">SRC-FIL-002</a></span></li><li id="ev-REL-REL-006"><span class="evidence-id">REL:REL-006</span><span>上游：SAP SE ↔ Microsoft Corporation（Azure）（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li><li id="ev-REL-REL-007"><span class="evidence-id">REL:REL-007</span><span>上游：SAP SE ↔ Amazon.com, Inc.（AWS）（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li><li id="ev-REL-REL-008"><span class="evidence-id">REL:REL-008</span><span>上游：SAP SE ↔ Alphabet Inc.（Google Cloud）（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li><li id="ev-REL-REL-009"><span class="evidence-id">REL:REL-009</span><span>上游：SAP SE ↔ Alibaba Group（Alibaba Cloud）（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-CO-001">SRC-CO-001</a></span></li></ul><h4>来源（S）</h4><ul class="evidence-list"><li id="ev-S-SRC-FIN-001"><span class="evidence-id">S:SRC-FIN-001</span><span>seed_finance_lookup（金融数据工具）｜思爱普（SAP，美股）年度财务、现金流与成本毛利字段查询 · <a class="evidence-src" href="https://aka.doubaocdn.com/l/FA7MGdZrMQ" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-MKT-001"><span class="evidence-id">S:SRC-MKT-001</span><span>seed_finance_lookup（行情工具）｜SAP SE（NYSE: SAP）收盘价、总市值、PE(TTM)、PB｜2026-12-10 · <a class="evidence-src" href="https://aka.doubaocdn.com/l/xMlp2SbV7R" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FIL-004"><span class="evidence-id">S:SRC-FIL-004</span><span>SAP SE 6-K（公司公告）｜SAP SE 2020 年度回顾（Exhibit 99.1）：2020-12-31 市值 1,317 亿欧元、2020-12-30 XETRA 收盘 107.22 欧元｜2021-03-11 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/1000184/000110465921034734/tm218829d1_ex99-1.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-XBRL-001"><span class="evidence-id">S:SRC-XBRL-001</span><span>SEC XBRL companyconcept API（监管机构）｜SAP SE（CIK 0001000184）IFRS 年度序列：营业利润、净利润、权益、借款、租赁负债、现金、资本开支、已付股息｜2026-02-26 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyconcept/CIK0001000184/ifrs-full/ProfitLossFromOperatingActivities.json" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-MKT-002"><span class="evidence-id">S:SRC-MKT-002</span><span>aktiencheck.de / stockinvest.us / MarketBeat（媒体）｜SAP SE XETRA 收盘价 2026-12-10：186.60 欧元（-3.43%）｜2026-12-10 · <a class="evidence-src" href="https://aktiencheck.de/artikel/sap-aktie-eurostoxx50-verlierer-des-tages-2026-12-10" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FX-001"><span class="evidence-id">S:SRC-FX-001</span><span>seed_finance_lookup（行情工具）｜欧元兑美元汇率历史行情（EUR/USD 20261210 收盘 1.0761）｜2026-12-10 · <a class="evidence-src" href="https://aka.doubaocdn.com/l/4fuiPCFesG" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FIL-001"><span class="evidence-id">S:SRC-FIL-001</span><span>SEC EDGAR（公司公告）｜SAP SE 6-K：Q4 及 FY2025 业绩发布（含 non-IFRS 对账与非财务指标）｜2026-02-03 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/1000184/000110465926009465/tm264433d1_ex99-1.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FIL-002"><span class="evidence-id">S:SRC-FIL-002</span><span>SEC EDGAR（公司公告）｜SAP SE 6-K：2026 年第三季度业绩发布｜2026-10-26 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/1000184/000110465926118617/tm2628113d1_ex99-1.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FIL-003"><span class="evidence-id">S:SRC-FIL-003</span><span>SEC EDGAR（公司公告）｜SAP SE 2025 年度报告（20-F）｜2026-02-26 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/1000184/000110465926020058/sap-20251231x20f.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-CO-001"><span class="evidence-id">S:SRC-CO-001</span><span>SAP SE（公司公告）｜SAP 2025 年公司事实页与产品资料（云基础设施、合作伙伴、产品线）｜2026-02-03 · <a class="evidence-src" href="https://www.sap.com/investors" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-PEER-001"><span class="evidence-id">S:SRC-PEER-001</span><span>SEC XBRL companyconcept API（监管机构）｜Oracle、Microsoft、Salesforce、ServiceNow、Workday 最新完整财年财务字段｜2026-11-10 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyconcept/CIK0001341439/us-gaap/Revenues.json" target="_blank" rel="noreferrer">原始链接</a></span></li></ul></details></main></div><script>
+(function () {
+  function open(target) {
+    var block = target.closest('details');
+    if (block) block.open = true;
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#ev-"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    open(target);
+    history.replaceState(null, '', link.getAttribute('href'));
+  });
+  function fromHash() {
+    if (!window.location.hash || window.location.hash.indexOf('#ev-') !== 0) return;
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) open(target);
+  }
+  window.addEventListener('load', fromHash);
+  window.addEventListener('hashchange', fromHash);
+})();
+</script><script>
+(function () {
+  var toc = document.querySelector('.toc');
+  var links = toc ? Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]')) : [];
+  if (!links.length) return;
+  var items = links.map(function (link) {
+    var id = decodeURIComponent(link.getAttribute('href').slice(1));
+    return { link: link, target: document.getElementById(id) };
+  }).filter(function (item) { return item.target; });
+  if (!items.length) return;
+  var frame = 0;
+
+  function probe() {
+    var stacked = window.matchMedia('(max-width: 60rem)').matches;
+    return stacked ? toc.getBoundingClientRect().height + 18 : 112;
+  }
+
+  function reveal(link) {
+    var here = toc.getBoundingClientRect();
+    var box = link.getBoundingClientRect();
+    if (toc.scrollHeight > toc.clientHeight + 1 && (box.top < here.top || box.bottom > here.bottom)) {
+      toc.scrollTop += box.top - here.top - (here.height - box.height) / 2;
+    } else if (toc.scrollWidth > toc.clientWidth + 1 && (box.left < here.left || box.right > here.right)) {
+      toc.scrollLeft += box.left - here.left - (here.width - box.width) / 2;
+    }
+  }
+
+  function sync() {
+    frame = 0;
+    var limit = probe();
+    var active = 0;
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i].target.getBoundingClientRect().top <= limit) active = i;
+      else break;
+    }
+    if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 4) {
+      active = items.length - 1;
+    }
+    items.forEach(function (item, index) {
+      if (index === active) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    });
+    reveal(items[active].link);
+  }
+
+  function schedule() {
+    if (!frame) frame = window.requestAnimationFrame(sync);
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  window.addEventListener('hashchange', schedule);
+  sync();
+})();
+</script></body></html>
