@@ -19,7 +19,8 @@ npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 1. 发布报告时，同一提交将 HTML 网页放到 `site/reports/`，并在 `site/index.html` 添加报告卡片。已在其他地址公开发布的报告，也在档案中登记原链接。
 2. [个人主页「投资与数据」](https://tanghuaizhe.github.io/#research)统一链接研究档案。单篇报告的入口在档案中维护。
 3. 导航双向保留：单篇报告页顶部固定「← 返回研究报告清单」，档案页头部固定「← 返回个人主页」。前者由 `scripts/render_report.py` 生成，回填旧报告时同样补上。
-4. GitHub Pages 从 `main` 分支上的 `site/` 发布。部署完成后检查档案页、报告链接和原文来源链接。研究交付和公开发布分别遵循用户为该次任务设定的范围。
+4. 每张卡片写 `data-verdict`（`worth`、`watch`、`avoid`、`unrated`）并配同色结论徽标，档案页的筛选条据此归档：`worth` 对应价格具备吸引力，`watch` 对应观察等待或等待更好价格，`avoid` 对应缺乏吸引力、不参与或治理层面判为不考虑，`unrated` 用于正文发布在其他站点、本档案未给结论的报告。
+5. GitHub Pages 从 `main` 分支上的 `site/` 发布。部署完成后检查档案页、报告链接和原文来源链接。研究交付和公开发布分别遵循用户为该次任务设定的范围。
 
 [技能与研究方法](SKILL.md) · [事实包与校验](references/fact-pack-schema.md) · [概率与期望值的思考方式](references/expected-value-thinking.md) · [研究报告](https://tanghuaizhe.github.io/deep-equity-research/) · [许可证](LICENSE)
 
