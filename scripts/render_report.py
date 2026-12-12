@@ -199,6 +199,143 @@ def _market_caps(pack: dict) -> list[dict]:
     return rows
 
 
+PERIOD_PATTERN = re.compile(r"^(FY|Q1|H1|9M|Q3)(\d{4})$")
+PERIOD_LABELS = {"FY": "年报", "9M": "前三季", "H1": "中报", "Q1": "一季报", "Q3": "三季报"}
+SCALE_FACTORS = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9,
+                 "wan": 1e4, "yi": 1e8, "100million": 1e8}
+
+
+def _fact_scale(pack: dict) -> float:
+    unit = str(pack["research"].get("unit") or "")
+    return SCALE_FACTORS.get(unit.partition("_")[2] or "unit", 1.0)
+
+
+def _metrics_index(pack: dict) -> dict[str, list[dict]]:
+    index: dict[str, list[dict]] = {}
+    for fact in pack.get("facts") or []:
+        metric = fact.get("metric")
+        if metric:
+            index.setdefault(metric, []).append(fact)
+    for items in index.values():
+        items.sort(key=lambda item: (item.get("data_date") or "", item.get("period") or ""))
+    return index
+
+
+def _latest_fact(index: dict[str, list[dict]], metric: str, *, fiscal_only: bool = False) -> dict | None:
+    items = index.get(metric) or []
+    if fiscal_only:
+        items = [item for item in items if str(item.get("period") or "").startswith("FY")]
+    return items[-1] if items else None
+
+
+def _fact_period(fact: dict) -> str:
+    match = PERIOD_PATTERN.match(str(fact.get("period") or ""))
+    if not match:
+        return str(fact.get("period") or "")
+    return f"{match.group(2)} {PERIOD_LABELS[match.group(1)]}"
+
+
+def _ttm_profit(index: dict[str, list[dict]]) -> tuple[float | None, str]:
+    """按最近一期财报滚动近十二个月归母净利润：FY + 本期累计 − 上年同期累计。"""
+    empty = (None, "")
+    latest = _latest_fact(index, "net_profit_parent")
+    if not latest:
+        return empty
+    match = PERIOD_PATTERN.match(str(latest.get("period") or ""))
+    if not match:
+        return empty
+    kind, year = match.group(1), match.group(2)
+    if kind == "FY":
+        return latest["value"], f"{_fact_period(latest)}{_evidence_tags([latest['id']])}"
+    items = index.get("net_profit_parent") or []
+    by_period = {item.get("period"): item for item in items}
+    fiscal = by_period.get(f"FY{int(year) - 1}")
+    prior = by_period.get(f"{kind}{int(year) - 1}")
+    if not fiscal or not prior:
+        return empty
+    value = fiscal["value"] + latest["value"] - prior["value"]
+    basis = (
+        f"FY{int(year) - 1}{_evidence_tags([fiscal['id']])} + "
+        f"{_fact_period(latest)}{_evidence_tags([latest['id']])} − "
+        f"{_fact_period(prior)}{_evidence_tags([prior['id']])}"
+    )
+    return value, basis
+
+
+def _evidence_tags(ids: list[str]) -> str:
+    """顶部指标用上标单字母标注证据，避免长编号挤占指标区。"""
+    return "".join(
+        f'<sup class="ev-mark"><a class="ev" href="#ev-F-{ident}" '
+        f'title="查看证据：F:{ident}">F</a></sup>'
+        for ident in ids
+    )
+
+
+def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
+    """报告顶部一眼指标：估值、回报、毛利与杠杆，各带期间与证据。"""
+    index = _metrics_index(pack)
+    scale = _fact_scale(pack)
+    cap = assessment.market_cap
+    currency = assessment.currency or pack["research"]["currency"]
+    amount = _billion_label(currency)
+    cards: list[tuple[str, str, str]] = []
+
+    ttm, basis = _ttm_profit(index)
+    if cap and ttm:
+        cards.append((
+            "PE（TTM）",
+            f"{_number(cap / (ttm * scale))} 倍",
+            f"滚动归母净利 {_billions(ttm * scale)} {amount}（{basis}）",
+        ))
+
+    equity = _latest_fact(index, "equity_parent")
+    if cap and equity:
+        pb = cap / (equity["value"] * scale)
+        cards.append((
+            "PB",
+            f"{_number(pb)} 倍",
+            f"{equity.get('data_date') or _fact_period(equity)} 归母净资产"
+            f" {_billions(equity['value'] * scale)} {amount}"
+            f"{_evidence_tags([equity['id']])}",
+        ))
+
+    roe = _latest_fact(index, "roe", fiscal_only=True)
+    if roe:
+        cards.append((
+            "ROE",
+            _percent(roe["value"]),
+            f"{_fact_period(roe)}加权平均{_evidence_tags([roe['id']])}",
+        ))
+
+    margin = _latest_fact(index, "gross_margin", fiscal_only=True)
+    if margin:
+        note = f"{_fact_period(margin)}{_evidence_tags([margin['id']])}"
+        interim = _latest_fact(index, "gross_margin")
+        if interim and interim is not margin:
+            note += (f"；{_fact_period(interim)} {_percent(interim['value'])}"
+                     f"{_evidence_tags([interim['id']])}")
+        cards.append(("毛利率", _percent(margin["value"]), note))
+
+    leverage = _latest_fact(index, "debt_to_assets")
+    if leverage:
+        cards.append((
+            "资产负债率",
+            _percent(leverage["value"]),
+            f"{leverage.get('data_date') or _fact_period(leverage)} 合并口径"
+            f"{_evidence_tags([leverage['id']])}",
+        ))
+
+    if not cards:
+        return ""
+    cells = "".join(
+        f'<div class="kpi"><dt>{escape(label)}</dt>'
+        f'<dd class="kpi-value">{escape(value)}</dd>'
+        f'<dd class="kpi-note">{note}</dd></div>'
+        for label, value, note in cards
+    )
+    return f'<dl class="kpi-strip" aria-label="关键指标">{cells}</dl>'
+
+
 def _scope(pack: dict, assessment: PriceAssessment) -> str:
     research = pack["research"]
     share_class = research.get("security_class") or "股份类别未核验"
@@ -222,7 +359,7 @@ def _scope(pack: dict, assessment: PriceAssessment) -> str:
             for label, value in price_fields
         )
         terms = terms + wide
-    return f'<dl class="report-scope" aria-label="研究口径">{terms}</dl>'
+    return f'{_kpi_strip(pack, assessment)}<dl class="report-scope" aria-label="研究口径">{terms}</dl>'
 
 
 def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, currency: str) -> str:
