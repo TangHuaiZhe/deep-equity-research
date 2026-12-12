@@ -184,6 +184,10 @@ def check_markdown(text: str, max_cell: int, max_cols: int, do_fix: bool):
         for idx, h in enumerate(b.header):
             if not h.strip():
                 issues.append(Issue("W", "W5", b.start + 1, f"第 {idx + 1} 列表头为空"))
+        heads = [h.strip() for h in b.header]
+        if "环节" in heads and any("公司" in h for h in heads):
+            issues.append(Issue("E", "E4", b.start + 1,
+                                "产业链表不得用「环节」列区分上下游：须拆成「上游公司表」与「下游公司表」两张独立表"))
         if ncol > max_cols:
             issues.append(Issue("W", "W2", b.start + 1, f"{ncol} 列，超过建议上限 {max_cols}，窄屏必然挤压"))
         for k, row in enumerate(b.rows):

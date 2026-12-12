@@ -200,6 +200,27 @@ def _market_caps(pack: dict) -> list[dict]:
 
 
 PERIOD_PATTERN = re.compile(r"^(FY|Q1|H1|9M|Q3)(\d{4})$")
+REVERSED_PERIOD = re.compile(r"^(\d{4})(FY|Q1|H1|9M|Q3)$")
+YTD_PERIOD = re.compile(r"^(\d{4})(?:Q1-Q3|YTD|前三季|三季报)$")
+DATED_PERIOD = re.compile(r"^(\d{4})-(\d{2})-\d{2}$")
+MONTH_TO_KIND = {"03": "Q1", "06": "H1", "09": "9M", "12": "FY"}
+
+
+def _normalize_period(value) -> str:
+    """事实包里的期间写法很杂（Q32026、2026Q3、2026Q1-Q3、2026-09-30），统一成 Q32026 供解析。"""
+    text = str(value or "").strip()
+    match = REVERSED_PERIOD.match(text)
+    if match:
+        return f"{match.group(2)}{match.group(1)}"
+    match = YTD_PERIOD.match(text)
+    if match:
+        return f"9M{match.group(1)}"
+    match = DATED_PERIOD.match(text)
+    if match:
+        kind = MONTH_TO_KIND.get(match.group(2))
+        if kind:
+            return f"{kind}{match.group(1)}"
+    return text
 PERIOD_LABELS = {"FY": "年报", "9M": "前三季", "H1": "中报", "Q1": "一季报", "Q3": "三季报"}
 SCALE_FACTORS = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9,
                  "wan": 1e4, "yi": 1e8, "100million": 1e8}
@@ -210,11 +231,26 @@ def _fact_scale(pack: dict) -> float:
     return SCALE_FACTORS.get(unit.partition("_")[2] or "unit", 1.0)
 
 
+def _scale_of(fact: dict, default: float) -> float:
+    """同一事实包里不同事实可能用 yi/million 等不同单位，按事实自身单位取换算系数。"""
+    unit = str(fact.get("unit") or "")
+    if not unit:
+        return default
+    suffix = unit.partition("_")[2] if "_" in unit else unit
+    factor = SCALE_FACTORS.get(suffix)
+    return factor if factor is not None else default
+
+
 def _metrics_index(pack: dict) -> dict[str, list[dict]]:
     index: dict[str, list[dict]] = {}
     for fact in pack.get("facts") or []:
         metric = fact.get("metric")
-        if metric:
+        ident = str(fact.get("id") or "")
+        if "PEER" in ident.upper():
+            continue  # 可比公司事实不能污染目标公司的顶部指标
+        if metric and fact.get("value") is not None:
+            fact = dict(fact)
+            fact["period"] = _normalize_period(fact.get("period"))
             index.setdefault(metric, []).append(fact)
     for items in index.values():
         items.sort(key=lambda item: (item.get("data_date") or "", item.get("period") or ""))
@@ -235,7 +271,7 @@ def _fact_period(fact: dict) -> str:
     return f"{match.group(2)} {PERIOD_LABELS[match.group(1)]}"
 
 
-def _ttm_profit(index: dict[str, list[dict]]) -> tuple[float | None, str]:
+def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[float | None, str]:
     """按最近一期财报滚动近十二个月归母净利润：FY + 本期累计 − 上年同期累计。"""
     empty = (None, "")
     latest = _latest_fact(index, "net_profit_parent")
@@ -246,14 +282,24 @@ def _ttm_profit(index: dict[str, list[dict]]) -> tuple[float | None, str]:
         return empty
     kind, year = match.group(1), match.group(2)
     if kind == "FY":
-        return latest["value"], f"{_fact_period(latest)}{_evidence_tags([latest['id']])}"
+        return (latest["value"] * _scale_of(latest, default),
+                f"{_fact_period(latest)}{_evidence_tags([latest['id']])}")
     items = index.get("net_profit_parent") or []
     by_period = {item.get("period"): item for item in items}
     fiscal = by_period.get(f"FY{int(year) - 1}")
     prior = by_period.get(f"{kind}{int(year) - 1}")
     if not fiscal or not prior:
+        latest_fy = max((item for item in items
+                         if str(item.get("period") or "").startswith("FY")),
+                        key=lambda item: item["period"], default=None)
+        if latest_fy:
+            return latest_fy["value"] * _scale_of(latest_fy, default), (
+                f"{_fact_period(latest_fy)}年度归母净利{_evidence_tags([latest_fy['id']])}"
+            )
         return empty
-    value = fiscal["value"] + latest["value"] - prior["value"]
+    value = (fiscal["value"] * _scale_of(fiscal, default)
+             + latest["value"] * _scale_of(latest, default)
+             - prior["value"] * _scale_of(prior, default))
     basis = (
         f"FY{int(year) - 1}{_evidence_tags([fiscal['id']])} + "
         f"{_fact_period(latest)}{_evidence_tags([latest['id']])} − "
@@ -280,22 +326,40 @@ def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     amount = _billion_label(currency)
     cards: list[tuple[str, str, str]] = []
 
-    ttm, basis = _ttm_profit(index)
+    ttm, basis = _ttm_profit(index, scale)
     if cap and ttm:
         cards.append((
             "PE（TTM）",
-            f"{_number(cap / (ttm * scale))} 倍",
-            f"滚动归母净利 {_billions(ttm * scale)} {amount}（{basis}）",
+            f"{cap / ttm:,.1f} 倍",
+            f"滚动归母净利 {_billions(ttm)} {amount}（{basis}）",
         ))
 
     equity = _latest_fact(index, "equity_parent")
+    equity_note = "归母净资产"
+    equity_basis = None
+    if equity:
+        equity_basis = equity.get("data_date") or _fact_period(equity)
+    else:
+        assets = _latest_fact(index, "total_assets")
+        debts = _latest_fact(index, "total_liabilities")
+        if assets and debts and str(assets.get("period")) == str(debts.get("period")):
+            equity = {
+                "id": assets["id"],
+                "value": assets["value"] - debts["value"],
+                "unit": assets.get("unit") or debts.get("unit"),
+                "data_date": assets.get("data_date"),
+                "period": assets.get("period"),
+            }
+            equity_note = "全部股东权益（总资产−总负债，含少数股东）"
+            equity_basis = _fact_period(assets)
     if cap and equity:
-        pb = cap / (equity["value"] * scale)
+        equity_value = equity["value"] * _scale_of(equity, scale)
+        pb = cap / equity_value
         cards.append((
             "PB",
-            f"{_number(pb)} 倍",
-            f"{equity.get('data_date') or _fact_period(equity)} 归母净资产"
-            f" {_billions(equity['value'] * scale)} {amount}"
+            f"{pb:,.1f} 倍",
+            f"{equity_basis} {equity_note}"
+            f" {_billions(equity_value)} {amount}"
             f"{_evidence_tags([equity['id']])}",
         ))
 
