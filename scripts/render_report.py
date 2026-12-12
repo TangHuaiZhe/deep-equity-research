@@ -634,6 +634,28 @@ class _DocumentIndex(HTMLParser):
             self.images.append(attributes.get("src") or "")
 
 
+CN_NUMERALS = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+               "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+
+
+def _chapter_number(title: str) -> int | None:
+    """从「四、财务质量…」这类标题取出章号；结论速览与附录不编号。"""
+    match = re.match(r"^([一二三四五六七八九十]+)、", title.strip())
+    if not match:
+        return None
+    text = match.group(1)
+    if text == "十":
+        return 10
+    if text.startswith("十"):
+        return 10 + CN_NUMERALS.get(text[1:], 0)
+    if text.endswith("十"):
+        return CN_NUMERALS.get(text[0], 0) * 10
+    if "十" in text:
+        tens, ones = text.split("十")
+        return CN_NUMERALS.get(tens, 0) * 10 + CN_NUMERALS.get(ones, 0)
+    return CN_NUMERALS.get(text)
+
+
 def render_html(markdown: str, pack: dict) -> str:
     if pack["research"].get("delivery_mode", "archive") == "archive":
         raise ValueError("归档报告沿用原网页。更新或新交付请登记完整或受限模式")
@@ -645,11 +667,27 @@ def render_html(markdown: str, pack: dict) -> str:
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
     tokens = md.parse(markdown)
     anchors = []
+    chapter = None
+    subsection = 0
     for index, token in enumerate(tokens[:-1]):
-        if token.type == "heading_open" and token.tag == "h2":
+        if token.type != "heading_open":
+            continue
+        inline = tokens[index + 1]
+        if token.tag == "h2":
             anchor = f"section-{len(anchors) + 1}"
-            anchors.append((anchor, tokens[index + 1].content))
+            anchors.append((anchor, inline.content))
             token.attrSet("id", anchor)
+            chapter = _chapter_number(inline.content)
+            subsection = 0
+        elif token.tag == "h3" and chapter is not None:
+            subsection += 1
+            prefix = f"{chapter}.{subsection} "
+            inline.content = prefix + inline.content
+            if inline.children and inline.children[0].type == "text":
+                inline.children[0].content = prefix + inline.children[0].content
+            else:
+                inline.children.insert(0, inline.children[0].__class__("text", "", 0))
+                inline.children[0].content = prefix
     content = md.renderer.render(tokens, md.options, {})
     source_table_count = sum(token.type == "table_open" for token in tokens)
     source_index = _DocumentIndex()
