@@ -73,7 +73,11 @@ def _cell(label: str, value: str) -> str:
     return f"<tr><th scope=\"row\">{escape(label)}</th><td>{escape(value)}</td></tr>"
 
 
-def _bar_chart(title: str, unit: str, rows: list[tuple[str, float]], caption: str) -> str:
+def _bar_chart(title: str, unit: str, rows: list[tuple[str, float]], caption: str,
+               decimals: int | None = None) -> str:
+    def fmt(value: float) -> str:
+        return f"{value:.{decimals}f}" if decimals is not None else _number(value)
+
     low = min(0.0, *(value for _, value in rows))
     high = max(0.0, *(value for _, value in rows))
     span = high - low or 1
@@ -88,14 +92,14 @@ def _bar_chart(title: str, unit: str, rows: list[tuple[str, float]], caption: st
             f'<span class="track" aria-hidden="true" style="--zero:{baseline:.6f}%">'
             f'<span class="bar" data-reference="{reference}" '
             f'style="--left:{left:.6f}%;--width:{width:.6f}%"></span></span>'
-            f'<span class="chart-value">{escape(_number(value))}</span></li>'
+            f'<span class="chart-value">{escape(fmt(value))}</span></li>'
         )
     return (
         f'<figure class="data-chart"><figcaption><strong>{escape(title)}</strong>'
         f'<span class="chart-unit">{escape(unit)}</span></figcaption>'
         '<ul class="bars">' + "".join(bars) + '</ul>'
         f'<div class="chart-scale" aria-hidden="true"><span>'
-        f'<small>{_number(low)}</small><small>{_number(high)}</small></span></div>'
+        f'<small>{fmt(low)}</small><small>{fmt(high)}</small></span></div>'
         f'<p class="chart-source">{escape(caption)}</p></figure>'
     )
 
@@ -419,9 +423,20 @@ def _financials(pack: dict) -> str:
                 label = reported_labels.pop()
         header = f"{label}（{_unit_label(unit)}）" if consistent and unit and unit != "ratio" else label
         rows.append(f'<tr><th scope="row">{escape(header)}</th>' + "".join(cells) + "</tr>")
-        if series and consistent and metric in {"revenue", preferred_profit, "cfo", "cfi", "cff"}:
+        if series and consistent and metric in {"revenue", "roe", preferred_profit, "cfo", "cfi", "cff"}:
             refs = " ".join(f"[F:{fact['id']}]" for fact in applicable)
-            charts.append(_bar_chart(f"{label}趋势", _unit_label(unit), series, f"完整财年。{refs}"))
+            if unit == "ratio":
+                chart_unit = "%"
+                chart_rows = [(name, value * 100) for name, value in series]
+                note = "完整财年，年报披露的加权平均口径。"
+                charts.append(_bar_chart(f"{label}趋势", chart_unit, chart_rows,
+                                         f"{note}{refs}", decimals=2))
+                continue
+            else:
+                chart_unit = _unit_label(unit)
+                chart_rows = series
+                note = "完整财年。"
+            charts.append(_bar_chart(f"{label}趋势", chart_unit, chart_rows, f"{note}{refs}"))
     table_head = "".join(f'<th scope="col">{escape(_fiscal_label(year))}</th>' for year in years)
     table = (f'<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th>'
              f'{table_head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
