@@ -17,6 +17,8 @@ from research_core import (
 from valuation import SCENARIOS, VERDICTS, PriceAssessment, assess_price
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+# 单篇报告常以单文件形式线下传阅，返回清单使用线上档案的绝对地址，保证离线打开时按钮仍可点。
+ARCHIVE_URL = "https://tanghuaizhe.github.io/deep-equity-research/"
 METRICS = dict(zip(REQUIRED_TREND_METRICS, (
     "营收", "毛利率", "净利率", "净资产收益率", "资产负债率", "扣非或当地可比利润",
     "经营活动现金流", "投资活动现金流", "筹资活动现金流",
@@ -1025,6 +1027,7 @@ def render_html(markdown: str, pack: dict) -> str:
         '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title><style>{style}</style></head><body>'
+        f'<nav class="report-back" aria-label="返回研究档案"><a href="{ARCHIVE_URL}">← 返回研究报告清单</a></nav>'
         '<div class="report-shell">'
         '<nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p>'
         f'<ul>{navigation}</ul></nav>'
