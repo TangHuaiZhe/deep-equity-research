@@ -399,8 +399,43 @@ def _linkify_evidence(html: str, known: set[tuple[str, str]]) -> str:
         kind, ident = match.group(1), match.group(2)
         if (kind, ident) not in known:
             return match.group(0)
-        return f'<a class="ev" href="#ev-{kind}-{ident}" title="查看证据：{kind}:{ident}">{kind}:{ident}</a>'
+        return f'<a class="ev" href="#ev-{kind}-{ident}" title="查看证据：{kind}:{ident}">{kind}:{_short_ident(kind, ident)}</a>'
     return EVIDENCE_TAG.sub(replace, html)
+
+
+def _short_ident(kind: str, ident: str) -> str:
+    """去掉与类型前缀重复的编号前缀，如 F:F-FY2025-CFO → F:FY2025-CFO。"""
+    prefix = kind + "-"
+    return ident[len(prefix):] if ident.startswith(prefix) else ident
+
+
+EVIDENCE_LETTER = {"F": "F", "P": "P", "REL": "R", "INS": "I", "S": "S"}
+
+
+def _linkify_cells(html: str, known: set[tuple[str, str]]) -> str:
+    """表格单元格内的证据改用上标单字母，避免长编号挤压数字。"""
+
+    def mark(match: re.Match) -> str:
+        kind, ident = match.group(1), match.group(2)
+        if (kind, ident) not in known:
+            return match.group(0)
+        letter = EVIDENCE_LETTER.get(kind, kind[0])
+        return (f'<sup class="ev-mark"><a class="ev" href="#ev-{kind}-{ident}" '
+                f'title="查看证据：{kind}:{ident}">{letter}</a></sup>')
+
+    anchor = re.compile(r'<a class="ev" href="#ev-([A-Z]+)-([^"]+)" title="[^"]*">[^<]*</a>')
+
+    def mark_anchor(match: re.Match) -> str:
+        kind, ident = match.group(1), match.group(2)
+        letter = EVIDENCE_LETTER.get(kind, kind[0])
+        return (f'<sup class="ev-mark"><a class="ev" href="#ev-{kind}-{ident}" '
+                f'title="查看证据：{kind}:{ident}">{letter}</a></sup>')
+
+    def cell(match: re.Match) -> str:
+        inner = anchor.sub(mark_anchor, match.group(2))
+        return match.group(1) + EVIDENCE_TAG.sub(mark, inner) + match.group(3)
+
+    return re.sub(r"(<td[^>]*>)(.*?)(</td>)", cell, html, flags=re.S)
 
 
 def _evidence_index(pack: dict) -> str:
@@ -624,8 +659,9 @@ def render_html(markdown: str, pack: dict) -> str:
     # Markdown table output is controlled by the library. Give wide tables local scroll.
     content = content.replace("<table>", '<div class="table-scroll" tabindex="0"><table>')
     content = content.replace("</table>", "</table></div>")
-    content = _linkify_evidence(content, _evidence_known(pack))
-    if known := _evidence_known(pack):
+    known_evidence = _evidence_known(pack)
+    content = _linkify_evidence(content, known_evidence)
+    if known_evidence:
         content += _evidence_index(pack)
 
     assessment = assess_price(pack)
@@ -642,6 +678,9 @@ def render_html(markdown: str, pack: dict) -> str:
             if content.count(placeholder) != 1:
                 raise ValueError(f"{marker} 须为独立段落，且不能放在代码块或表格中")
             content = content.replace(placeholder, section())
+    # 自动章节在标签替换之后插入，需再走一遍：单元格用上标字母，其余用完整编号。
+    content = _linkify_cells(content, known_evidence)
+    content = _linkify_evidence(content, known_evidence)
 
     limitations = ""
     if pack["research"]["delivery_mode"] == "limited":
