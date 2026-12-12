@@ -37,10 +37,24 @@ class PriceAssessment:
     scenarios: dict[str, DiscountedScenario]
     benchmark: str | None
     discount: float | None
+    probabilities: dict[str, float] | None = None
 
     @property
     def values(self) -> dict[str, float]:
         return {key: value.equity_value for key, value in self.scenarios.items()}
+
+    @property
+    def expected_value(self) -> float | None:
+        if not self.probabilities or not self.values:
+            return None
+        return sum(weight * self.values[key] for key, weight in self.probabilities.items())
+
+    @property
+    def expected_return(self) -> float | None:
+        expected = self.expected_value
+        if expected is None or not self.market_cap:
+            return None
+        return expected / self.market_cap - 1
 
     @property
     def ceiling(self) -> float | None:
@@ -206,6 +220,7 @@ def assess_price(pack: dict) -> PriceAssessment:
             raise ValueError("行情须来自交易所或专用金融数据工具")
 
     computed: dict[str, DiscountedScenario] = {}
+    weights: dict[str, float] = {}
     valuation_date = valuation_currency = benchmark = discount = None
     if pack.get("valuation") is not None:
         valuation = _record(pack["valuation"], "valuation")
@@ -220,6 +235,17 @@ def assess_price(pack: dict) -> PriceAssessment:
         scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
         for key in SCENARIOS:
             computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method)
+        raw_weights = [_record(scenarios.get(key), key).get("probability") for key in SCENARIOS]
+        if any(value is not None for value in raw_weights):
+            if any(value is None for value in raw_weights):
+                raise ValueError("三情景概率须同时给出，或全部留空")
+            for key, value in zip(SCENARIOS, raw_weights):
+                weight = _number(value, f"valuation.scenarios.{key}.probability")
+                if not 0 < weight < 1:
+                    raise ValueError(f"{key} 的情景概率须介于 0 与 1 之间")
+                weights[key] = weight
+            if not math.isclose(sum(weights.values()), 1.0, abs_tol=1e-6):
+                raise ValueError("三情景概率合计须为 1")
         if not computed["bear"].equity_value <= computed["base"].equity_value <= computed["bull"].equity_value:
             raise ValueError("三情景权益价值未按悲观、基准、乐观排列，请核对模型或情景名称")
         benchmark = valuation.get("benchmark_scenario")
@@ -243,7 +269,8 @@ def assess_price(pack: dict) -> PriceAssessment:
         raise ValueError("报价与估值缺失时判为暂无法判断，两项齐备时须给出价格判断")
     result = PriceAssessment(verdict, reason.strip(), market_cap, price, quote_at,
                              quote_currency or valuation_currency,
-                             valuation_date, computed, benchmark, discount)
+                             valuation_date, computed, benchmark, discount,
+                             weights or None)
     if verdict == "attractive" and (
         result.ceiling is None
         or (market_cap > result.ceiling and not math.isclose(market_cap, result.ceiling, rel_tol=1e-12))

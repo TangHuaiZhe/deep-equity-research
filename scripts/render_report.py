@@ -528,6 +528,8 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
     if market_cap is not None:
         rows.append(("当前总市值", market_cap))
     rows.extend((f"{SCENARIOS[key]}权益价值", value) for key, value in assessment.values.items())
+    if assessment.expected_value is not None:
+        rows.append(("概率加权权益价值", assessment.expected_value))
     if assessment.ceiling is not None:
         rows.append(("最高观察市值", assessment.ceiling))
     if rows:
@@ -543,7 +545,8 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
     comparison = []
     for label, value in (("基准情景较总市值", assessment.change("base")),
                          ("悲观情景较总市值", assessment.change("bear")),
-                         ("实际安全边际", assessment.margin)):
+                         ("实际安全边际", assessment.margin),
+                         ("概率加权期望回报", assessment.expected_return)):
         if value is not None:
             comparison.append(_cell(label, _percent(value)))
     if comparison:
