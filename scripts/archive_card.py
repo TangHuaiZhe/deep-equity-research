@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""把一份研究报告的卡片插入公开档案 site/index.html 顶部。
+
+用法：
+    python3 scripts/archive_card.py --index site/index.html --card card.json
+    python3 scripts/archive_card.py --index site/index.html --card card.json --dry-run
+
+卡片字段见 references/publish.md。同一 href 已登记时报错退出，不改动文件。
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+VERDICTS = {
+    "worth": "值得研究",
+    "watch": "观察中",
+    "avoid": "不考虑",
+    "unrated": "未评级",
+}
+REQUIRED = ("href", "title", "tags", "verdict", "date_line", "facts", "judgment", "valuation")
+DEFAULT_LINK_TEXT = "阅读全文：来源附录、逐期折现与权益桥接、跟踪清单"
+
+
+def esc(value) -> str:
+    return html.escape(str(value).strip(), quote=True)
+
+
+def build_card(card: dict) -> str:
+    verdict = card["verdict"]
+    label = VERDICTS[verdict]
+    href = esc(card["href"])
+    lines = [
+        f'      <article class="report-row" data-verdict="{verdict}">',
+        '        <header class="row-head">',
+        '          <div>',
+        f'            <p class="row-tags">{esc(card["tags"])} <span class="verdict verdict--{verdict}">{label}</span></p>',
+        f'            <h3><a href="{href}">{esc(card["title"])}</a></h3>',
+        '          </div>',
+        f'          <p class="row-date">{esc(card["date_line"])}</p>',
+        '        </header>',
+        '',
+        '        <dl class="row-facts">',
+        '          <div>',
+        '            <dt>历史行情坐标</dt>',
+        f'            <dd>{esc(card["facts"])}</dd>',
+        '          </div>',
+        '        </dl>',
+        '',
+        f'        <p class="row-judgment"><strong>判断：</strong>{esc(card["judgment"])}</p>',
+        '',
+        '        <div class="row-assumption">',
+        f'          <p><strong>{esc(card.get("valuation_label") or "估值口径")}：</strong>{esc(card["valuation"])}</p>',
+    ]
+
+    scenarios = [s for s in (card.get("scenarios") or []) if str(s).strip()]
+    if scenarios:
+        lines.append('          <ul class="scenarios">')
+        lines.extend(f'            <li>{esc(item)}</li>' for item in scenarios)
+        lines.append('          </ul>')
+
+    if card.get("footnote"):
+        lines.append(f'          <p class="footnote">{esc(card["footnote"])}</p>')
+
+    lines.append('        </div>')
+
+    if card.get("falsify") or card.get("unverified"):
+        lines.append('')
+        lines.append('        <div class="row-checks">')
+        if card.get("falsify"):
+            lines.append(f'          <p><strong>证伪条件（摘）：</strong>{esc(card["falsify"])}</p>')
+        if card.get("unverified"):
+            lines.append(f'          <p><strong>未核验项（摘）：</strong>{esc(card["unverified"])}</p>')
+        lines.append('        </div>')
+
+    lines.append('')
+    link_text = esc(card.get("link_text") or DEFAULT_LINK_TEXT)
+    lines.append(
+        f'        <a class="row-link" href="{href}">{link_text} <span aria-hidden="true">→</span></a>'
+    )
+    lines.append('      </article>')
+    return "\n".join(lines)
+
+
+def check_card(card: dict) -> None:
+    missing = [key for key in REQUIRED if not str(card.get(key, "")).strip()]
+    if missing:
+        raise SystemExit(f"卡片缺少字段：{', '.join(missing)}")
+    if card["verdict"] not in VERDICTS:
+        raise SystemExit(f"verdict 只能是 {', '.join(VERDICTS)}，收到 {card['verdict']!r}")
+    if not re.fullmatch(r"reports/[A-Za-z0-9._-]+\.html", card["href"]):
+        raise SystemExit(f"href 必须形如 reports/company-000000-20260101.html，收到 {card['href']!r}")
+    date_line = card["date_line"]
+    if not re.search(r"\d{4}-\d{2}-\d{2}", date_line):
+        raise SystemExit("date_line 须写出研究日，如「研究日 2026-12-13 · 财报截至 …」")
+
+
+def insert_card(index_text: str, card_html: str, href: str) -> str:
+    if f'href="{esc(href)}"' in index_text:
+        raise SystemExit(f"档案里已有 {href}，未改动文件；内容有更新请直接改写原卡片")
+    if 'id="reports-title"' not in index_text:
+        raise SystemExit("index.html 缺少 reports-title 标题，结构可能已变化")
+    match = re.search(r"\n(?=[ \t]*<article class=\"report-row\")", index_text)
+    if not match:
+        raise SystemExit("index.html 里找不到任何报告卡片，无法定位插入点")
+    head, tail = index_text[: match.start()], index_text[match.start() :]
+    return f"{head}\n{card_html}\n{tail}"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="把研究报告卡片插入公开档案")
+    parser.add_argument("--index", default="site/index.html", help="档案页路径")
+    parser.add_argument("--card", required=True, help="卡片 JSON 路径")
+    parser.add_argument("--dry-run", action="store_true", help="只打印卡片，不改文件")
+    args = parser.parse_args()
+
+    card = json.loads(Path(args.card).read_text(encoding="utf-8"))
+    check_card(card)
+    card_html = build_card(card)
+
+    if args.dry_run:
+        print(card_html)
+        return 0
+
+    index_path = Path(args.index)
+    index_text = index_path.read_text(encoding="utf-8")
+    before = index_text.count('<article class="report-row"')
+    updated = insert_card(index_text, card_html, card["href"])
+    after = updated.count('<article class="report-row"')
+    if after != before + 1:
+        raise SystemExit(f"插入后卡片数异常：{before} → {after}，未写入文件")
+
+    index_path.write_text(updated, encoding="utf-8")
+    print(f"已插入卡片 {card['href']}，档案现有 {after} 篇报告")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
