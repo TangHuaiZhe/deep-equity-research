@@ -1,0 +1,39 @@
+name: Ingest updated report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ingest-report-update.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Replace report file
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/w7PQSsoezC" -o "site/reports/yili-600887-20261215.html"
+          test -s "site/reports/yili-600887-20261215.html"
+          grep -c "澳优收购" "site/reports/yili-600887-20261215.html"
+          wc -c site/reports/yili-600887-20261215.html
+
+      - name: Commit
+        run: |
+          git config user.name "doubao-agent"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/reports/yili-600887-20261215.html
+          git commit -m "update: 伊利 600887 报告增补澳优收购、内部人持股与液态奶销量分析"
+          git push
+
+      - name: Trigger Pages deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main
