@@ -1,0 +1,26 @@
+name: ingest-upload
+on:
+  push:
+    paths:
+      - upload-trigger.txt
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and place files
+        run: |
+          mkdir -p site/reports
+          curl -fsSL "https://aka.doubaocdn.com/s/SDNhu2V0VH" -o site/reports/hikvision-002415-20261216.html
+          curl -fsSL "https://aka.doubaocdn.com/s/YDbnqAOvMY" -o site/index.html
+          ls -la site site/reports | head -30
+      - name: Commit and push
+        run: |
+          git config user.name "ingest-bot"
+          git config user.email "ingest-bot@users.noreply.github.com"
+          git add site
+          git diff --cached --stat
+          git commit -m "report: 海康威视 002415 2026-12-16" || echo "no changes"
+          git push
