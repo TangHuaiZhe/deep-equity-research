@@ -23,6 +23,22 @@ VERDICTS = {
     "avoid": "不考虑",
     "unrated": "未评级",
 }
+# 行业分档：卡片写键，首页筛选条写值，顺序即筛选条顺序（硬科技 → 消费 → 周期 → 服务），新键追加在末尾。
+# 加新行业要三处同步：本表、site/index.html 里的行业筛选条、tests/test_archive_card.py 的一致性检查。
+INDUSTRIES = {
+    "semiconductor": "半导体",
+    "electronics": "电子与通信",
+    "consumer": "消费",
+    "auto": "汽车与零部件",
+    "manufacturing": "高端制造与自动化",
+    "power": "电力与公用事业",
+    "materials": "能源与材料",
+    "healthcare": "医药与医疗",
+    "internet": "互联网与软件",
+    "packaging": "包装与轻工",
+    "newenergy": "新能源与电池",
+    "logistics": "物流与运输",
+}
 # 价格一侧的标签只取这几类；治理否决时另在结论行写明，不用价格标签冒充原因
 RULE_LABEL = {
     "price-pass": "价格通过",
@@ -38,7 +54,17 @@ ALLOWED_RULES = {
 }
 PRICE_TAGS = {"价格通过", "折价不足", "价格溢价", "无法估值"}
 BASIS_FIELDS = ("price", "quality", "governance", "conclusion")
-REQUIRED = ("href", "title", "tags", "verdict", "date_line", "facts", "judgment", "valuation")
+REQUIRED = (
+    "href",
+    "title",
+    "tags",
+    "verdict",
+    "industry",
+    "date_line",
+    "facts",
+    "judgment",
+    "valuation",
+)
 DEFAULT_LINK_TEXT = "阅读全文：来源附录、逐期折现与权益桥接、跟踪清单"
 
 
@@ -65,9 +91,10 @@ def basis_block(card: dict) -> list[str]:
 def build_card(card: dict) -> str:
     verdict = card["verdict"]
     label = VERDICTS[verdict]
+    industry = card["industry"]
     href = esc(card["href"])
     lines = [
-        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}">',
+        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}" data-industry="{industry}">',
         '        <header class="row-head">',
         '          <div>',
         f'            <p class="row-tags">{esc(card["tags"])} <span class="verdict verdict--{verdict}">{label}</span></p>',
@@ -127,6 +154,12 @@ def check_card(card: dict) -> None:
         raise SystemExit(f"卡片缺少字段：{', '.join(missing)}")
     if card["verdict"] not in VERDICTS:
         raise SystemExit(f"verdict 只能是 {', '.join(VERDICTS)}，收到 {card['verdict']!r}")
+    if card["industry"] not in INDUSTRIES:
+        raise SystemExit(
+            "industry 只能是 "
+            + "、".join(f"{key}（{label}）" for key, label in INDUSTRIES.items())
+            + f"，收到 {card['industry']!r}"
+        )
     if not re.fullmatch(r"reports/[A-Za-z0-9._-]+\.html", card["href"]):
         raise SystemExit(f"href 必须形如 reports/company-000000-20260101.html，收到 {card['href']!r}")
     date_line = card["date_line"]
@@ -178,9 +211,21 @@ def insert_card(index_text: str, card_html: str, href: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="把研究报告卡片插入公开档案")
     parser.add_argument("--index", default="site/index.html", help="档案页路径")
-    parser.add_argument("--card", required=True, help="卡片 JSON 路径")
+    parser.add_argument("--card", help="卡片 JSON 路径")
     parser.add_argument("--dry-run", action="store_true", help="只打印卡片，不改文件")
+    parser.add_argument(
+        "--list-industries",
+        action="store_true",
+        help="列出卡片 industry 字段可选的分档键与中文名，不写文件",
+    )
     args = parser.parse_args()
+
+    if args.list_industries:
+        for key, label in INDUSTRIES.items():
+            print(f"{key}\t{label}")
+        return 0
+    if not args.card:
+        parser.error("缺少 --card（或用 --list-industries 查看可选行业）")
 
     card = json.loads(Path(args.card).read_text(encoding="utf-8"))
     check_card(card)

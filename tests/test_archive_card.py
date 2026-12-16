@@ -15,6 +15,7 @@ BASE_CARD = {
     "title": "示例公司（000000.SZ）深度研究",
     "tags": "A 股 · 示例 · 制造",
     "verdict": "watch",
+    "industry": "manufacturing",
     "date_line": "研究日 2026-01-01 · 财报截至 2025-09-30 · 币种人民币",
     "facts": "收盘价 10.00 元 · 总市值 100.0 亿元 · 护城河：比较窄（2026-01-01 查询，非实时）",
     "judgment": "示例判断。价格判断：折价不足。",
@@ -73,6 +74,16 @@ class CheckCardTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             archive_card.check_card(card(basis={"price_tag": "价格通过"}))
 
+    def test_rejects_missing_industry(self) -> None:
+        broken = card()
+        del broken["industry"]
+        with self.assertRaises(SystemExit):
+            archive_card.check_card(broken)
+
+    def test_rejects_unknown_industry(self) -> None:
+        with self.assertRaises(SystemExit):
+            archive_card.check_card(card(industry="白酒"))
+
 
 class BuildCardTests(unittest.TestCase):
     def test_renders_basis_block_and_rule(self) -> None:
@@ -83,6 +94,10 @@ class BuildCardTests(unittest.TestCase):
         self.assertIn('<span class="basis-tag">生意质量</span>', html)
         self.assertIn('<span class="basis-tag">治理筛选</span>', html)
         self.assertIn('class="basis-result">→ 观察中', html)
+
+    def test_renders_data_industry(self) -> None:
+        html = archive_card.build_card(card(industry="consumer"))
+        self.assertIn('data-industry="consumer"', html.splitlines()[0])
 
     def test_governance_tag_follows_price_tag(self) -> None:
         gov = card(verdict="avoid", verdict_rule="governance")
@@ -120,6 +135,28 @@ class ArchiveIndexTests(unittest.TestCase):
             label = archive_card.VERDICTS[verdict]
             self.assertIn(label, result, href)
             self.assertIn(f'class="verdict verdict--{verdict}">{label}<', entry, href)
+
+    def test_every_published_card_has_known_industry(self) -> None:
+        import re
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<article class="report-row".*?</article>', text, re.S)
+        counted: dict[str, int] = {}
+        for entry in cards:
+            href = re.search(r'href="(reports/[^"]+)"', entry).group(1)
+            match = re.search(r'data-industry="([a-z]+)"', entry)
+            self.assertTrue(match, f"{href} 缺 data-industry")
+            key = match.group(1)
+            self.assertIn(key, archive_card.INDUSTRIES, href)
+            counted[key] = counted.get(key, 0) + 1
+
+        chips = set(re.findall(r'data-industry-filter="([a-z]+)"', text))
+        self.assertIn("all", chips)
+        for key in counted:
+            self.assertIn(key, chips, f"筛选条缺行业 {key}（{archive_card.INDUSTRIES[key]}）")
+        for key in chips - {"all"}:
+            self.assertIn(key, archive_card.INDUSTRIES, f"筛选条出现未登记行业 {key}")
+        self.assertEqual(sum(counted.values()), len(cards))
 
 
 if __name__ == "__main__":
