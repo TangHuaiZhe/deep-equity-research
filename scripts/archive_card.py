@@ -23,6 +23,21 @@ VERDICTS = {
     "avoid": "不考虑",
     "unrated": "未评级",
 }
+# 价格一侧的标签只取这几类；治理否决时另在结论行写明，不用价格标签冒充原因
+RULE_LABEL = {
+    "price-pass": "价格通过",
+    "price-gap": "折价不足",
+    "price-premium": "价格溢价",
+    "no-valuation": "无法估值",
+}
+ALLOWED_RULES = {
+    "worth": {"price-pass"},
+    "watch": {"price-gap"},
+    "avoid": {"price-premium", "governance", "no-valuation"},
+    "unrated": {"price-premium", "governance", "no-valuation"},
+}
+PRICE_TAGS = {"价格通过", "折价不足", "价格溢价", "无法估值"}
+BASIS_FIELDS = ("price", "quality", "governance", "conclusion")
 REQUIRED = ("href", "title", "tags", "verdict", "date_line", "facts", "judgment", "valuation")
 DEFAULT_LINK_TEXT = "阅读全文：来源附录、逐期折现与权益桥接、跟踪清单"
 
@@ -31,12 +46,28 @@ def esc(value) -> str:
     return html.escape(str(value).strip(), quote=True)
 
 
+def basis_block(card: dict) -> list[str]:
+    rule = card["verdict_rule"]
+    basis = card["basis"]
+    tag = basis.get("price_tag") if rule == "governance" else RULE_LABEL[rule]
+    return [
+        f'        <div class="row-basis" data-rule="{rule}">',
+        f'          <p class="basis-price"><span class="basis-tag">{esc(tag)}</span>{esc(basis["price"])}</p>',
+        '          <p class="basis-aux">'
+        f'<span class="basis-tag">生意质量</span>{esc(basis["quality"])}'
+        f'<span class="basis-tag">治理筛选</span>{esc(basis["governance"])}</p>',
+        f'          <p class="basis-result">{esc(basis["conclusion"])}</p>',
+        '        </div>',
+        '',
+    ]
+
+
 def build_card(card: dict) -> str:
     verdict = card["verdict"]
     label = VERDICTS[verdict]
     href = esc(card["href"])
     lines = [
-        f'      <article class="report-row" data-verdict="{verdict}">',
+        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}">',
         '        <header class="row-head">',
         '          <div>',
         f'            <p class="row-tags">{esc(card["tags"])} <span class="verdict verdict--{verdict}">{label}</span></p>',
@@ -45,6 +76,9 @@ def build_card(card: dict) -> str:
         f'          <p class="row-date">{esc(card["date_line"])}</p>',
         '        </header>',
         '',
+    ]
+    lines += basis_block(card)
+    lines += [
         '        <dl class="row-facts">',
         '          <div>',
         '            <dt>历史行情坐标</dt>',
@@ -98,6 +132,35 @@ def check_card(card: dict) -> None:
     date_line = card["date_line"]
     if not re.search(r"\d{4}-\d{2}-\d{2}", date_line):
         raise SystemExit("date_line 须写出研究日，如「研究日 2026-12-13 · 财报截至 …」")
+
+    rule = card.get("verdict_rule")
+    if rule not in RULE_LABEL and rule != "governance":
+        raise SystemExit(
+            f"verdict_rule 只能是 {'、'.join(list(RULE_LABEL) + ['governance'])}，收到 {rule!r}"
+        )
+    if rule not in ALLOWED_RULES[card["verdict"]]:
+        raise SystemExit(
+            f"verdict={card['verdict']} 与 verdict_rule={rule} 冲突："
+            "值得研究只对应 price-pass，观察中只对应 price-gap，不考虑对应 price-premium／governance／no-valuation"
+        )
+
+    basis = card.get("basis")
+    if not isinstance(basis, dict):
+        raise SystemExit("缺少 basis：须写出 price、quality、governance、conclusion 四条依据")
+    missing_basis = [f for f in BASIS_FIELDS if not str(basis.get(f, "")).strip()]
+    if missing_basis:
+        raise SystemExit(f"basis 缺少字段：{', '.join(missing_basis)}")
+    label = VERDICTS[card["verdict"]]
+    if label not in basis["conclusion"]:
+        raise SystemExit(f"basis.conclusion 必须写出结论标签「{label}」，收到 {basis['conclusion']!r}")
+    if rule == "governance" and basis.get("price_tag") not in PRICE_TAGS:
+        raise SystemExit("verdict_rule=governance 时须在 basis.price_tag 写出价格一侧的结论：" + "、".join(PRICE_TAGS))
+    if rule != "governance" and basis.get("price_tag"):
+        raise SystemExit("basis.price_tag 只在 verdict_rule=governance 时填写")
+    if "安全边际" not in basis["price"] and rule != "no-valuation":
+        raise SystemExit("basis.price 须写出安全边际门槛与最高观察市值，与正文第七章一致")
+    if rule == "no-valuation" and "暂无法" not in basis["price"] and "无法估值" not in basis["price"]:
+        raise SystemExit("basis.price 在无可折现现金流时须说明无法估值的具体原因")
 
 
 def insert_card(index_text: str, card_html: str, href: str) -> str:
