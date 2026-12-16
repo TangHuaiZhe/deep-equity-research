@@ -14,9 +14,15 @@ jobs:
       - name: Download and place files
         run: |
           mkdir -p site/reports
-          curl -sL -o site/reports/sanhua-002050-20261214.html "https://aka.doubaocdn.com/s/DXlgaDS3Wy"
-          curl -sL -o site/index.html "https://aka.doubaocdn.com/s/ptL6KKlFO5"
+          for i in 1 2 3 4 5; do
+            curl -fsSL --retry 4 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o site/reports/sanhua-002050-20261214.html "https://aka.doubaocdn.com/s/DXlgaDS3Wy" && break || sleep 5
+          done
+          for i in 1 2 3 4 5; do
+            curl -fsSL --retry 4 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o site/index.html "https://aka.doubaocdn.com/s/ptL6KKlFO5" && break || sleep 5
+          done
           ls -la site/index.html site/reports/sanhua-002050-20261214.html
+          test "$(wc -c < site/index.html)" -gt 150000
+          test "$(wc -c < site/reports/sanhua-002050-20261214.html)" -gt 200000
       - name: Commit and push
         run: |
           git config user.name "github-actions"
