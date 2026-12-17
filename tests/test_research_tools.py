@@ -262,6 +262,9 @@ def build_report(pack: dict) -> str:
 ## 一、公司如何赚钱
 具体产品、客户和上下游关系。[P:P-PRODUCT-001] [REL:REL-CUSTOMER-001] [REL:REL-SUPPLIER-001]
 
+### 行业背景与发展情况
+测试行业处于成长期，2024 年全球市场规模约 1200 亿元、国内约 500 亿元、同比增速约 15%，下游应用集中在汽车与工业设备，需求增长主要来自渗透率提升。供给端产能利用率约 80%，在建产能约 15%，关键原材料价格近两年先涨后跌，库存处于中位。竞争格局 CR5 约 60%，前三家份额分别为 25%、18%、10%，国产化率约 70%，竞争以技术迭代与价格并行。政策层面有专项规划与准入标准，未来三年关键变量是渗透率、价格与出口份额。公司处于第二梯队，份额约 8%，行业格局对公司的含义是份额提升依赖新产品放量。
+
 ## 二、竞争优势与护城河
 测试内容。
 
@@ -464,6 +467,28 @@ class ReportValidationTests(unittest.TestCase):
             with self.subTest(edited_report=edited_report):
                 result = validate_report(edited_report, pack)
                 self.assertIn("巴菲特准则章必须按 1–12 连续编号逐题作答", result.errors)
+
+    def test_report_requires_industry_background(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_delivery_contract import delivery_draft, delivery_pack
+
+        pack = delivery_pack()
+        report = delivery_draft(pack)
+        marker = "### 行业背景与发展情况"
+        self.assertIn(marker, report)
+        start = report.index(marker)
+        end = report.index("## 二、竞争优势与护城河")
+        missing = validate_report(report[:start] + report[end:], pack)
+        self.assertTrue(any("行业背景与发展情况" in error for error in missing.errors))
+        short = validate_report(report[:start] + marker + "\n\n太短。\n\n" + report[end:], pack)
+        self.assertTrue(any("200 字" in error for error in short.errors))
+        qualitative = validate_report(
+            report[:start] + marker + "\n\n"
+            + "行业处于成长期，竞争格局稳定，政策支持，前景良好，公司份额领先。" * 10
+            + "\n\n" + report[end:],
+            pack,
+        )
+        self.assertTrue(any("数字" in error for error in qualitative.errors))
 
     def test_unknown_evidence_tag_and_missing_chapter_fail(self) -> None:
         pack = build_complete_pack()

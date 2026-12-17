@@ -829,6 +829,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     for chapter in required:
         if chapter not in chapter_titles:
             result.errors.append(f"报告缺少章节：{chapter}")
+    if mode == "complete":
+        _validate_industry_background(report_text, chapter_headings, chapter_titles, result)
     if mode != "archive":
         official_order = (
             TOP_CONCLUSION,
@@ -1039,6 +1041,32 @@ def _validate_report_blocks(report, pack, headings, result):
             result.errors.append(f"开篇结论须以 {marker} 生成的价格判断开头")
         if block == "governance_conclusion" and not body.startswith(marker):
             result.errors.append("增减持判断须位于结论章首行")
+
+
+def _validate_industry_background(report, headings, titles, result):
+    chapter = "一、公司如何赚钱"
+    if chapter not in titles:
+        return
+    index = titles.index(chapter)
+    start = headings[index].start()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[start:end]
+    match = re.search(
+        r"^ {0,3}#{3,6}[ \t]+(?:[\d.]+\s*)?(?:所在)?行业背景与发展情况[ \t]*$",
+        body,
+        re.MULTILINE,
+    )
+    if not match:
+        result.errors.append("第一章缺少小节：行业背景与发展情况（### 行业背景与发展情况）")
+        return
+    rest = body[match.end():]
+    next_heading = re.search(r"^ {0,3}#{1,6}[ \t]+", rest, re.MULTILINE)
+    section = rest[:next_heading.start()] if next_heading else rest
+    compact = re.sub(r"\s+", "", section)
+    if len(compact) < 200:
+        result.errors.append("行业背景与发展情况内容不足 200 字，须覆盖行业阶段、规模、供给价格、格局与政策")
+    elif not re.search(r"\d", section):
+        result.errors.append("行业背景与发展情况须给出可验证的规模、增速或份额数字，不能只写定性描述")
 
 
 def _validate_top_conclusion(report, headings, titles, result):
