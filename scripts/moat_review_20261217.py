@@ -47,7 +47,8 @@ def box_html(c):
         for k, v in rows
     )
     move = (
-        f'由「{c["old"]}」{"维持" if c["old"] == c["new"] else "下调"}至「{c["new"]}」'
+        f'维持「{c["new"]}」' if c["old"] == c["new"]
+        else f'由「{c["old"]}」{verb(c)}至「{c["new"]}」'
     )
     return (
         f'<div class="moat-review" {MARK} style="{BOX_CSS}">'
@@ -159,6 +160,9 @@ def build_page(ledger, inventory):
     downs_mid = [c for c in ledger["companies"] if c["old"] == "中等" and c["new"] == "比较窄"]
     downs_none = [c for c in ledger["companies"] if c["old"] == "比较窄" and c["new"] == "没有"]
     batch2 = [c for c in ledger["companies"] if c.get("batch") == 2]
+    batch3 = [c for c in ledger["companies"] if c.get("batch") == 3]
+    ups = [c for c in ledger["companies"] if RANK[c["new"]] > RANK[c["old"]]]
+    moved = len(downs_mid) + len(downs_none) + len(ups)
     mech = {}
     for c in batch2:
         mech.setdefault(c.get("mech_type", "—").split("（")[0], []).append(c["name"])
@@ -200,7 +204,8 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
   <div class="stat"><b>{n_mid}</b>中等</div>
   <div class="stat"><b>{n_narrow}</b>比较窄</div>
   <div class="stat"><b>{n_none}</b>没有</div>
-  <div class="stat"><b>{len(downs_mid) + len(downs_none)}</b>本轮下调</div>
+  <div class="stat"><b>{len(downs_mid) + len(downs_none)}</b>下调</div>
+  <div class="stat"><b>{len(ups)}</b>上调</div>
 </div>
 
 <h2>这次改了什么</h2>
@@ -240,10 +245,19 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
 <p class="muted">这一轮的发现是：<b>错误集中在「中等」这一档，不在底部。</b>底部原先按「有没有壁垒」排，方向是对的；真正的偏差是过去把成本优势和高毛利当成了定价权。</p>
 </div>
 
+<h2>第三批：剩下 12 家补齐（含 1 家上调）</h2>
+<p class="muted">范围：此前未进台账的 12 家——贵州茅台（中等）、万华化学（比较窄）与 10 家「没有」。这一批同时检验规则的反向一致性：旧口径有没有把「没有定价权」错写成「没有机制」。</p>
+<div class="box">
+<p><b>茅台维持「中等」</b>：千元以上价格带三条件齐备（飞天批价 1,639 元无对位单品、基酒需陈放 4 年、自主定价），2022—2024 年吨价 +10.4%／+5.66%／+4.59% 而销量 +4.52%／+11.10%／+10.22%，是真提价真放量；2026 年出厂价累计 +17.1%、销量约 −13% 而份额上升，属「小幅丢量后份额回补」，够中等、不够宽阔。对照五粮液批价倒挂 27.4%，两家不在同一档。</p>
+<p><b>万华维持「比较窄」</b>：机制真实但只体现为「同样售价赚得更多」，提价 10% 会被巴斯夫、科思创的闲置产能立刻接走；五年增量回报 −12.9%，方向收窄。</p>
+<p><b>唯一上调：绿的谐波「没有 → 比较窄」。</b>柔轮齿形修形与疲劳寿命是参数型工艺壁垒，国内能稳定月产数万台的只有它一家，全球是哈默纳科与它双寡头——机制稀缺成立，原判「没有」用的是变现标准（单价 −31%、毛利 52.52%→32.71%），属于把「没有定价权」误当「没有机制」。按 1.38.8，定价权不成立只封顶「比较窄」，不构成降档理由。</p>
+<p>其余 9 家维持「没有」，理由都是<b>认证或粘性存在但不稀缺</b>：玲珑（赛轮、中策、森麒麟同批供应商）、长电（通富、华天、日月光同场竞价）、乔路铭（定点与年降是行业普遍安排）、宏鑫（锻造轮合格供应商众多），以及本身无差异化的惠丰、必易微、新研、柘中、华依。每家的升档条件都已写进报告与卡片。</p>
+</div>
+
 <h2>待办与限制</h2>
 <div class="box">
-<p>1. 「比较窄 → 没有」二次筛查已完成：31 家逐家重读机制门，{len(downs_none)} 家（{"、".join(c["name"] for c in downs_none) or "无"}）降至「没有」，其余 30 家的壁垒属转换成本、资源位、牌照配额、品牌或工艺，维持「比较窄」。见下一节。</p>
-<p>2. {len(latest) - len(ledger["companies"])} 家「维持（未复评）」没有重算 ROIC 序列；新规则下它们不可能升档，但若要写进新报告，仍需补齐三年度 ROIC 与提价情景。</p>
+<p>1. 「比较窄 → 没有」二次筛查已完成：31 家逐家重读机制门，{len(downs_none)} 家（{"、".join(c["name"] for c in downs_none) or "无"}）降至「没有」，其余 30 家的壁垒属转换成本、资源位、牌照配额、品牌或工艺，维持「比较窄」。</p>
+<p>2. {f"仍有 {len(latest) - len(ledger["companies"])} 家未进台账。" if len(latest) > len(ledger["companies"]) else f"覆盖已完整：{len(latest)} 家全部过了机制门与定价权检验，其中评「中等」及以上的 2 家都有三年以上 ROIC 序列。"}</p>
 <p>3. SAP 因取不到可核验的三年 ROIC 序列（欧元报表与商誉口径）按「无证据不得评中等」降为比较窄；补齐后可复评。</p>
 <p>4. 报告正文的第二章仍是原论证，本次在章首插入复核框并在正文替换档位；下一轮逐家重写时要把定价权逐年表并入正文。</p>
 <p class="muted">复核台账：<code>research/moat-review-2026-12-17.json</code>；生成脚本：<code>scripts/moat_review_20261217.py</code>。</p>
@@ -257,7 +271,7 @@ def main():
     inv = json.loads(Path("/tmp/inv.json").read_text(encoding="utf-8"))
     changed = 0
     for c in ledger["companies"]:
-        if c["old"] == c["new"]:
+        if c["old"] == c["new"] and c.get("batch") != 3:
             continue
         p = SITE / "reports" / c["file"]
         if not p.exists():
