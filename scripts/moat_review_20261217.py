@@ -217,7 +217,7 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
 <h2>待办与限制</h2>
 <div class="box">
 <p>1. 「比较窄 → 没有」的二次筛查：本轮只对原「中等」及以上逐项重判；最低两档中可能存在只有经营效率优势的公司，需要逐家重读机制门。</p>
-<p>2. 45 家「维持（未复评）」没有重算 ROIC 序列；新规则下它们不可能升档，但若要写进新报告，仍需补齐三年度 ROIC 与提价情景。</p>
+<p>2. {len(latest) - len(ledger["companies"])} 家「维持（未复评）」没有重算 ROIC 序列；新规则下它们不可能升档，但若要写进新报告，仍需补齐三年度 ROIC 与提价情景。</p>
 <p>3. SAP 因取不到可核验的三年 ROIC 序列（欧元报表与商誉口径）按「无证据不得评中等」降为比较窄；补齐后可复评。</p>
 <p>4. 报告正文的第二章仍是原论证，本次在章首插入复核框并在正文替换档位；下一轮逐家重写时要把定价权逐年表并入正文。</p>
 <p class="muted">复核台账：<code>research/moat-review-2026-12-17.json</code>；生成脚本：<code>scripts/moat_review_20261217.py</code>。</p>
