@@ -884,6 +884,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
 
     if mode != "archive":
         _validate_top_conclusion(report_text, chapter_headings, chapter_titles, result)
+        _validate_moat_tier(report_text, pack, result)
         if chapter_titles and chapter_titles[-1] != "来源附录":
             result.errors.append("来源附录必须是报告末节，结论与正文不得排在其后")
     elif LEGACY_CONCLUSION in chapter_titles:
@@ -1057,6 +1058,47 @@ def _validate_top_conclusion(report, headings, titles, result):
             result.errors.append(f"{TOP_CONCLUSION}须给出「{label}」，结论与核心赌注置顶")
     if MANUAL_PRICE_RE.search(body):
         result.errors.append("开篇的价格与市值由 {{price_conclusion}} 生成，正文不手写数字")
+
+
+def _validate_moat_tier(report_text: str, pack: dict[str, Any], result: ValidationResult) -> None:
+    """护城河定档：档位必须写出，升到中等以上必须有 ROIC 与资本成本证据。"""
+    match = re.search(
+        r"护城河档位[ \t*]*[：:][ \t]*\*{0,2}(没有|比较窄|中等|宽阔)", report_text
+    )
+    if not match:
+        result.errors.append("报告未按四档写明护城河档位（没有/比较窄/中等/宽阔）")
+        return
+    tier = match.group(1)
+    facts = [fact for fact in pack.get("facts", []) if isinstance(fact, dict)]
+    cited = set(EVIDENCE_TAG_RE.findall(report_text))
+    cited_fact_ids = {evidence_id for kind, evidence_id in cited if kind == "F"}
+    roic_ids = {
+        fact.get("id")
+        for fact in facts
+        if fact.get("metric") == "roic" and fact.get("value") is not None
+    }
+    if len(roic_ids) < 3:
+        result.errors.append("事实包缺少至少三个年度的 ROIC 事实，无法支撑护城河定档")
+    capital_cost = any(
+        isinstance(item, dict)
+        and re.search(r"资本成本|WACC|折现率", str(item.get("name", "")))
+        for item in pack.get("assumptions", [])
+    )
+    if not capital_cost:
+        result.warnings.append("事实包没有资本成本或折现率假设，ROIC 无法与资本成本比较")
+    if tier in {"中等", "宽阔"}:
+        if len(roic_ids & cited_fact_ids) < 3:
+            result.errors.append(
+                f"护城河评「{tier}」须在正文引用至少三个年度的 ROIC 事实，并给出对资本成本的差"
+            )
+        if "资本成本" not in report_text:
+            result.errors.append(f"护城河评「{tier}」须写明 ROIC 与资本成本的差（百分点）")
+        if "提价" not in report_text or "定价权" not in report_text:
+            result.errors.append(
+                f"护城河评「{tier}」须给出定价权检验：提价与销量、份额的逐年证据"
+            )
+    if not re.search(r"升档|降档|升降档|升「|降「", report_text):
+        result.warnings.append("护城河未写升降档条件，档位无法被证伪")
 
 
 def format_result(result: ValidationResult) -> str:

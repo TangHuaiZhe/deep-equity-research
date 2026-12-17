@@ -126,7 +126,13 @@ cff
 - `net_margin = net_profit_parent / revenue`
 - `debt_to_assets = total_liabilities / total_assets`
 - `roe = net_profit_parent / 平均 equity_parent`
+- `invested_capital = equity_total + interest_bearing_debt − cash_and_fvtpl`
+- `ebit = pretax_profit + interest_expense`
+- `nopat = ebit × (1 − effective_tax_rate)`
+- `roic = nopat / 平均 invested_capital`
 - 营收和扣非净利润同比增速
+
+**护城河定档所需字段**：ROIC 与资本成本的比较至少有最近三个完整财年（建议五年）的 `interest_bearing_debt`、`equity_total`、`cash_and_fvtpl`、`pretax_profit`、`interest_expense`、`income_tax_expense`，并派生 `invested_capital`、`ebit`、`effective_tax_rate`、`nopat`、`roic`；`assumptions` 须有一条写明资本成本或折现率及其区间。只登记 ROE、毛利率、经营现金流不足以定档。
 
 运行：
 
