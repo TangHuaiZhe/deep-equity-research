@@ -1,0 +1,30 @@
+name: Ingest uploaded artifact
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".ingest/trigger.json"
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and place
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          t = json.load(open('.ingest/trigger.json'))
+          data = urllib.request.urlopen(t['url']).read()
+          open(t['path'], 'wb').write(data)
+          print('bytes', len(data))
+          PY
+      - name: Commit
+        run: |
+          git config user.name "ingest-bot"
+          git config user.email "actions@github.com"
+          rm -f .ingest/trigger.json
+          git add -A site .ingest
+          git commit -m "ingest artifact" || true
+          git push
