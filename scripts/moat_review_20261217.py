@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""按 1.38.6 口径把护城河复核结果写进已发布报告与档案页，并生成复核页。
+
+数据源：research/moat-review-2026-12-17.json
+幂等：同一份 HTML 重复运行不会重复插入复核框。
+"""
+import json
+import html
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+LEDGER = ROOT / "research" / "moat-review-2026-12-17.json"
+MARK = 'data-moat-review="2026-12-17"'
+
+BOX_CSS = (
+    "margin:18px 0 22px;padding:14px 16px;border:1px solid #d8c9a3;"
+    "border-left:4px solid #b08d3f;border-radius:6px;background:#fbf7ec;"
+    "font-size:15px;line-height:1.75"
+)
+
+
+def load():
+    return json.loads(LEDGER.read_text(encoding="utf-8"))
+
+
+def box_html(c):
+    rows = [
+        ("机制门（巴菲特三条件）", c["gate"]),
+        ("定价权（提价 10% 情景）", re.sub(r"^提价 10% 情景：", "", c["price"])),
+        ("资本回报", c["capital"]),
+        ("方向", c["direction"]),
+        ("复核结论", c["reason"]),
+        ("升档条件", c["upgrade"]),
+    ]
+    if c.get("downgrade"):
+        rows.append(("降档条件", c["downgrade"]))
+    body = "".join(
+        f'<p style="margin:6px 0"><strong>{html.escape(k)}：</strong>{html.escape(v)}</p>'
+        for k, v in rows
+    )
+    move = (
+        f'由「{c["old"]}」{"维持" if c["old"] == c["new"] else "下调"}至「{c["new"]}」'
+    )
+    return (
+        f'<div class="moat-review" {MARK} style="{BOX_CSS}">'
+        f'<p style="margin:0 0 8px"><strong>护城河复核（2026-12-17，按 1.38.6 口径）：{move}。</strong>'
+        f'原章节写作时的定档规则只要求「机制 + 变现」，未做定价权压力测试；本框按新规则重判，'
+        f'与原章节冲突时以本框为准。全量复核记录见 '
+        f'<a href="../moat-review-2026-12-17.html">护城河复核表</a>。</p>'
+        f'{body}</div>'
+    )
+
+
+def patch_report(path: Path, c):
+    s = path.read_text(encoding="utf-8")
+    if MARK in s:
+        return False
+    anchor = '<h2 id="section-3">二、竞争优势与护城河</h2>'
+    if anchor not in s:
+        print(f"  ! 未找到第二章标题：{path.name}")
+        return False
+    s = s.replace(anchor, anchor + "\n" + box_html(c), 1)
+    # 把正文里旧的档位句改成新档位，避免同页自相矛盾
+    old, new = c["old"], c["new"]
+    if old != new:
+        pats = [
+            (rf'护城河档位：{old}', f'护城河档位：{new}（2026-12-17 复核由「{old}」下调）'),
+            (rf'四档定档：{old}护城河', f'四档定档：{new}护城河（2026-12-17 复核由「{old}」下调）'),
+            (rf'四档定档（[^）]*）：{old}护城河', f'四档定档：{new}护城河（2026-12-17 复核由「{old}」下调）'),
+            (rf'档位：{old}。', f'档位：{new}（2026-12-17 复核由「{old}」下调）。'),
+        ]
+        for p, r in pats:
+            s = re.sub(p, r, s)
+    path.write_text(s, encoding="utf-8")
+    return True
+
+
+def patch_index(ledger):
+    path = SITE / "index.html"
+    s = path.read_text(encoding="utf-8")
+    by_name = {c["name"]: c for c in ledger["companies"]}
+    arts = list(re.finditer(r'<article class="report-row".*?</article>', s, re.S))
+    out, last, changed = [], 0, 0
+    for m in arts:
+        block = m.group(0)
+        nm = re.search(r'<h3><a[^>]*>([^<（]+)（', block)
+        name = nm.group(1) if nm else ""
+        c = by_name.get(name)
+        if c and MARK not in block:
+            cur = re.search(r"护城河：\s*(没有|比较窄|中等|宽阔)", block)
+            if (not cur) or cur.group(1) != c["new"]:
+                old_show = cur.group(1) if cur else c["old"]
+                note = f'护城河：{c["new"]}（2026-12-17 复核由「{old_show}」下调）'
+                if cur:
+                    nb = re.sub(r"护城河：\s*(没有|比较窄|中等|宽阔)", note, block, count=1)
+                else:
+                    nb = block.replace("</dd>", f" · {note}</dd>", 1)
+                nb = nb.replace(
+                    '<p class="basis-result">',
+                    f'<p class="basis-aux"><span class="basis-tag">护城河复核</span>按 1.38.6 定价权测试，'
+                    f'护城河由「{old_show}」下调至「{c["new"]}」；依据见报告第二章复核框。</p>\n          <p class="basis-result">',
+                    1,
+                )
+                nb = nb.replace('<div class="row-basis"', f'<div {MARK} class="row-basis"', 1)
+                if nb != block:
+                    changed += 1
+                block = nb
+        out.append(s[last:m.start()])
+        out.append(block)
+        last = m.end()
+    out.append(s[last:])
+    path.write_text("".join(out), encoding="utf-8")
+    return changed
+
+
+def build_page(ledger, inventory):
+    by_name = {c["name"]: c for c in ledger["companies"]}
+    latest = {}
+    for r in inventory:
+        if not r["file"]:
+            continue
+        key = r["name"]
+        if key not in latest or r["file"][-13:-5] > latest[key]["file"][-13:-5]:
+            latest[key] = r
+    order = {"宽阔": 0, "中等": 1, "比较窄": 2, "没有": 3, "?": 4}
+    rows, final = [], []
+    for name, r in sorted(latest.items(), key=lambda x: order.get(x[1]["tier"], 9)):
+        c = by_name.get(name)
+        new = c["new"] if c else r["tier"]
+        final.append(new)
+        action = "维持"
+        if c and c["old"] != c["new"]:
+            action = f'<span class="down">{c["old"]} → {c["new"]}</span>'
+        elif not c:
+            action = "维持（未复评）"
+        gate = c["gate"] if c else "—"
+        price = c["price"] if c else "—"
+        cap = c["capital"] if c else "—"
+        rows.append(
+            "<tr>"
+            f'<td><a href="reports/{r["file"]}">{html.escape(name)}</a><br><span class="muted">{html.escape(r["code"])}</span></td>'
+            f'<td>{r["tier"]}</td><td><strong>{new}</strong></td><td>{action}</td>'
+            f"<td>{html.escape(gate)}</td><td>{html.escape(price)}</td><td>{html.escape(cap)}</td>"
+            "</tr>"
+        )
+    n_wide = final.count("宽阔")
+    n_mid = final.count("中等")
+    n_narrow = final.count("比较窄")
+    n_none = final.count("没有")
+    downs = [c for c in ledger["companies"] if c["old"] != c["new"]]
+
+    page = f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>护城河复核（1.38.6，2026-12-17）· 深度个股研究档案</title>
+<style>
+:root{{--bg:#f7f5f0;--fg:#1f1c17;--muted:#6b6459;--line:#d9d2c4;--card:#fff;--accent:#8a6d2f;}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#15130f;--fg:#ece7dc;--muted:#a9a294;--line:#3a352c;--card:#1d1a15;--accent:#d0b273;}}}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);
+font-family:-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;line-height:1.75}}
+.wrap{{max-width:1180px;margin:0 auto;padding:32px 20px 72px}}
+h1{{font-size:26px;margin:0 0 6px}}h2{{font-size:20px;margin:34px 0 10px}}
+.muted{{color:var(--muted);font-size:13px}}
+.stats{{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}}
+.stat{{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:150px}}
+.stat b{{font-size:24px;display:block}}
+table{{width:100%;border-collapse:collapse;background:var(--card);font-size:13.5px}}
+th,td{{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}}
+th{{background:color-mix(in srgb,var(--accent) 12%,var(--card));position:sticky;top:0}}
+.down{{color:#b23a2f;font-weight:600}}
+.box{{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:14px 0}}
+a{{color:var(--accent)}}
+code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5px;border-radius:4px}}
+</style></head><body><div class="wrap">
+<p class="muted"><a href="./index.html">← 返回研究档案</a></p>
+<h1>护城河复核：按 1.38.6 的巴菲特口径重判全部已覆盖公司</h1>
+<p class="muted">复核日 2026-12-17 · 规则版本 1.38.6 · 覆盖 {len(latest)} 家公司（{len(inventory)} 张卡片，含同一公司的多个版本）</p>
+
+<div class="stats">
+  <div class="stat"><b>{n_wide}</b>宽阔</div>
+  <div class="stat"><b>{n_mid}</b>中等</div>
+  <div class="stat"><b>{n_narrow}</b>比较窄</div>
+  <div class="stat"><b>{n_none}</b>没有</div>
+  <div class="stat"><b>{len(downs)}</b>本轮下调</div>
+</div>
+
+<h2>这次改了什么</h2>
+<div class="box">
+<p>旧档位（1.37 及以前）只要求「机制成立 + 变现能力」，结果把<b>成本优势、转换成本、毛利高</b>都当成了护城河。伊利被评「中等」就是这么来的：毛利率 34.58%、五年 ROE 19.8%、经营现金流 833 亿元被当成变现证据，但这三项都不能证明它能提价。</p>
+<p>1.38.6 把定档改成四步，顺序不能跳：</p>
+<ol>
+<li><b>机制门</b>：巴菲特三条件——被需要／客户认为无相近替代／价格不受管制。缺一条就不是 franchise，只能按低成本运营商评档。</li>
+<li><b>定价权</b>：「明天全线提价 10%」情景，加历史逐年价格、销量、份额、毛利率。定价权按结果定义：提价或对手降价时不跟进，销量与份额不丢。</li>
+<li><b>资本回报</b>：ROIC = NOPAT ÷ 平均投入资本，对资本成本的差；再算五年 ΔNOPAT ÷ Δ投入资本。毛利率、ROE、经营现金流不得替代。</li>
+<li><b>方向</b>：变宽／持平／收窄；连续两年收窄降一档。</li>
+</ol>
+<p>硬约束：非 franchise、定价权不成立、或超额只来自规模摊薄与营运资本结构的，<b>一律最高「比较窄」，资本回报再高也不上调</b>。评「中等」及以上必须在正文引用至少三个年度 ROIC、写出对资本成本的差、给出提价情景与增量资本回报。</p>
+<p class="muted">资本成本：A 股与港股取 8.5%（腾讯个别报告为 9.5%），欧元资产 8.5%。</p>
+</div>
+
+<h2>结论</h2>
+<div class="box">
+<p><b>按这套口径，覆盖范围内只剩一家「宽阔」和一家「中等」。</b>腾讯维持「宽阔」：微信关系链不可迁移、2025 年营销服务收入 +19.4% 而毛利率升到 57.5%（提价不丢量）、剔除 9,091.76 亿元投资资产后的经营性 ROIC 40.5%、2022 年以来增量 ROIC 21.3%。柏楚维持「中等」：600 多家整机厂共用同一套软件形成事实标准，毛利率五年 77.66%—80.33%，ROIC 五年均值 16.5%、对 8.5% 资本成本高 8.0 个百分点。</p>
+<p>其余 {len(downs)} 家由「中等」下调至「比较窄」。原因高度一致：<b>它们有的是成本优势、有的是转换成本、有的是受管制定价，但没有一家能通过「提价 10% 不丢量」这一关。</b>白酒三家（五粮液、老窖、汾酒）是最典型的：2025—2026 年不是提价，而是以量补价、批价倒挂、开票价下调。</p>
+<p>这也意味着：<b>护城河档位不再为高毛利和高 ROE 背书。</b>毛利率 90% 的白酒、86% 的恒瑞、80% 的柏楚，只有柏楚过了定价权这一关。</p>
+</div>
+
+<h2>全量复核表</h2>
+<p class="muted">「维持（未复评）」表示该档位本轮未逐项重算 ROIC 与提价情景：它们已在最低两档，新规则只会下调、不会上调，因此不影响结论；其中「比较窄 → 没有」的二次筛查需要逐家重读机制门，列在待办。</p>
+<div style="overflow:auto;max-height:78vh">
+<table><thead><tr><th>公司</th><th>原档</th><th>新档</th><th>本轮动作</th><th>机制门</th><th>定价权</th><th>资本回报</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table></div>
+
+<h2>待办与限制</h2>
+<div class="box">
+<p>1. 「比较窄 → 没有」的二次筛查：本轮只对原「中等」及以上逐项重判；最低两档中可能存在只有经营效率优势的公司，需要逐家重读机制门。</p>
+<p>2. 45 家「维持（未复评）」没有重算 ROIC 序列；新规则下它们不可能升档，但若要写进新报告，仍需补齐三年度 ROIC 与提价情景。</p>
+<p>3. SAP 因取不到可核验的三年 ROIC 序列（欧元报表与商誉口径）按「无证据不得评中等」降为比较窄；补齐后可复评。</p>
+<p>4. 报告正文的第二章仍是原论证，本次在章首插入复核框并在正文替换档位；下一轮逐家重写时要把定价权逐年表并入正文。</p>
+<p class="muted">复核台账：<code>research/moat-review-2026-12-17.json</code>；生成脚本：<code>scripts/moat_review_20261217.py</code>。</p>
+</div>
+</div></body></html>"""
+    (SITE / "moat-review-2026-12-17.html").write_text(page, encoding="utf-8")
+
+
+def main():
+    ledger = load()
+    inv = json.loads(Path("/tmp/inv.json").read_text(encoding="utf-8"))
+    changed = 0
+    for c in ledger["companies"]:
+        if c["old"] == c["new"]:
+            continue
+        p = SITE / "reports" / c["file"]
+        if not p.exists():
+            print(f"  ! 报告不存在：{c['file']}")
+            continue
+        if patch_report(p, c):
+            changed += 1
+            print(f"  报告已插入复核框：{c['name']}")
+    n = patch_index(ledger)
+    print(f"档案卡片更新 {n} 张，报告更新 {changed} 份")
+    build_page(ledger, inv)
+    print("复核页已生成：site/moat-review-2026-12-17.html")
+
+
+if __name__ == "__main__":
+    main()
