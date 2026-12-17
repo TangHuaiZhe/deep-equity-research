@@ -192,5 +192,26 @@ class ArchiveIndexTests(unittest.TestCase):
             self.assertIn(key, archive_card.MOATS, f"筛选条出现未登记档位 {key}")
 
 
+class ReplaceCompanyTests(unittest.TestCase):
+    """--replace：同一证券代码只留一张卡片。"""
+
+    def test_company_code_from_href(self) -> None:
+        self.assertEqual(archive_card.company_code("reports/yili-600887-20261216.html"), "600887")
+        self.assertEqual(archive_card.company_code("reports/tencent-00700-20261210.html"), "00700")
+
+    def test_replace_drops_old_card_and_keeps_others(self) -> None:
+        index = (
+            '<h2 id="reports-title"></h2>\n\n'
+            '<article class="report-row" data-verdict="avoid">'
+            '<a href="reports/yili-600887-20261216.html">old</a></article>\n\n'
+            '<article class="report-row" data-verdict="watch">'
+            '<a href="reports/other-600519-20261216.html">keep</a></article>\n'
+        )
+        text, removed = archive_card.replace_company(index, "600887")
+        self.assertEqual(removed, 1)
+        self.assertEqual(text.count('<article class="report-row"'), 1)
+        self.assertIn("other-600519-20261216.html", text)
+
+
 if __name__ == "__main__":
     unittest.main()

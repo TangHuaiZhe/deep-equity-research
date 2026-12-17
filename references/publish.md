@@ -26,6 +26,11 @@ gh auth status
    python3 scripts/archive_card.py --index site/index.html --card card.json
    ```
    脚本把卡片插到清单顶部，遇到同 `href` 已存在会直接报错退出，不重复登记；`verdict_rule` 与 `basis` 四项缺任一、或 `conclusion` 里没有对应标签，同样直接报错。
+   **同一家公司重做研究时加 `--replace`**：脚本先删掉这家公司的旧卡片再插入新卡，档案里一家公司只保留一份。旧网页不要顺手留着，档案会重新多个入口。
+   ```bash
+   python3 scripts/archive_card.py --index site/index.html --card card.json --replace
+   ```
+   历史遗留的重复（同一证券代码多张卡片、多个网页）用 `scripts/dedupe_reports.py` 收敛：默认保留研究日最新一份，可用 `--keep 600887=20261216` 指定保留哪一版，先跑 `--dry-run` 看计划。
 5. 网页与卡片放进同一个提交，顺序不能颠倒，否则档案会短时间挂死链：
    ```bash
    git -C <repo> add site/reports/<文件名> site/index.html

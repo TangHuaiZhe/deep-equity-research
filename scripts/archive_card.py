@@ -234,11 +234,48 @@ def insert_card(index_text: str, card_html: str, href: str) -> str:
     return f"{head}\n{card_html}\n{tail}"
 
 
+CODE_PATTERN = re.compile(r"reports/[A-Za-z0-9._-]*?-(\d{6}|[0-9A-Za-z]{1,5})-\d{8}\.html$")
+
+
+def company_code(href: str) -> str | None:
+    match = CODE_PATTERN.search(href)
+    return match.group(1) if match else None
+
+
+def cards_for_code(index_text: str, code: str) -> int:
+    count = 0
+    for match in re.finditer(r'<article class="report-row".*?</article>', index_text, re.S):
+        href = re.search(r'href="(reports/[^"]+)"', match.group(0))
+        if href and company_code(href.group(1)) == code:
+            count += 1
+    return count
+
+
+def replace_company(index_text: str, code: str) -> tuple[str, int]:
+    """删掉同一证券代码的旧卡片，返回 (新文本, 删除张数)。"""
+    import dedupe_reports
+
+    drop = set()
+    for match in re.finditer(r'<article class="report-row".*?</article>', index_text, re.S):
+        href = re.search(r'href="(reports/[^"]+)"', match.group(0))
+        if href and company_code(href.group(1)) == code:
+            drop.add(href.group(1))
+    if not drop:
+        return index_text, 0
+    return dedupe_reports.apply(index_text, drop), len(drop)
+
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="把研究报告卡片插入公开档案")
     parser.add_argument("--index", default="site/index.html", help="档案页路径")
     parser.add_argument("--card", help="卡片 JSON 路径")
     parser.add_argument("--dry-run", action="store_true", help="只打印卡片，不改文件")
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="同一证券代码已有旧卡片时先删掉旧卡片，只保留这一份",
+    )
     parser.add_argument(
         "--list-industries",
         action="store_true",
@@ -273,13 +310,20 @@ def main() -> int:
     index_path = Path(args.index)
     index_text = index_path.read_text(encoding="utf-8")
     before = index_text.count('<article class="report-row"')
+    code = company_code(card["href"])
+    removed = 0
+    if args.replace and code:
+        index_text, removed = replace_company(index_text, code)
     updated = insert_card(index_text, card_html, card["href"])
     after = updated.count('<article class="report-row"')
-    if after != before + 1:
-        raise SystemExit(f"插入后卡片数异常：{before} → {after}，未写入文件")
+    if after != before - removed + 1:
+        raise SystemExit(f"插入后卡片数异常：{before} → {after}（替换 {removed} 张），未写入文件")
+    if code and cards_for_code(updated, code) != 1:
+        raise SystemExit(f"{code} 在档案里仍有 {cards_for_code(updated, code)} 张卡片，未写入文件")
 
     index_path.write_text(updated, encoding="utf-8")
-    print(f"已插入卡片 {card['href']}，档案现有 {after} 篇报告")
+    suffix = f"，替换旧卡片 {removed} 张" if removed else ""
+    print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告")
     return 0
 
 

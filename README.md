@@ -16,7 +16,7 @@ npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 
 [上市公司深度研究档案](https://tanghuaizhe.github.io/deep-equity-research/)是所有单家公司深度研究的统一入口，每份报告研究完成即发布，不需要用户另行要求。
 
-1. 发布报告时，同一提交将 HTML 网页放到 `site/reports/`，并用 `scripts/archive_card.py` 在 `site/index.html` 顶部添加报告卡片。已在其他地址公开发布的报告，也在档案中登记原链接。逐步操作见[发布到 GitHub Pages](references/publish.md)。
+1. 发布报告时，同一提交将 HTML 网页放到 `site/reports/`，并用 `scripts/archive_card.py` 在 `site/index.html` 顶部添加报告卡片（同一标的重做时加 `--replace`，只保留最新一份；历史重复用 `scripts/dedupe_reports.py` 收敛）。已在其他地址公开发布的报告，也在档案中登记原链接。逐步操作见[发布到 GitHub Pages](references/publish.md)。
 2. [个人主页「投资与数据」](https://tanghuaizhe.github.io/#research)统一链接研究档案。单篇报告的入口在档案中维护。
 3. 导航双向保留：单篇报告页顶部固定「← 返回研究报告清单」，档案页头部固定「← 返回个人主页」。前者由 `scripts/render_report.py` 生成，回填旧报告时同样补上。
 4. 每张卡片写 `data-verdict`（`worth`、`watch`、`avoid`、`unrated`）并配同色结论徽标，档案页的筛选条据此归档：`worth` 对应价格具备吸引力，`watch` 对应观察等待或等待更好价格，`avoid` 对应缺乏吸引力、不参与或治理层面判为不考虑，`unrated` 用于正文发布在其他站点、本档案未给结论的报告。
