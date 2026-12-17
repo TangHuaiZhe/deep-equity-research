@@ -257,8 +257,8 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
 <h2>待办与限制</h2>
 <div class="box">
 <p>1. 「比较窄 → 没有」二次筛查已完成：31 家逐家重读机制门，{len(downs_none)} 家（{"、".join(c["name"] for c in downs_none) or "无"}）降至「没有」，其余 30 家的壁垒属转换成本、资源位、牌照配额、品牌或工艺，维持「比较窄」。</p>
-<p>2. {f"仍有 {len(latest) - len(ledger["companies"])} 家未进台账。" if len(latest) > len(ledger["companies"]) else f"覆盖已完整：{len(latest)} 家全部过了机制门与定价权检验，其中评「中等」及以上的 2 家都有三年以上 ROIC 序列。"}</p>
-<p>3. SAP 因取不到可核验的三年 ROIC 序列（欧元报表与商誉口径）按「无证据不得评中等」降为比较窄；补齐后可复评。</p>
+<p>2. {f"仍有 {len(latest) - len(ledger["companies"])} 家未进台账。" if len(latest) > len(ledger["companies"]) else f"覆盖已完整：{len(latest)} 家全部过了机制门与定价权检验，其中评「中等」及以上的 {n_wide + n_mid} 家都有三年以上 ROIC 序列。"}</p>
+<p>3. SAP 的 ROIC 序列已补齐：iFinD 指标库对「德国注册、ADR 二级挂牌」的标的算不出 ROIC，改走 SEC XBRL（CIK 0001000184，20-F）取权益、借款、租赁负债与现金自算，得 IFRS 口径五年 10.2%／8.8%／8.9%／7.2%／14.9%。降档结论不变，但理由从「无证据」改为「五年均值只比资本成本高 1.5pp」。</p>
 <p>4. 报告正文的第二章仍是原论证，本次在章首插入复核框并在正文替换档位；下一轮逐家重写时要把定价权逐年表并入正文。</p>
 <p class="muted">复核台账：<code>research/moat-review-2026-12-17.json</code>；生成脚本：<code>scripts/moat_review_20261217.py</code>。</p>
 </div>
