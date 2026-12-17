@@ -1093,9 +1093,21 @@ def _validate_moat_tier(report_text: str, pack: dict[str, Any], result: Validati
             )
         if "资本成本" not in report_text:
             result.errors.append(f"护城河评「{tier}」须写明 ROIC 与资本成本的差（百分点）")
-        if "提价" not in report_text or "定价权" not in report_text:
+        if "定价权" not in report_text or not re.search(r"提价\s*10\s*%", report_text):
             result.errors.append(
-                f"护城河评「{tier}」须给出定价权检验：提价与销量、份额的逐年证据"
+                f"护城河评「{tier}」须给出定价权检验：逐年提价与份额证据，以及提价 10% 情景的判断"
+            )
+        if "相近替代" not in report_text:
+            result.errors.append(
+                f"护城河评「{tier}」须逐条回答巴菲特三条件，其中必答客户是否认为有相近替代"
+            )
+        has_incremental = any(
+            fact.get("metric") == "incremental_roic" and fact.get("value") is not None
+            for fact in facts
+        )
+        if not has_incremental and "增量资本" not in report_text:
+            result.errors.append(
+                f"护城河评「{tier}」须给出五年增量投入资本回报（ΔNOPAT ÷ Δ投入资本）并说明与资本成本的关系"
             )
     if not re.search(r"升档|降档|升降档|升「|降「", report_text):
         result.warnings.append("护城河未写升降档条件，档位无法被证伪")

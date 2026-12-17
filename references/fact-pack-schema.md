@@ -130,9 +130,10 @@ cff
 - `ebit = pretax_profit + interest_expense`
 - `nopat = ebit × (1 − effective_tax_rate)`
 - `roic = nopat / 平均 invested_capital`
+- `incremental_roic = (期末 nopat − 期初 nopat) / (期末 invested_capital − 期初 invested_capital)`，窗口默认五年
 - 营收和扣非净利润同比增速
 
-**护城河定档所需字段**：ROIC 与资本成本的比较至少有最近三个完整财年（建议五年）的 `interest_bearing_debt`、`equity_total`、`cash_and_fvtpl`、`pretax_profit`、`interest_expense`、`income_tax_expense`，并派生 `invested_capital`、`ebit`、`effective_tax_rate`、`nopat`、`roic`；`assumptions` 须有一条写明资本成本或折现率及其区间。只登记 ROE、毛利率、经营现金流不足以定档。
+**护城河定档所需字段**：ROIC 与资本成本的比较至少有最近三个完整财年（建议五年）的 `interest_bearing_debt`、`equity_total`、`cash_and_fvtpl`、`pretax_profit`、`interest_expense`、`income_tax_expense`，并派生 `invested_capital`、`ebit`、`effective_tax_rate`、`nopat`、`roic`，以及 `incremental_roic`（需期初与期末两年的 NOPAT 与投入资本）；`assumptions` 须有一条写明资本成本或折现率及其区间。只登记 ROE、毛利率、经营现金流不足以定档。
 
 运行：
 
