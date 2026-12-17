@@ -14,6 +14,11 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 LEDGER = ROOT / "research" / "moat-review-2026-12-17.json"
 MARK = 'data-moat-review="2026-12-17"'
+RANK = {"没有": 0, "比较窄": 1, "中等": 2, "宽阔": 3}
+
+
+def verb(c):
+    return "上调" if RANK[c["new"]] > RANK[c["old"]] else "下调"
 
 BOX_CSS = (
     "margin:18px 0 22px;padding:14px 16px;border:1px solid #d8c9a3;"
@@ -70,7 +75,8 @@ def patch_report(path: Path, c):
             (rf'护城河档位：{old}', f'护城河档位：{new}（2026-12-17 复核由「{old}」下调）'),
             (rf'四档定档：{old}护城河', f'四档定档：{new}护城河（2026-12-17 复核由「{old}」下调）'),
             (rf'四档定档（[^）]*）：{old}护城河', f'四档定档：{new}护城河（2026-12-17 复核由「{old}」下调）'),
-            (rf'档位：{old}。', f'档位：{new}（2026-12-17 复核由「{old}」下调）。'),
+            (rf'档位：{old}。', f'档位：{new}（2026-12-17 复核由「{old}」{verb(c)}）。'),
+            (rf'定档：{old}。', f'定档：{new}（2026-12-17 复核由「{old}」{verb(c)}）。'),
         ]
         for p, r in pats:
             s = re.sub(p, r, s)
@@ -93,7 +99,7 @@ def patch_index(ledger):
             cur = re.search(r"护城河：\s*(没有|比较窄|中等|宽阔)", block)
             if (not cur) or cur.group(1) != c["new"]:
                 old_show = cur.group(1) if cur else c["old"]
-                note = f'护城河：{c["new"]}（2026-12-17 复核由「{old_show}」下调）'
+                note = f'护城河：{c["new"]}（2026-12-17 复核由「{old_show}」{verb(c)}）'
                 if cur:
                     nb = re.sub(r"护城河：\s*(没有|比较窄|中等|宽阔)", note, block, count=1)
                 else:
@@ -142,7 +148,7 @@ def build_page(ledger, inventory):
         rows.append(
             "<tr>"
             f'<td><a href="reports/{r["file"]}">{html.escape(name)}</a><br><span class="muted">{html.escape(r["code"])}</span></td>'
-            f'<td>{r["tier"]}</td><td><strong>{new}</strong></td><td>{action}</td>'
+            f'<td>{(c["old"] if c and r["tier"] == "?" else r["tier"])}</td><td><strong>{new}</strong></td><td>{action}</td>'
             f"<td>{html.escape(gate)}</td><td>{html.escape(price)}</td><td>{html.escape(cap)}</td>"
             "</tr>"
         )
@@ -150,7 +156,17 @@ def build_page(ledger, inventory):
     n_mid = final.count("中等")
     n_narrow = final.count("比较窄")
     n_none = final.count("没有")
-    downs = [c for c in ledger["companies"] if c["old"] != c["new"]]
+    downs_mid = [c for c in ledger["companies"] if c["old"] == "中等" and c["new"] == "比较窄"]
+    downs_none = [c for c in ledger["companies"] if c["old"] == "比较窄" and c["new"] == "没有"]
+    batch2 = [c for c in ledger["companies"] if c.get("batch") == 2]
+    mech = {}
+    for c in batch2:
+        mech.setdefault(c.get("mech_type", "—").split("（")[0], []).append(c["name"])
+    weak = [c["name"] for c in batch2 if "（弱）" in c.get("mech_type", "")]
+    mech_rows = "".join(
+        f"<tr><td>{html.escape(k)}</td><td>{len(v)}</td><td>{html.escape('、'.join(v))}</td></tr>"
+        for k, v in sorted(mech.items(), key=lambda x: -len(x[1]))
+    )
 
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -184,7 +200,7 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
   <div class="stat"><b>{n_mid}</b>中等</div>
   <div class="stat"><b>{n_narrow}</b>比较窄</div>
   <div class="stat"><b>{n_none}</b>没有</div>
-  <div class="stat"><b>{len(downs)}</b>本轮下调</div>
+  <div class="stat"><b>{len(downs_mid) + len(downs_none)}</b>本轮下调</div>
 </div>
 
 <h2>这次改了什么</h2>
@@ -204,7 +220,7 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
 <h2>结论</h2>
 <div class="box">
 <p><b>按这套口径，覆盖范围内只剩一家「宽阔」和一家「中等」。</b>腾讯维持「宽阔」：微信关系链不可迁移、2025 年营销服务收入 +19.4% 而毛利率升到 57.5%（提价不丢量）、剔除 9,091.76 亿元投资资产后的经营性 ROIC 40.5%、2022 年以来增量 ROIC 21.3%。柏楚维持「中等」：600 多家整机厂共用同一套软件形成事实标准，毛利率五年 77.66%—80.33%，ROIC 五年均值 16.5%、对 8.5% 资本成本高 8.0 个百分点。</p>
-<p>其余 {len(downs)} 家由「中等」下调至「比较窄」。原因高度一致：<b>它们有的是成本优势、有的是转换成本、有的是受管制定价，但没有一家能通过「提价 10% 不丢量」这一关。</b>白酒三家（五粮液、老窖、汾酒）是最典型的：2025—2026 年不是提价，而是以量补价、批价倒挂、开票价下调。</p>
+<p>其余 {len(downs_mid)} 家由「中等」下调至「比较窄」。原因高度一致：<b>它们有的是成本优势、有的是转换成本、有的是受管制定价，但没有一家能通过「提价 10% 不丢量」这一关。</b>白酒三家（五粮液、老窖、汾酒）是最典型的：2025—2026 年不是提价，而是以量补价、批价倒挂、开票价下调。</p>
 <p>这也意味着：<b>护城河档位不再为高毛利和高 ROE 背书。</b>毛利率 90% 的白酒、86% 的恒瑞、80% 的柏楚，只有柏楚过了定价权这一关。</p>
 </div>
 
@@ -214,9 +230,19 @@ code{{background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5p
 <table><thead><tr><th>公司</th><th>原档</th><th>新档</th><th>本轮动作</th><th>机制门</th><th>定价权</th><th>资本回报</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 
+<h2>第二批：把「比较窄」逐家过一遍机制门</h2>
+<p class="muted">范围：31 家当前档位为「比较窄」的公司。判据只看一件事——壁垒属于转换成本、网络、资源位、牌照配额、品牌，还是只属于良率、成本、交付响应这类经营效率。</p>
+<table><thead><tr><th>机制类型</th><th>家数</th><th>公司</th></tr></thead><tbody>{mech_rows}</tbody></table>
+<div class="box">
+<p><b>结论：只有 {len(downs_none)} 家跌破机制门。</b>{("、".join(c["name"] for c in downs_none)) or "无"}的壁垒是 ODM 的规模与交付响应，整机认证只是进入门槛（客户普遍保留二供），2025 年综合毛利率 7.97%、2026 年前三季 7.59% 创上市新低，四个分部全线降价换份额——按 1.38.6 的定义，这属于经营效率，评「没有」。</p>
+<p>其余 30 家守住「比较窄」的理由各不相同，但都不是效率：许继是电网准入资质、维峰与耐科是车规与设备验证、巨化与东阳光是配额、川投与国投是流域开发权、长电是六库资源、人福是麻精定点、顺丰与康力是网络与维保密度、超达是模具工艺 know-how 带来的 40.9% 对同业 14%—17% 的毛利差。</p>
+<p><b>三家标为边界案例</b>：{("、".join(weak)) or "无"}。它们确有一道验证型壁垒，但毛利与净利都没有体现出溢价，机制成立而变现很弱。再出现一年毛利下行或客户转自研，就按「没有」处理。</p>
+<p class="muted">这一轮的发现是：<b>错误集中在「中等」这一档，不在底部。</b>底部原先按「有没有壁垒」排，方向是对的；真正的偏差是过去把成本优势和高毛利当成了定价权。</p>
+</div>
+
 <h2>待办与限制</h2>
 <div class="box">
-<p>1. 「比较窄 → 没有」的二次筛查：本轮只对原「中等」及以上逐项重判；最低两档中可能存在只有经营效率优势的公司，需要逐家重读机制门。</p>
+<p>1. 「比较窄 → 没有」二次筛查已完成：31 家逐家重读机制门，{len(downs_none)} 家（{"、".join(c["name"] for c in downs_none) or "无"}）降至「没有」，其余 30 家的壁垒属转换成本、资源位、牌照配额、品牌或工艺，维持「比较窄」。见下一节。</p>
 <p>2. {len(latest) - len(ledger["companies"])} 家「维持（未复评）」没有重算 ROIC 序列；新规则下它们不可能升档，但若要写进新报告，仍需补齐三年度 ROIC 与提价情景。</p>
 <p>3. SAP 因取不到可核验的三年 ROIC 序列（欧元报表与商誉口径）按「无证据不得评中等」降为比较窄；补齐后可复评。</p>
 <p>4. 报告正文的第二章仍是原论证，本次在章首插入复核框并在正文替换档位；下一轮逐家重写时要把定价权逐年表并入正文。</p>
