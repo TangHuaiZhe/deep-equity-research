@@ -332,13 +332,13 @@ F("F-2026Q3-CAPEX", "capex", "购建长期资产支付的现金（前三季）",
   DISCLOSE["2026Q3"], ["SRC-FIN-001"], "capex")
 F("F-2026Q3-GROSS-MARGIN", "gross_margin", "销售毛利率（前三季）", 0.304425, "ratio", "2026Q3", "YTD",
   "2026-09-30", DISCLOSE["2026Q3"], ["SRC-FIN-001"], "gross_margin", notes="上年同期 33.99%、2025 全年 33.56%。")
-F("F-2026Q3-SINGLE-REVENUE", "revenue", "营业收入（单季）", 3253.72, "CNY_million", "2026Q3", "Q", "2026-09-30",
+F("F-2026Q3-SINGLE-REVENUE", "revenue_single_q", "营业收入（单季）", 3253.72, "CNY_million", "2026Q3", "Q", "2026-09-30",
   DISCLOSE["2026Q3"], ["SRC-FIN-001"], "revenue", notes="单季同比 +15.74%。")
-F("F-2026Q3-SINGLE-NET", "net_profit_parent", "归母净利润（单季）", 478.83, "CNY_million", "2026Q3", "Q", "2026-09-30",
+F("F-2026Q3-SINGLE-NET", "net_profit_parent_single_q", "归母净利润（单季）", 478.83, "CNY_million", "2026Q3", "Q", "2026-09-30",
   DISCLOSE["2026Q3"], ["SRC-FIN-001"], "net_profit_parent", notes="单季同比 -19.05%。")
-F("F-2026Q3-SINGLE-ADJ", "adjusted_net_profit", "扣非归母净利润（单季）", 458.41, "CNY_million", "2026Q3", "Q",
+F("F-2026Q3-SINGLE-ADJ", "adjusted_net_profit_single_q", "扣非归母净利润（单季）", 458.41, "CNY_million", "2026Q3", "Q",
   "2026-09-30", DISCLOSE["2026Q3"], ["SRC-FIN-001"], "adjusted_net_profit")
-F("F-2026Q3-SINGLE-GM", "gross_margin", "销售毛利率（单季）", round((9269.98 * 0.304425 - 6016.26 * 0.32386) / 3253.72, 4),
+F("F-2026Q3-SINGLE-GM", "gross_margin_single_q", "销售毛利率（单季）", round((9269.98 * 0.304425 - 6016.26 * 0.32386) / 3253.72, 4),
   "ratio", "2026Q3", "Q", "2026-09-30", DISCLOSE["2026Q3"], ["SRC-FIN-001"], None, status="calculated",
   calculation=dict(formula="（前三季收入×前三季毛利率 − 上半年收入×上半年毛利率）÷ 单季收入",
                    input_fact_ids=["F-2026Q3-REVENUE", "F-2026Q3-GROSS-MARGIN", "F-2026H1-REVENUE",
