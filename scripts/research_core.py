@@ -1084,6 +1084,10 @@ def _validate_top_conclusion(report, headings, titles, result):
     for label in TOP_CONCLUSION_LABELS:
         if label not in body:
             result.errors.append(f"{TOP_CONCLUSION}须给出「{label}」，结论与核心赌注置顶")
+    if not re.search(r"概念归属[ \t*]*[：:]", body):
+        result.errors.append(f"{TOP_CONCLUSION}须在价格判断之后写出「**概念归属：**」行：归属的先进方向概念、概念含金量（实质受益／期权型／标签型）与相关收入占比或订单证据")
+    elif not re.search(r"实质受益|期权型|标签型", body):
+        result.errors.append("概念归属须标明概念含金量：实质受益／期权型／标签型")
     if MANUAL_PRICE_RE.search(body):
         result.errors.append("开篇的价格与市值由 {{price_conclusion}} 生成，正文不手写数字")
 
