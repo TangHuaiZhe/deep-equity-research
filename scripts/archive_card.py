@@ -39,6 +39,14 @@ INDUSTRIES = {
     "newenergy": "新能源与电池",
     "logistics": "物流与运输",
 }
+# 护城河四档：不从卡片另开字段，直接从 facts 里的「护城河：档位」取，避免同一事实写两遍后对不上。
+MOATS = {
+    "wide": "宽阔",
+    "medium": "中等",
+    "narrow": "比较窄",
+    "none": "没有",
+}
+MOAT_PATTERN = re.compile(r"护城河[：:]\s*(宽阔|中等|比较窄|没有)")
 # 价格一侧的标签只取这几类；治理否决时另在结论行写明，不用价格标签冒充原因
 RULE_LABEL = {
     "price-pass": "价格通过",
@@ -68,6 +76,18 @@ REQUIRED = (
 DEFAULT_LINK_TEXT = "阅读全文：来源附录、逐期折现与权益桥接、跟踪清单"
 
 
+def parse_moat(text: str) -> str | None:
+    """从卡片文字里取护城河档位键，取不到返回 None。"""
+    match = MOAT_PATTERN.search(text or "")
+    if not match:
+        return None
+    label = match.group(1)
+    for key, value in MOATS.items():
+        if value == label:
+            return key
+    return None
+
+
 def esc(value) -> str:
     return html.escape(str(value).strip(), quote=True)
 
@@ -92,9 +112,10 @@ def build_card(card: dict) -> str:
     verdict = card["verdict"]
     label = VERDICTS[verdict]
     industry = card["industry"]
+    moat = parse_moat(card["facts"])
     href = esc(card["href"])
     lines = [
-        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}" data-industry="{industry}">',
+        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}" data-industry="{industry}" data-moat="{moat}">',
         '        <header class="row-head">',
         '          <div>',
         f'            <p class="row-tags">{esc(card["tags"])} <span class="verdict verdict--{verdict}">{label}</span></p>',
@@ -154,6 +175,11 @@ def check_card(card: dict) -> None:
         raise SystemExit(f"卡片缺少字段：{', '.join(missing)}")
     if card["verdict"] not in VERDICTS:
         raise SystemExit(f"verdict 只能是 {', '.join(VERDICTS)}，收到 {card['verdict']!r}")
+    if parse_moat(card["facts"]) is None:
+        raise SystemExit(
+            "facts 须写明护城河档位，形如「护城河：中等（2026-12-13 查询，非实时）」，"
+            f"可取值 {'、'.join(MOATS.values())}"
+        )
     if card["industry"] not in INDUSTRIES:
         raise SystemExit(
             "industry 只能是 "
@@ -218,14 +244,23 @@ def main() -> int:
         action="store_true",
         help="列出卡片 industry 字段可选的分档键与中文名，不写文件",
     )
+    parser.add_argument(
+        "--list-moats",
+        action="store_true",
+        help="列出 facts 里护城河档位可选的中文名与筛选键，不写文件",
+    )
     args = parser.parse_args()
 
     if args.list_industries:
         for key, label in INDUSTRIES.items():
             print(f"{key}\t{label}")
         return 0
+    if args.list_moats:
+        for key, label in MOATS.items():
+            print(f"{key}\t{label}")
+        return 0
     if not args.card:
-        parser.error("缺少 --card（或用 --list-industries 查看可选行业）")
+        parser.error("缺少 --card（或用 --list-industries、--list-moats 查看可选值）")
 
     card = json.loads(Path(args.card).read_text(encoding="utf-8"))
     check_card(card)

@@ -84,6 +84,10 @@ class CheckCardTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             archive_card.check_card(card(industry="白酒"))
 
+    def test_requires_moat_in_facts(self) -> None:
+        with self.assertRaises(SystemExit):
+            archive_card.check_card(card(facts="收盘价 10.00 元 · 总市值 100.0 亿元（2026-01-01 查询，非实时）"))
+
 
 class BuildCardTests(unittest.TestCase):
     def test_renders_basis_block_and_rule(self) -> None:
@@ -98,6 +102,12 @@ class BuildCardTests(unittest.TestCase):
     def test_renders_data_industry(self) -> None:
         html = archive_card.build_card(card(industry="consumer"))
         self.assertIn('data-industry="consumer"', html.splitlines()[0])
+
+    def test_renders_data_moat(self) -> None:
+        html = archive_card.build_card(card())
+        self.assertIn('data-moat="narrow"', html.splitlines()[0])
+        wide = archive_card.build_card(card(facts="总市值 100.0 亿元 · 护城河：宽阔（2026-01-01 查询，非实时）"))
+        self.assertIn('data-moat="wide"', wide.splitlines()[0])
 
     def test_governance_tag_follows_price_tag(self) -> None:
         gov = card(verdict="avoid", verdict_rule="governance")
@@ -130,7 +140,8 @@ class ArchiveIndexTests(unittest.TestCase):
             verdict = re.search(r'data-verdict="(\w+)"', entry).group(1)
             rule = re.search(r'data-rule="([\w-]+)"', entry).group(1)
             self.assertIn(rule, archive_card.ALLOWED_RULES[verdict], href)
-            self.assertIn('<div class="row-basis"', entry, href)
+            # 档案里可能给 row-basis 追加 data-moat-review 等复核标记，只校验结构存在
+            self.assertRegex(entry, r'<div[^>]*\bclass="row-basis"', href)
             result = re.search(r'basis-result">(.*?)</p>', entry, re.S).group(1)
             label = archive_card.VERDICTS[verdict]
             self.assertIn(label, result, href)
@@ -157,6 +168,28 @@ class ArchiveIndexTests(unittest.TestCase):
         for key in chips - {"all"}:
             self.assertIn(key, archive_card.INDUSTRIES, f"筛选条出现未登记行业 {key}")
         self.assertEqual(sum(counted.values()), len(cards))
+
+    def test_every_published_card_has_known_moat(self) -> None:
+        import re
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<article class="report-row".*?</article>', text, re.S)
+        counted: dict[str, int] = {}
+        for entry in cards:
+            href = re.search(r'href="(reports/[^"]+)"', entry).group(1)
+            match = re.search(r'data-moat="([a-z]+)"', entry)
+            self.assertTrue(match, f"{href} 缺 data-moat")
+            key = match.group(1)
+            self.assertIn(key, archive_card.MOATS, href)
+            self.assertEqual(key, archive_card.parse_moat(entry), f"{href} 的 data-moat 与卡片文字不一致")
+            counted[key] = counted.get(key, 0) + 1
+
+        chips = set(re.findall(r'data-moat-filter="([a-z]+)"', text))
+        self.assertIn("all", chips)
+        for key in counted:
+            self.assertIn(key, chips, f"筛选条缺护城河档位 {key}（{archive_card.MOATS[key]}）")
+        for key in chips - {"all", "unknown"}:
+            self.assertIn(key, archive_card.MOATS, f"筛选条出现未登记档位 {key}")
 
 
 if __name__ == "__main__":
