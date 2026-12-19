@@ -174,6 +174,48 @@ def _currency(record: dict, label: str) -> str:
     return value
 
 
+SHARE_COUNT_UNITS = {
+    "shares": 1, "share": 1, "count": 1,
+    "thousand_shares": 1_000,
+    "10k_shares": 10_000, "wan_shares": 10_000, "万股": 10_000,
+    "million_shares": 1_000_000, "百万股": 1_000_000,
+    "100m_shares": 100_000_000,
+    "billion_shares": 1_000_000_000,
+}
+
+
+def _share_count_facts(pack: dict):
+    for fact in pack.get("facts") or []:
+        if not isinstance(fact, dict) or fact.get("status") not in {"reported", "calculated"}:
+            continue
+        label = str(fact.get("label") or "")
+        metric = str(fact.get("metric") or "")
+        if not ("总股本" in label or metric in {"total_shares", "shares_total", "share_capital"}):
+            continue
+        if any(word in label for word in ("比例", "占比", "总市值", "流通")):
+            continue
+        scale = SHARE_COUNT_UNITS.get(str(fact.get("unit") or ""))
+        value = fact.get("value")
+        if scale is None or isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            continue
+        yield str(fact.get("id") or "总股本"), float(value) * scale
+
+
+def _check_quote_scale(pack: dict, market_cap: float, price: float) -> None:
+    """总市值须等于股价 × 总股本（允许 0.5–1.5 倍误差），拦截元／百万元等量级错误。"""
+    candidates = list(_share_count_facts(pack))
+    if not candidates:
+        return
+    ratios = [(fact_id, market_cap / (price * count)) for fact_id, count in candidates]
+    if any(0.5 <= ratio <= 1.5 for _, ratio in ratios):
+        return
+    fact_id, ratio = ratios[0]
+    raise ValueError(
+        f"quote.market_cap 与 price × 总股本（{fact_id}）量级不符：比值为 {ratio:.4g} 倍，"
+        "应为 0.5–1.5 倍；请核对 market_cap 是否以元为单位、总股本数量级是否正确"
+    )
+
+
 def assess_price(pack: dict) -> PriceAssessment:
     """Evaluate the current report contract. Amounts use currency units of the whole company."""
     research = _record(pack.get("research"), "research")
@@ -192,6 +234,7 @@ def assess_price(pack: dict) -> PriceAssessment:
             price = _number(item.get("price"), "quote.price")
             if price <= 0:
                 raise ValueError("行情每股价格须为正数")
+            _check_quote_scale(pack, market_cap, price)
         quote_at = item.get("as_of")
         try:
             timestamp = datetime.fromisoformat(quote_at)

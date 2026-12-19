@@ -164,6 +164,7 @@ def build_raw_pack() -> dict:
                 "period": "2022-11-30/2025-11-30",
                 "locator": "公告编号 TEST-001",
                 "coverage": ["insider_transactions"],
+                "insider_directions": ["increase", "decrease"],
                 "notes": "仅用于测试",
             },
         ],

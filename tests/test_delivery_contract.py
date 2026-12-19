@@ -9,7 +9,10 @@ import tempfile
 import unittest
 
 from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
-from research_core import REPORT_BLOCKS, derive_financial_metrics, governance_screen, validate_fact_pack, validate_report
+from research_core import (
+    REPORT_BLOCKS, ValidationResult, _validate_insider_claims, derive_financial_metrics,
+    governance_screen, validate_fact_pack, validate_report,
+)
 from valuation import assess_price
 
 
@@ -242,6 +245,83 @@ class DeliveryContractTests(unittest.TestCase):
             result = subprocess.run(verify, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn("最终 HTML 网页与底稿及模型不一致", result.stdout)
+
+
+class GuardrailTests(unittest.TestCase):
+    def test_exclusion_requires_bidirectional_insider_source(self):
+        pack = delivery_pack()
+        pack["insider_transactions"][0]["action"] = "decrease"
+        source = next(item for item in pack["sources"] if item["id"] == "SRC-INS-001")
+        source.pop("insider_directions")
+        errors = " ".join(validate_fact_pack(pack).errors)
+        self.assertIn("未声明双向覆盖", errors)
+        self.assertEqual(governance_screen(pack)[0], "undetermined")
+        source["insider_directions"] = ["decrease"]
+        self.assertEqual(governance_screen(pack)[0], "undetermined")
+        source["insider_directions"] = ["increase", "decrease"]
+        self.assertTrue(validate_fact_pack(pack).ok, validate_fact_pack(pack).errors)
+        self.assertEqual(governance_screen(pack)[0], "exclude")
+
+    def test_insider_directions_field_shape_is_validated(self):
+        pack = delivery_pack()
+        source = next(item for item in pack["sources"] if item["id"] == "SRC-INS-001")
+        source["insider_directions"] = ["increase", "hold"]
+        self.assertTrue(any("insider_directions" in error for error in validate_fact_pack(pack).errors))
+
+    def test_zero_claim_checker_blocks_contradiction_and_accepts_hedged_text(self):
+        pack = delivery_pack()
+        draft = delivery_draft(pack)
+        anchor = "实控人增持。[INS:INS-2024-001]"
+        contradiction = draft.replace(anchor, anchor + " 控制层五年只有减持，没有一次增持。")
+        errors = " ".join(validate_report(contradiction, pack).errors)
+        self.assertIn("类绝对表述", errors)
+        self.assertIn("与底稿矛盾", errors)
+        hedged = draft.replace(anchor, anchor + " 已核实的主动交易并非全部为减持，未触发「只有主动减持」的治理否决。")
+        self.assertNotIn("类绝对表述", " ".join(validate_report(hedged, pack).errors))
+
+    def test_zero_claim_requires_bidirectional_source_when_no_opposite_trades(self):
+        pack = delivery_pack()
+        pack["insider_transactions"][0]["action"] = "decrease"
+        source = next(item for item in pack["sources"] if item["id"] == "SRC-INS-001")
+        source.pop("insider_directions")
+        result = ValidationResult()
+        _validate_insider_claims("控制层五年只有减持，零增持。", pack, result)
+        self.assertTrue(any("未提供声明双向覆盖" in error for error in result.errors))
+        source["insider_directions"] = ["increase", "decrease"]
+        result = ValidationResult()
+        _validate_insider_claims("控制层五年只有减持，零增持。", pack, result)
+        self.assertEqual(result.errors, [])
+
+    def test_market_cap_scale_must_match_price_and_share_count(self):
+        pack = delivery_pack()
+        pack["facts"].append({
+            "id": "F-SHARES", "category": "market", "metric": "total_shares", "label": "总股本",
+            "period": "2025-11-30", "period_type": "point", "unit": "shares", "value": 10,
+            "status": "reported", "confidence": "high", "source_ids": ["MARKET"],
+            "disclosed_at": "2025-11-30", "data_date": "2025-11-30",
+        })
+        self.assertAlmostEqual(assess_price(pack).market_cap, 700)
+        pack["quote"]["market_cap"] = 70000.0
+        with self.assertRaisesRegex(ValueError, "量级不符"):
+            assess_price(pack)
+        pack["quote"]["market_cap"] = 7.0
+        with self.assertRaisesRegex(ValueError, "量级不符"):
+            assess_price(pack)
+
+    def test_ratio_unit_rejects_multiple_style_values(self):
+        pack = delivery_pack()
+        sample = {
+            "id": "F-PE-BAD", "category": "market", "metric": "pe_ttm", "label": "市盈率测试",
+            "period": "2025-11-30", "period_type": "point", "unit": "ratio", "value": 70.08,
+            "status": "reported", "confidence": "high", "source_ids": ["MARKET"],
+            "disclosed_at": "2025-11-30", "data_date": "2025-11-30",
+        }
+        pack["facts"].append(sample)
+        errors = " ".join(validate_fact_pack(pack).errors)
+        self.assertIn("unit=ratio", errors)
+        sample["unit"] = "x"
+        self.assertNotIn("unit=ratio", " ".join(validate_fact_pack(pack).errors))
+
 
 
 if __name__ == "__main__":

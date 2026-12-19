@@ -260,6 +260,56 @@ CONTROLLING_ROLES = {"actual_controller", "controlling_shareholder"}
 INSIDER_ROLES = CONTROLLING_ROLES | {
     "director", "independent_director", "supervisor", "executive", "acting_in_concert", "related_party",
 }
+INSIDER_DIRECTIONS = {"increase", "decrease"}
+
+
+def _has_bidirectional_insider_source(pack: dict, source_index: dict | None = None) -> bool:
+    """覆盖来源里须有一条同时声明增持与减持（全量持股变动清单），才允许下「只有减持」结论。"""
+    coverage = pack.get("insider_coverage") or {}
+    if source_index is None:
+        source_index = {
+            source.get("id"): source for source in pack.get("sources") or [] if isinstance(source, dict)
+        }
+    for ref in coverage.get("source_ids") or []:
+        if not isinstance(ref, str):
+            continue
+        source = source_index.get(ref) or {}
+        directions = source.get("insider_directions")
+        if isinstance(directions, list) and INSIDER_DIRECTIONS.issubset(
+            {item for item in directions if isinstance(item, str)}
+        ):
+            return True
+    return False
+
+
+def _active_window_trades(pack: dict) -> list[dict]:
+    coverage = pack.get("insider_coverage") or {}
+    start, end = coverage.get("start_date"), coverage.get("end_date")
+    if not isinstance(start, str) or not isinstance(end, str):
+        return []
+    trades = []
+    for item in pack.get("insider_transactions") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("status") not in {"completed", "executed"} or item.get("nature") != "active":
+            continue
+        executed_at = item.get("executed_at")
+        if not isinstance(executed_at, str):
+            continue
+        start_at = item.get("executed_from") or executed_at
+        if not isinstance(start_at, str):
+            start_at = executed_at
+        if start <= start_at[:10] and executed_at[:10] <= end:
+            trades.append(item)
+    return trades
+
+
+def _exclusion_candidate(trades: list[dict]) -> list[dict]:
+    parent = [item for item in trades if item.get("role") in CONTROLLING_ROLES]
+    for grouping in (parent, trades):
+        if grouping and all(item.get("action") == "decrease" for item in grouping):
+            return grouping
+    return []
 
 
 def governance_screen(pack: dict) -> tuple[str, list[dict]]:
@@ -267,16 +317,12 @@ def governance_screen(pack: dict) -> tuple[str, list[dict]]:
     coverage = pack.get("insider_coverage") or {}
     if coverage.get("status") != "complete":
         return "undetermined", []
-    trades = [
-        item for item in pack["insider_transactions"]
-        if item["status"] in {"completed", "executed"} and item["nature"] == "active"
-        and coverage["start_date"] <= (item.get("executed_from") or item["executed_at"])[:10]
-        and item["executed_at"][:10] <= coverage["end_date"]
-    ]
-    parent = [item for item in trades if item["role"] in CONTROLLING_ROLES]
-    for grouping in (parent, trades):
-        if grouping and all(item["action"] == "decrease" for item in grouping):
-            return "exclude", grouping
+    trades = _active_window_trades(pack)
+    grouping = _exclusion_candidate(trades)
+    if grouping:
+        if not _has_bidirectional_insider_source(pack):
+            return "undetermined", []
+        return "exclude", grouping
     return "not_triggered", []
 
 def _fact_has_financial_provenance(
@@ -372,6 +418,14 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
             parse_iso_datetime(source.get("queried_at"), f"来源 {source_id}.queried_at", result)
             if not isinstance(source.get("coverage"), list) or not source["coverage"]:
                 result.errors.append(f"金融 Skill 来源 {source_id} 缺少 coverage 字段说明")
+        directions = source.get("insider_directions")
+        if directions is not None and (
+            not isinstance(directions, list) or not directions
+            or any(not isinstance(item, str) or item not in INSIDER_DIRECTIONS for item in directions)
+        ):
+            result.errors.append(
+                f"来源 {source_id}.insider_directions 须为 increase、decrease 组成的非空数组"
+            )
         published_at_value = source.get("published_at")
         if published_at_value:
             published_date = parse_iso_date_or_datetime(
@@ -398,6 +452,11 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
         if status in {"reported", "calculated"}:
             if not finite_number(fact.get("value")):
                 result.errors.append(f"{label} 的有效数值必须是有限数字")
+            elif fact.get("unit") == "ratio" and abs(fact.get("value")) > 10:
+                result.errors.append(
+                    f"{label} 的 unit=ratio 但数值为 {fact.get('value'):g}，超过 1000%；"
+                    "倍数（PE、PB 等）请改用 unit='x'，百分比请先除以 100"
+                )
         elif fact.get("value") is not None:
             result.errors.append(f"{label} 状态为 {status} 时 value 必须为 null")
         if status == "reported" and not fact.get("source_ids"):
@@ -587,6 +646,12 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
             if not any(source_index.get(ref, {}).get("type") in FILING_SOURCE_TYPES
                        for ref in coverage.get("source_ids") or [] if isinstance(ref, str)):
                 result.errors.append("insider_coverage 必须记录已检索的原始来源")
+            if mode in {"complete", "limited"} and _exclusion_candidate(_active_window_trades(pack)) \
+                    and not _has_bidirectional_insider_source(pack, source_index):
+                result.errors.append(
+                    "已核实主动交易仅见减持，但覆盖来源未声明双向覆盖（insider_directions "
+                    "同时包含 increase 与 decrease），不能据此触发治理否决；请补充双向全量增减持来源"
+                )
             if not insider_index and not coverage.get("no_records_statement"):
                 result.errors.append("未发现增减持记录时必须填写 no_records_statement")
             if mode != "archive" and any(item.get("nature") == "unknown" for item in insider_index.values()):
@@ -843,6 +908,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if present != [title for title in official_order if title in present]:
             result.errors.append("报告章节必须按规范顺序编排且不能重复")
         _validate_report_blocks(report_text, pack, chapter_headings, result)
+        _validate_insider_claims(report_text, pack, result)
     numbered_items = re.compile(r"^ {0,3}([0-9]{1,9})[.)][ \t]+\S", re.MULTILINE)
     if (
         mode == "archive"
@@ -1002,6 +1068,58 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         result.warnings.append("报告未使用 [S:来源ID] 标签；来源附录的机器校验能力有限")
 
     return result
+
+
+ZERO_INCREASE_CLAIM_RE = re.compile(
+    r"(?:零增持|从未增持|未曾增持|无增持|并无增持|"
+    r"(?:没有|未)(?:过|曾|有)?(?:一次|一笔|任何|任一笔)?(?:主动)?增持|"
+    r"未(?:发现|见|取得)(?:任何|一笔)?(?:主动)?增持|"
+    r"0\s*笔(?:已执行的?)?(?:主动)?增持|增持\s*0(?:\.0+)?\s*股|"
+    r"仅(?:有|为)?(?:主动)?减持|只有(?:主动)?减持|全部(?:为|是)(?:主动)?减持|清一色减持)"
+)
+ZERO_DECREASE_CLAIM_RE = re.compile(
+    r"(?:零减持|从未减持|未曾减持|无减持|并无减持|"
+    r"(?:没有|未)(?:过|曾|有)?(?:一次|一笔|任何|任一笔)?(?:主动)?减持|"
+    r"未(?:发现|见|取得)(?:任何|一笔)?(?:主动)?减持|"
+    r"0\s*笔(?:已执行的?)?(?:主动)?减持|减持\s*0(?:\.0+)?\s*股|"
+    r"仅(?:有|为)?(?:主动)?增持|只有(?:主动)?增持|全部(?:为|是)(?:主动)?增持|清一色增持)"
+)
+_CLAIM_QUOTES = "「“\"'『"
+_CLAIM_NEGATION_RE = re.compile(r"(?:并非|不是|而非|而不是|未触发|不构成|不存在|不能写|不得写|不能说|并未|没有写)$")
+
+
+def _claim_is_hedged(text: str, position: int) -> bool:
+    if position > 0 and text[position - 1] in _CLAIM_QUOTES:
+        return True
+    prefix = text[max(0, position - 12):position]
+    return bool(_CLAIM_NEGATION_RE.search(prefix))
+
+
+def _validate_insider_claims(report: str, pack: dict, result: ValidationResult) -> None:
+    """「零增持／只有减持」类绝对表述须与底稿一致，且由双向全量来源支撑。"""
+    coverage = pack.get("insider_coverage") or {}
+    bidirectional = coverage.get("status") == "complete" and _has_bidirectional_insider_source(pack)
+    trades = _active_window_trades(pack)
+    for kind, pattern in (("increase", ZERO_INCREASE_CLAIM_RE), ("decrease", ZERO_DECREASE_CLAIM_RE)):
+        claims = [
+            match.group(0) for match in pattern.finditer(report)
+            if not _claim_is_hedged(report, match.start())
+        ]
+        if not claims:
+            continue
+        opposite = [item for item in trades if item.get("action") == kind]
+        direction = "增持" if kind == "increase" else "减持"
+        if opposite:
+            sample = opposite[0].get("id") or opposite[0].get("person") or ""
+            result.errors.append(
+                f"报告出现「{claims[0]}」类绝对表述，但事实包登记了 {len(opposite)} 笔已执行主动{direction}"
+                f"（如 {sample}），与底稿矛盾"
+            )
+        elif not bidirectional:
+            result.errors.append(
+                f"报告出现「{claims[0]}」类绝对表述，但 insider_coverage 未提供声明双向覆盖"
+                "（insider_directions 同时包含 increase 与 decrease）的完整来源，不能下零增持/只有减持结论"
+            )
 
 
 def _validate_report_blocks(report, pack, headings, result):

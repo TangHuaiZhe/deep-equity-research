@@ -66,6 +66,8 @@ research/<证券代码>/<研究基准日>/report.md
 
 金融 Skill 来源必须记录查询时间和真实返回字段 `coverage`。工具已安装、查询成功或返回证券名称，不等于覆盖某个财务字段。
 
+用于增减持筛选的来源可用 `insider_directions` 声明该来源能看到的交易方向：例如同花顺「高管及关联人持股」页、交易所董监高持股变动栏目等全量持股变动清单写 `["increase", "decrease"]`；只披露减持计划或减持结果的公告写 `["decrease"]`。只有覆盖来源里至少一条同时声明 `increase` 与 `decrease`（双向全量），才允许得出「控制层只有减持、零增持」的判断并触发治理否决；否则 `governance_screen` 返回 `undetermined`，事实包校验也会报错。
+
 ## 4. 事实
 
 事实记录示例：
@@ -97,7 +99,7 @@ research/<证券代码>/<研究基准日>/report.md
 - `status` 只能是 `reported`、`calculated`、`missing` 或 `not_applicable`。
 - `reported` 必须有来源；`calculated` 必须有公式和 `input_fact_ids`。
 - `missing` 与 `not_applicable` 的 `value` 必须为 `null`，并在 `notes` 说明原因。
-- 比率统一用小数存储，例如 35% 存为 `0.35`；展示层再格式化为百分比。
+- 比率统一用小数存储，例如 35% 存为 `0.35`；展示层再格式化为百分比。市盈率、市净率、倍数类指标使用 `unit="x"`（如 `70.08`），不得放进 `ratio`；`ratio` 数值绝对值超过 10（即超过 1000%）会被校验拒绝，防止倍数被渲染成百分比。
 - 金额单位放在 `unit`，不得依靠上下文猜测万元、百万元或亿元。
 - 对自动复算的金额使用 `CNY`、`CNY_thousand`、`CNY_million` 等可归一格式，也支持 `wan`（万）、`yi`（亿）及 `100million`（亿）后缀。不同币种先按可核验汇率归一，并留存计算证据。相同财年、指标只登记一个用于报告的可比版本。若合并范围、会计准则或比较口径有差异，在事实中登记 `scope`、`accounting_standard`、`comparison_basis` 并先处理差异。
 - 最近 3～5 个完整财年都要为九项必需趋势建立记录；即使缺失，也要建立 `missing` 记录，不能直接删除单元格。
@@ -153,6 +155,8 @@ python3 scripts/fact_pack.py derive input.json --output derived.json
 
 `insider_coverage` 的 `status` 取 `complete` 或 `limited`。充分的检索期须覆盖到研究基准日，默认回溯五年，至少回溯三年，上市不足三年时覆盖上市以来。登记实际检索的交易所、公司公告或监管来源。充分检索后未发现记录时填写 `no_records_statement`，说明来源和覆盖期。覆盖受限或交易性质未核清时登记 `limitation`。
 
+增减持检索必须以能同时看到增持和减持的全量清单为入口（如 `insider_directions` 为 `["increase", "decrease"]` 的高管持股变动页），再回查原始公告逐笔固定日期、价格和金额；减持公告只证明减持，不能单独作为「零增持／只有减持」的依据。协议转让、公益捐赠、股权激励授予、继承等内部划转按 `nature="other"` 单列，不得遗漏，也不计入主动交易。报告校验会检查「零增持」「从未增持」「只有减持」「全部为减持」等绝对表述：与已登记的主动增持记录矛盾，或覆盖来源没有声明双向覆盖时直接报错；被引号包裹的规则名或「并非」「未触发」等否定语境除外。
+
 新版报告的每笔交易以 `role` 记录身份，用 `action`（`increase` 增持或 `decrease` 减持）、`status`（`planned` 计划、`executed` 已执行、`completed` 已完成、`cancelled` 取消）和 `nature`（`active` 主动、`other` 其他、`unknown` 未查明）保留区别。身份使用 `actual_controller`（实控人）、`controlling_shareholder`（控股股东）、`acting_in_concert`（一致行动人）、`director`（董事）、`independent_director`（独董）、`supervisor`（监事）、`executive`（高管）或 `related_party`（相关主体）。已执行主动交易必须有 `executed_at`（实际成交日期）、`disclosed_at`（披露日期）、正数整数 `shares`（股数）及原始披露。去重后的累计成交仍按实际可核验区间计算，只在完整检索覆盖内判定。
 
 ## 机构盈利预测的可选结构化字段
@@ -207,7 +211,7 @@ python3 scripts/validate_report.py --facts facts.json --report report.md --html 
 
 | 区块 | 必需内容 |
 |---|---|
-| `quote` | `market_cap` 为正数总市值（公司整体口径，币种单位），是估值比较的基准；`price` 为可选的每股价格，只作展示；`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。 |
+| `quote` | `market_cap` 为正数总市值（公司整体口径，必须以**元**为单位，不得填百万元），是估值比较的基准；`price` 为可选的每股价格；`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。事实包登记了总股本（`label` 含「总股本」，单位支持 `shares`、`million_shares`、`10k_shares` 等）时，校验器要求 `market_cap / (price × 总股本)` 落在 0.5–1.5 倍之间，否则报量级不符，拦截元／百万元混填。 |
 | `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为权益价值币种，`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
 | 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate` 和 `equity_adjustments`；金额用币种单位，情景输出的是公司整体权益价值，不需要每股价值或股数。可选 `probability`（0–1 小数）记录该情景概率，三情景须同时给出且合计为 1，程序据此计算概率加权权益价值与期望回报；概率来源写在第九章，不省略依据。 |
 | 终值 | `terminal.type` 为 `perpetuity`（永续）时提供 `growth_rate`（增长率）及 `next_cash_flow`（终值后首期自由现金流），折现率应高于增速。`finite`（有限寿命）时清算与复原现金流已经包含在预测现金流内。 |
