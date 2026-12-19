@@ -1379,8 +1379,12 @@ def _validate_buffett_check(report: str, headings, titles, result: ValidationRes
     for gate in ("能力圈", "生意质量", "管理层", "价格"):
         if gate not in section:
             result.errors.append(f"巴菲特标准体检缺少闸门：{gate}")
+    if re.search(r"能力圈[^\n|]*\|[^\n|]*(?:通过|不通过)", section):
+        result.errors.append("能力圈只评可理解性，不得写「能力圈通过／不通过」；是否在能力圈内由读者自判")
+    if not re.search(r"(?:自行判断|由你判断|自判)", section):
+        result.errors.append("巴菲特标准体检须注明：是否在你的能力圈内由你判断")
     dims = {
-        "能力圈": ("10", r"能力圈\s*(\d{1,2})\s*/\s*10"),
+        "可理解性": ("10", r"(?:可理解性|能力圈)\s*(\d{1,2})\s*/\s*10"),
         "生意质量": ("25", r"生意质量\s*(\d{1,2})\s*/\s*25"),
         "资本回报": ("20", r"资本回报\s*(\d{1,2})\s*/\s*20"),
         "管理层": ("20", r"管理层\s*(\d{1,2})\s*/\s*20"),
@@ -1413,8 +1417,8 @@ def _validate_buffett_check(report: str, headings, titles, result: ValidationRes
         result.errors.append("巴菲特标准体检须给出反向 DCF／反向估值结果")
     if "安全边际" not in section:
         result.errors.append("巴菲特标准体检须给出安全边际与价格条件")
-    if top_label in {"不符合", "能力圈外"} and not re.search(r"(?:否决|不通过)", section):
-        result.errors.append("巴菲特标准为不符合或能力圈外，但四关表没有对应的否决或不通过记录")
+    if top_label == "不符合" and not re.search(r"(?:否决|不通过)", section):
+        result.errors.append("巴菲特标准为不符合，但四关表没有对应的否决或不通过记录")
 
 
 def _validate_conciseness(report: str, headings, titles, result: ValidationResult) -> None:

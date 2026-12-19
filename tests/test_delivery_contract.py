@@ -379,12 +379,12 @@ class GuardrailTests(unittest.TestCase):
 
 | 闸门 | 结果 | 证据 |
 |---|---|---|
-| 1 能力圈 | 通过 | 测试可理解 |
+| 1 能力圈（自检） | 可理解性：相对容易（7/10） | 测试可理解；是否在你的能力圈内由你判断 |
 | 2 生意质量 | 否决 | 增量 ROIC 为负 |
 | 3 管理层治理 | 通过 | 未发现诚信否决 |
 | 4 价格安全边际 | 不通过 | 安全边际不足 |
 
-**五维评分：27/100**（能力圈 7/10 · 生意质量 7/25 · 资本回报 3/20 · 管理层 7/20 · 价格 3/25）
+**五维评分：27/100**（可理解性 7/10 · 生意质量 7/25 · 资本回报 3/20 · 管理层 7/20 · 价格 3/25）
 
 owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为负。
 
@@ -420,6 +420,14 @@ owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为�
         result = ValidationResult()
         _validate_buffett_check(mismatch, headings, titles, result)
         self.assertTrue(any("不一致" in error for error in result.errors))
+        gate_status = body.replace("可理解性：相对容易（7/10）", "通过（7/10）")
+        result = ValidationResult()
+        _validate_buffett_check(gate_status, headings, titles, result)
+        self.assertTrue(any("能力圈通过" in error for error in result.errors))
+        no_self_judge = body.replace("；是否在你的能力圈内由你判断", "")
+        result = ValidationResult()
+        _validate_buffett_check(no_self_judge, headings, titles, result)
+        self.assertTrue(any("由你判断" in error for error in result.errors))
         long_body = body.replace("生意。", "生意。" + "很长" * 6000)
         headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", long_body, re.MULTILINE))
         titles = [heading[1] for heading in headings]
