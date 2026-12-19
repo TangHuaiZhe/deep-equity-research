@@ -1088,11 +1088,78 @@ _CLAIM_QUOTES = "「“\"'『"
 _CLAIM_NEGATION_RE = re.compile(r"(?:并非|不是|而非|而不是|未触发|不构成|不存在|不能写|不得写|不能说|并未|没有写)$")
 
 
-def _claim_is_hedged(text: str, position: int) -> bool:
-    if position > 0 and text[position - 1] in _CLAIM_QUOTES:
+_CLAIM_SUFFIX_HEDGES = ("公开检索", "非完整", "不保证", "无法确认", "未经核实", "未经审计", "未完整")
+
+
+def _claim_is_hedged(text: str, start: int, end: int) -> bool:
+    if start > 0 and text[start - 1] in _CLAIM_QUOTES:
         return True
-    prefix = text[max(0, position - 12):position]
-    return bool(_CLAIM_NEGATION_RE.search(prefix))
+    line_start = text.rfind("\n", 0, start) + 1
+    if text[line_start:start].lstrip().startswith("#"):
+        return True
+    prefix = text[max(0, start - 12):start]
+    if _CLAIM_NEGATION_RE.search(prefix):
+        return True
+    suffix = text[end:end + 20]
+    return any(word in suffix for word in _CLAIM_SUFFIX_HEDGES)
+
+
+def _sentence_around(text: str, start: int, end: int) -> str:
+    left = max(text.rfind(char, 0, start) for char in "。；;\n") + 1
+    rights = [index for char in "。；;\n" if (index := text.find(char, end)) != -1]
+    right = min(rights) if rights else len(text)
+    return text[left:right]
+
+
+def _person_aliases(name: str) -> set[str]:
+    aliases = {name}
+    short = re.sub(r"^(?:深圳|北京|上海|广州|杭州|成都|宁波|苏州|江苏|浙江|广东|中国)", "", name)
+    short = re.sub(
+        r"(?:发展有限公司|股份有限公司|有限责任公司|有限公司|合伙企业（有限合伙）|合伙企业\(有限合伙\))$",
+        "", short,
+    )
+    if len(short) >= 2:
+        aliases.add(short)
+    return aliases
+
+
+def _claim_is_scoped_to_subject(sentence: str, pack: dict, kind: str, trades: list[dict]) -> bool:
+    """句子只谈某个具名主体或「董监高／控股股东」时，反向交易来自其他主体不算矛盾。"""
+    names = [
+        str(item.get("person")) for item in pack.get("insider_transactions") or []
+        if isinstance(item, dict) and isinstance(item.get("person"), str) and item.get("person")
+    ]
+    mentioned = {
+        name for name in dict.fromkeys(names)
+        if any(alias in sentence for alias in _person_aliases(name))
+    }
+    roles_by_person = {
+        str(item.get("person")): item.get("role")
+        for item in pack.get("insider_transactions") or [] if isinstance(item, dict)
+    }
+    controlling_mentioned = {
+        name for name in mentioned if roles_by_person.get(name) in CONTROLLING_ROLES
+    }
+    if controlling_mentioned:
+        return not any(
+            item.get("action") == kind and item.get("person") in controlling_mentioned
+            for item in trades
+        )
+    if mentioned:
+        return not any(
+            item.get("action") == kind and item.get("person") in mentioned for item in trades
+        )
+    if any(word in sentence for word in ("控股股东", "实际控制人", "实控人")):
+        if any(item.get("action") == kind and item.get("role") in CONTROLLING_ROLES for item in trades):
+            return False
+        return True
+    if any(word in sentence for word in ("董监高", "董事", "监事", "高级管理人员", "高管")):
+        insider_roles = {"director", "independent_director", "supervisor", "executive"}
+        if any(item.get("action") == kind and item.get("role") in insider_roles for item in trades):
+            return False
+        return True
+    roles = {item.get("role") for item in trades if item.get("action") == kind}
+    return bool(roles) and roles <= {"related_party", "acting_in_concert"}
 
 
 def _validate_insider_claims(report: str, pack: dict, result: ValidationResult) -> None:
@@ -1103,7 +1170,10 @@ def _validate_insider_claims(report: str, pack: dict, result: ValidationResult) 
     for kind, pattern in (("increase", ZERO_INCREASE_CLAIM_RE), ("decrease", ZERO_DECREASE_CLAIM_RE)):
         claims = [
             match.group(0) for match in pattern.finditer(report)
-            if not _claim_is_hedged(report, match.start())
+            if not _claim_is_hedged(report, match.start(), match.end())
+            and not _claim_is_scoped_to_subject(
+                _sentence_around(report, match.start(), match.end()), pack, kind, trades
+            )
         ]
         if not claims:
             continue
