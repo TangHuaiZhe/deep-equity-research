@@ -11,8 +11,8 @@ import unittest
 
 from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
 from research_core import (
-    REPORT_BLOCKS, ValidationResult, _validate_concise_structure, _validate_conciseness,
-    _validate_insider_claims, derive_financial_metrics, governance_screen,
+    REPORT_BLOCKS, ValidationResult, _validate_buffett_check, _validate_concise_structure,
+    _validate_conciseness, _validate_insider_claims, derive_financial_metrics, governance_screen,
     validate_fact_pack, validate_report,
 )
 from render_report import render_html
@@ -345,6 +345,10 @@ class GuardrailTests(unittest.TestCase):
 
 结论与核心赌注。
 
+**投资结论：不考虑（缺乏吸引力）。**
+
+**巴菲特标准：** 不符合（生意质量硬否决；五维 27/100）。体检标签不替代投资结论。
+
 ## 一、生意与行业
 
 生意。
@@ -371,6 +375,19 @@ class GuardrailTests(unittest.TestCase):
 
 ## 七、核心赌注、反方与跟踪
 
+### 巴菲特标准体检
+
+| 闸门 | 结果 | 证据 |
+|---|---|---|
+| 1 能力圈 | 通过 | 测试可理解 |
+| 2 生意质量 | 否决 | 增量 ROIC 为负 |
+| 3 管理层治理 | 通过 | 未发现诚信否决 |
+| 4 价格安全边际 | 不通过 | 安全边际不足 |
+
+**五维评分：27/100**（能力圈 7/10 · 生意质量 7/25 · 资本回报 3/20 · 管理层 7/20 · 价格 3/25）
+
+owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为负。
+
 ### 巴菲特十二条准则速览
 
 | # | 判断 |
@@ -394,8 +411,15 @@ class GuardrailTests(unittest.TestCase):
         _validate_concise_structure(body, headings, titles, result)
         self.assertEqual(result.errors, [])
         result = ValidationResult()
+        _validate_buffett_check(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        result = ValidationResult()
         _validate_conciseness(body, headings, titles, result)
         self.assertEqual(result.errors, [])
+        mismatch = body.replace("五维 27/100", "五维 28/100")
+        result = ValidationResult()
+        _validate_buffett_check(mismatch, headings, titles, result)
+        self.assertTrue(any("不一致" in error for error in result.errors))
         long_body = body.replace("生意。", "生意。" + "很长" * 6000)
         headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", long_body, re.MULTILINE))
         titles = [heading[1] for heading in headings]

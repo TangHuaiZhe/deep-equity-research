@@ -937,6 +937,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     if concise:
         if mode != "archive":
             _validate_concise_structure(report_text, chapter_headings, chapter_titles, result)
+            _validate_buffett_check(report_text, chapter_headings, chapter_titles, result)
             _validate_conciseness(report_text, chapter_headings, chapter_titles, result)
     elif (
         mode == "archive"
@@ -1327,6 +1328,93 @@ def _validate_concise_structure(report: str, headings, titles, result: Validatio
                 fold_depth = 0
     if fold_depth:
         result.errors.append(":::details 折叠块缺少结束标记 :::")
+
+
+BUFFETT_LABELS = ("符合（有瑕疵）", "符合", "好公司等价格", "能力圈外", "不符合", "数据不足")
+
+
+def _validate_buffett_check(report: str, headings, titles, result: ValidationResult) -> None:
+    """巴菲特体检：开篇给标签与总分，第七章折叠区保留四关、五维分数与流程证据。"""
+    if TOP_CONCLUSION not in titles:
+        return
+    top_idx = titles.index(TOP_CONCLUSION)
+    top_end = headings[top_idx + 1].start() if top_idx + 1 < len(headings) else len(report)
+    top_body = report[headings[top_idx].end():top_end]
+    line_match = re.search(r"(?m)^.*巴菲特标准.*$", top_body)
+    if not line_match:
+        result.errors.append("结论速览须写「**巴菲特标准：** 标签（五维 xx/100）」，并注明不替代投资结论")
+        return
+    line = line_match.group(0)
+    label_match = re.search(
+        r"巴菲特标准[ \t*]*[：:][ \t*]*(" + "|".join(re.escape(item) for item in BUFFETT_LABELS) + ")",
+        line,
+    )
+    if not label_match:
+        result.errors.append("结论速览的巴菲特标准须使用固定五选一标签：符合 / 好公司等价格 / 能力圈外 / 不符合 / 数据不足")
+    score_match = re.search(r"五维[^\d]{0,12}(\d{1,3})\s*/\s*100", line)
+    if not score_match:
+        result.errors.append("结论速览的巴菲特标准须写五维总分（xx/100）")
+    top_label = label_match.group(1) if label_match else ""
+    top_score = int(score_match.group(1)) if score_match else None
+    if top_label in {"符合", "符合（有瑕疵）"} and re.search(r"投资结论[ \t*]*[：:][ \t*]*不考虑", top_body):
+        result.errors.append("巴菲特标准为「符合」时，不能同时给出「投资结论：不考虑」")
+
+    chapter = "七、核心赌注、反方与跟踪"
+    if chapter not in titles:
+        return
+    index = titles.index(chapter)
+    start = headings[index].end()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[start:end]
+    subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+    section = None
+    for position, heading in enumerate(subsections):
+        if "巴菲特标准体检" in heading[1]:
+            stop = subsections[position + 1].start() if position + 1 < len(subsections) else len(body)
+            section = body[heading.end():stop]
+            break
+    if section is None:
+        result.errors.append("第七章须含折叠小节「### 巴菲特标准体检」")
+        return
+    for gate in ("能力圈", "生意质量", "管理层", "价格"):
+        if gate not in section:
+            result.errors.append(f"巴菲特标准体检缺少闸门：{gate}")
+    dims = {
+        "能力圈": ("10", r"能力圈\s*(\d{1,2})\s*/\s*10"),
+        "生意质量": ("25", r"生意质量\s*(\d{1,2})\s*/\s*25"),
+        "资本回报": ("20", r"资本回报\s*(\d{1,2})\s*/\s*20"),
+        "管理层": ("20", r"管理层\s*(\d{1,2})\s*/\s*20"),
+        "价格": ("25", r"价格\s*(\d{1,2})\s*/\s*25"),
+    }
+    parsed = {}
+    for name, (denom, pattern) in dims.items():
+        match = re.search(pattern, section)
+        if not match:
+            result.errors.append(f"巴菲特标准体检缺少五维分项：{name} x/{denom}")
+            continue
+        parsed[name] = int(match.group(1))
+        if parsed[name] > int(denom):
+            result.errors.append(f"巴菲特标准体检的 {name} 分项超过满分 {denom}")
+    total_match = re.search(r"五维评分[ \t*]*[：:][ \t*]*\*{0,2}(\d{1,3})\s*/\s*100", section)
+    if not total_match:
+        result.errors.append("巴菲特标准体检缺少「五维评分：xx/100」")
+    else:
+        total = int(total_match.group(1))
+        if parsed and sum(parsed.values()) != total:
+            result.errors.append(f"巴菲特标准体检五维总分 {total} 与分项合计 {sum(parsed.values())} 不一致")
+        if top_score is not None and total != top_score:
+            result.errors.append(f"结论速览巴菲特总分 {top_score} 与第七章五维评分 {total} 不一致")
+        if top_label in {"符合", "符合（有瑕疵）"} and re.search(r"(?:否决|不通过)", section):
+            result.errors.append("巴菲特标准为「符合」但四关表出现否决或不通过")
+    lowered = section.lower()
+    if "owner earnings" not in lowered:
+        result.errors.append("巴菲特标准体检须写明 owner earnings 口径与数值")
+    if "反向" not in section:
+        result.errors.append("巴菲特标准体检须给出反向 DCF／反向估值结果")
+    if "安全边际" not in section:
+        result.errors.append("巴菲特标准体检须给出安全边际与价格条件")
+    if top_label in {"不符合", "能力圈外"} and not re.search(r"(?:否决|不通过)", section):
+        result.errors.append("巴菲特标准为不符合或能力圈外，但四关表没有对应的否决或不通过记录")
 
 
 def _validate_conciseness(report: str, headings, titles, result: ValidationResult) -> None:
