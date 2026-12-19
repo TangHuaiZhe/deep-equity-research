@@ -52,7 +52,8 @@ CONCISE_CHAPTERS = (
     "四、管理层、治理与资本配置",
     "五、增长与关键变量",
     "六、估值与安全边际",
-    "七、核心赌注、反方与跟踪",
+    "七、巴菲特标准体检",
+    "八、核心赌注、反方与跟踪",
 )
 REPORT_BLOCKS = {
     "financial_summary": "四、财务质量与资本效率",
@@ -1281,39 +1282,49 @@ def _visible_chars(text: str) -> int:
 
 
 def _validate_concise_structure(report: str, headings, titles, result: ValidationResult) -> None:
-    """简洁版把巴菲特十二问与理解检验收进第七章，保留可核验的数量要求。"""
-    chapter = "七、核心赌注、反方与跟踪"
-    if chapter not in titles:
-        return
-    index = titles.index(chapter)
-    start = headings[index].end()
-    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
-    body = report[start:end]
-    subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+    """简洁版：第七章保留巴菲特十二条，第八章保留理解检验，均可用折叠块收起。"""
+    if "七、巴菲特标准体检" in titles:
+        index = titles.index("七、巴菲特标准体检")
+        start = headings[index].end()
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+        body = report[start:end]
+        subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+        buffett = next(
+            (
+                body[heading.end():(subsections[position + 1].start() if position + 1 < len(subsections) else len(body))]
+                for position, heading in enumerate(subsections)
+                if re.search(r"巴菲特十二条", heading[1])
+            ),
+            None,
+        )
+        if buffett is None:
+            result.errors.append("第七章须含小节「### 巴菲特十二条准则速览」")
+        else:
+            numbered = [int(number) for number in re.findall(r"^ {0,3}(\d{1,2})[.)][ \t]+\S", buffett, re.MULTILINE)]
+            table_rows = [int(number) for number in re.findall(r"^\|\s*\*{0,2}(\d{1,2})\*{0,2}\s*\|", buffett, re.MULTILINE)]
+            if numbered != list(range(1, 13)) and table_rows != list(range(1, 13)):
+                result.errors.append("巴菲特十二条须以 1–12 连续编号或编号表格逐题作答")
 
-    def subsection(pattern: str):
-        for position, heading in enumerate(subsections):
-            if re.search(pattern, heading[1]):
-                stop = subsections[position + 1].start() if position + 1 < len(subsections) else len(body)
-                return body[heading.end():stop]
-        return None
-
-    buffett = subsection(r"巴菲特十二条")
-    if buffett is None:
-        result.errors.append("第七章须含小节「### 巴菲特十二条准则速览」")
-    else:
-        numbered = [int(number) for number in re.findall(r"^ {0,3}(\d{1,2})[.)][ \t]+\S", buffett, re.MULTILINE)]
-        table_rows = [int(number) for number in re.findall(r"^\|\s*\*{0,2}(\d{1,2})\*{0,2}\s*\|", buffett, re.MULTILINE)]
-        if numbered != list(range(1, 13)) and table_rows != list(range(1, 13)):
-            result.errors.append("巴菲特十二条须以 1–12 连续编号或编号表格逐题作答")
-
-    questions = subsection(r"理解检验")
-    if questions is None:
-        result.errors.append("第七章须含小节「### 理解检验：五个关键问题」")
-    else:
-        numbered = re.findall(r"^ {0,3}([0-9]{1,2})[.)][ \t]+\S", questions, re.MULTILINE)
-        if len(numbered) != 5:
-            result.errors.append(f"理解检验须包含 5 个编号题目，实际为 {len(numbered)} 个")
+    if "八、核心赌注、反方与跟踪" in titles:
+        index = titles.index("八、核心赌注、反方与跟踪")
+        start = headings[index].end()
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+        body = report[start:end]
+        subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+        questions = next(
+            (
+                body[heading.end():(subsections[position + 1].start() if position + 1 < len(subsections) else len(body))]
+                for position, heading in enumerate(subsections)
+                if re.search(r"理解检验", heading[1])
+            ),
+            None,
+        )
+        if questions is None:
+            result.errors.append("第八章须含小节「### 理解检验：五个关键问题」")
+        else:
+            numbered = re.findall(r"^ {0,3}([0-9]{1,2})[.)][ \t]+\S", questions, re.MULTILINE)
+            if len(numbered) != 5:
+                result.errors.append(f"理解检验须包含 5 个编号题目，实际为 {len(numbered)} 个")
 
     fold_depth = 0
     for line in report.splitlines():
@@ -1334,7 +1345,7 @@ BUFFETT_LABELS = ("符合（有瑕疵）", "符合", "好公司等价格", "能�
 
 
 def _validate_buffett_check(report: str, headings, titles, result: ValidationResult) -> None:
-    """巴菲特体检：开篇给标签与总分，第七章折叠区保留四关、五维分数与流程证据。"""
+    """巴菲特体检：开篇给标签与总分，第七章正文保留四关、五维分数与流程证据。"""
     if TOP_CONCLUSION not in titles:
         return
     top_idx = titles.index(TOP_CONCLUSION)
@@ -1359,22 +1370,16 @@ def _validate_buffett_check(report: str, headings, titles, result: ValidationRes
     if top_label in {"符合", "符合（有瑕疵）"} and re.search(r"投资结论[ \t*]*[：:][ \t*]*不考虑", top_body):
         result.errors.append("巴菲特标准为「符合」时，不能同时给出「投资结论：不考虑」")
 
-    chapter = "七、核心赌注、反方与跟踪"
+    chapter = "七、巴菲特标准体检"
     if chapter not in titles:
         return
     index = titles.index(chapter)
     start = headings[index].end()
     end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
     body = report[start:end]
-    subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
-    section = None
-    for position, heading in enumerate(subsections):
-        if "巴菲特标准体检" in heading[1]:
-            stop = subsections[position + 1].start() if position + 1 < len(subsections) else len(body)
-            section = body[heading.end():stop]
-            break
-    if section is None:
-        result.errors.append("第七章须含折叠小节「### 巴菲特标准体检」")
+    section = _strip_fold_blocks(body)
+    if not section.strip():
+        result.errors.append("第七章「巴菲特标准体检」正文为空")
         return
     for gate in ("能力圈", "生意质量", "管理层", "价格"):
         if gate not in section:
