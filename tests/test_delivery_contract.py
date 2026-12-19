@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,9 +11,11 @@ import unittest
 
 from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
 from research_core import (
-    REPORT_BLOCKS, ValidationResult, _validate_insider_claims, derive_financial_metrics,
-    governance_screen, validate_fact_pack, validate_report,
+    REPORT_BLOCKS, ValidationResult, _validate_concise_structure, _validate_conciseness,
+    _validate_insider_claims, derive_financial_metrics, governance_screen,
+    validate_fact_pack, validate_report,
 )
+from render_report import render_html
 from valuation import assess_price
 
 
@@ -325,6 +328,80 @@ class GuardrailTests(unittest.TestCase):
         result = ValidationResult()
         _validate_insider_claims("内部人只有减持，没有增持。", pack, result)
         self.assertTrue(any("类绝对表述" in error for error in result.errors))
+
+    def test_fold_block_renders_as_details_and_keeps_tables(self):
+        pack = delivery_pack()
+        draft = delivery_draft(pack) + (
+            "\n:::details 展开：测试明细\n\n"
+            "| 项目 | 数值 |\n|---|---|\n| A | 1 |\n\n:::\n"
+        )
+        html = render_html(draft, pack)
+        self.assertIn('<details class="report-fold"><summary>展开：测试明细</summary>', html)
+        self.assertNotIn("REPORTFOLDOPEN", html)
+        self.assertIn("<table>", html)
+
+    def test_concise_structure_requires_buffett_table_and_five_questions_and_budget(self):
+        body = """## 结论速览
+
+结论与核心赌注。
+
+## 一、生意与行业
+
+生意。
+
+## 二、护城河与经济特征
+
+护城河。
+
+## 三、财务质量与资本效率
+
+财务。
+
+## 四、管理层、治理与资本配置
+
+治理。
+
+## 五、增长与关键变量
+
+增长。
+
+## 六、估值与安全边际
+
+估值。
+
+## 七、核心赌注、反方与跟踪
+
+### 巴菲特十二条准则速览
+
+| # | 判断 |
+|---:|---|
+""" + "".join(f"| {i} | 测试 |\n" for i in range(1, 13)) + """
+### 理解检验：五个关键问题
+
+1. 问题一？
+2. 问题二？
+3. 问题三？
+4. 问题四？
+5. 问题五？
+
+## 来源附录
+
+- [S:SRC-FIN-001] 测试来源。
+"""
+        headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+        titles = [heading[1] for heading in headings]
+        result = ValidationResult()
+        _validate_concise_structure(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        result = ValidationResult()
+        _validate_conciseness(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        long_body = body.replace("生意。", "生意。" + "很长" * 6000)
+        headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", long_body, re.MULTILINE))
+        titles = [heading[1] for heading in headings]
+        result = ValidationResult()
+        _validate_conciseness(long_body, headings, titles, result)
+        self.assertTrue(any("超过简洁预算" in error for error in result.errors))
 
     def test_market_cap_scale_must_match_price_and_share_count(self):
         pack = delivery_pack()

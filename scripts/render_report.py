@@ -933,6 +933,47 @@ class _DocumentIndex(HTMLParser):
             self.images.append(attributes.get("src") or "")
 
 
+def _extract_fold_blocks(markdown: str) -> tuple[str, list[str]]:
+    """把 :::details 标题 … ::: 转成占位段落，渲染后再还原为可折叠块。"""
+    lines = markdown.splitlines()
+    output: list[str] = []
+    titles: list[str] = []
+    stack: list[int] = []
+    for line in lines:
+        opened = re.match(r"^ {0,3}:::details[ \t]+(.+?)[ \t]*$", line)
+        if opened:
+            if stack:
+                raise ValueError("折叠块不能嵌套，请拆成并列的 :::details 块")
+            title = opened.group(1).strip()
+            if not title:
+                raise ValueError(":::details 须写明折叠标题")
+            index = len(titles)
+            titles.append(title)
+            stack.append(index)
+            output.extend(["", f"REPORTFOLDOPEN{index}", ""])
+        elif re.match(r"^ {0,3}:::[ \t]*$", line):
+            if not stack:
+                raise ValueError("::: 结束标记没有对应的 :::details")
+            index = stack.pop()
+            output.extend(["", f"REPORTFOLDCLOSE{index}", ""])
+        else:
+            output.append(line)
+    if stack:
+        raise ValueError(":::details 折叠块缺少结束标记 :::")
+    return "\n".join(output) + ("\n" if markdown.endswith("\n") else ""), titles
+
+
+def _render_fold_placeholders(html: str, titles: list[str]) -> str:
+    for index, title in enumerate(titles):
+        opening = f"<p>REPORTFOLDOPEN{index}</p>"
+        closing = f"<p>REPORTFOLDCLOSE{index}</p>"
+        if html.count(opening) != 1 or html.count(closing) != 1:
+            raise ValueError(f"折叠块「{title}」须独占段落，前后留空行")
+        html = html.replace(opening, f'<details class="report-fold"><summary>{escape(title)}</summary>')
+        html = html.replace(closing, "</details>")
+    return html
+
+
 CN_NUMERALS = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
                "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -964,7 +1005,8 @@ def render_html(markdown: str, pack: dict) -> str:
         raise ValueError("生成 HTML 需要在当前环境安装 requirements-report.txt") from error
 
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
-    tokens = md.parse(markdown)
+    prepared, fold_titles = _extract_fold_blocks(markdown)
+    tokens = md.parse(prepared)
     anchors = []
     chapter = None
     subsection = 0
@@ -988,6 +1030,7 @@ def render_html(markdown: str, pack: dict) -> str:
                 inline.children.insert(0, inline.children[0].__class__("text", "", 0))
                 inline.children[0].content = prefix
     content = md.renderer.render(tokens, md.options, {})
+    content = _render_fold_placeholders(content, fold_titles)
     source_table_count = sum(token.type == "table_open" for token in tokens)
     source_index = _DocumentIndex()
     source_index.feed(content)
@@ -1026,6 +1069,14 @@ def render_html(markdown: str, pack: dict) -> str:
     navigation = "".join(f'<li><a href="#{anchor}">{escape(title)}</a></li>' for anchor, title in anchors)
     title = escape(pack["research"]["company_name"] + "深度研究报告")
     style = (ASSETS / "report.css").read_text(encoding="utf-8")
+    if fold_titles:
+        style += (
+            "\n.report-fold { margin: .9rem 0; padding: .55rem .8rem; border-left: 3px solid #b9d8d2; "
+            "background: rgba(7, 90, 89, .035); border-radius: 0 .35rem .35rem 0; }"
+            "\n.report-fold > summary { color: #064741; cursor: pointer; font-weight: 600; }"
+            "\n.report-fold > summary:hover { color: #075a59; }"
+            "\n.report-fold[open] > summary { margin-bottom: .5rem; }"
+        )
     document = (
         '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'

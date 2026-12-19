@@ -34,10 +34,36 @@ TOP_CONCLUSION = "结论速览"
 LEGACY_CONCLUSION = "最终结论：当前价格是否具备吸引力"
 RESEARCH_SCOPE = "{{research_scope}}"
 DELIVERY_MODES = {"complete", "limited", "archive"}
+LEGACY_CHAPTERS = (
+    "一、公司如何赚钱",
+    "二、竞争优势与护城河",
+    "三、经济特征与护城河类比",
+    "四、财务质量与资本效率",
+    "五、管理层与资本配置",
+    "六、未来增长与关键变量",
+    "七、市场预期、估值与安全边际",
+    "八、核心投资命题与反方论证",
+    "九、结论与跟踪清单",
+)
+CONCISE_CHAPTERS = (
+    "一、生意与行业",
+    "二、护城河与经济特征",
+    "三、财务质量与资本效率",
+    "四、管理层、治理与资本配置",
+    "五、增长与关键变量",
+    "六、估值与安全边际",
+    "七、核心赌注、反方与跟踪",
+)
 REPORT_BLOCKS = {
     "financial_summary": "四、财务质量与资本效率",
     "governance_conclusion": "九、结论与跟踪清单",
     "valuation_summary": "七、市场预期、估值与安全边际",
+    "price_conclusion": TOP_CONCLUSION,
+}
+CONCISE_REPORT_BLOCKS = {
+    "financial_summary": "三、财务质量与资本效率",
+    "governance_conclusion": "四、管理层、治理与资本配置",
+    "valuation_summary": "六、估值与安全边际",
     "price_conclusion": TOP_CONCLUSION,
 }
 TOP_CONCLUSION_LABELS = ("投资结论", "买入本质上是在赌", "最大预期差", "主要赔率来源", "预计验证窗口", "最早失败信号")
@@ -871,18 +897,6 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
     result.warnings.extend(pack_result.warnings)
     mode = pack["research"].get("delivery_mode", "archive")
 
-    expected_chapters = (
-        "一、公司如何赚钱",
-        "二、竞争优势与护城河",
-        "三、经济特征与护城河类比",
-        "四、财务质量与资本效率",
-        "五、管理层与资本配置",
-        "六、未来增长与关键变量",
-        "七、市场预期、估值与安全边际",
-        "八、核心投资命题与反方论证",
-        "九、结论与跟踪清单",
-        "来源附录",
-    )
     buffett_title = "十、巴菲特十二条准则速览"
     questions_title = "十一、理解检验：五个关键问题"
     legacy_questions_title = "十、理解检验：五个关键问题"
@@ -890,27 +904,41 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
     chapter_titles = [heading[1] for heading in chapter_headings]
+    concise = any(title in CONCISE_CHAPTERS for title in chapter_titles)
+    expected_chapters = (
+        (*CONCISE_CHAPTERS, "来源附录")
+        if concise
+        else (*LEGACY_CHAPTERS, "来源附录")
+    )
     required = ("来源附录",) if mode == "limited" else expected_chapters
     for chapter in required:
         if chapter not in chapter_titles:
             result.errors.append(f"报告缺少章节：{chapter}")
     if mode == "complete":
-        _validate_industry_background(report_text, chapter_headings, chapter_titles, result)
+        _validate_industry_background(
+            report_text, chapter_headings, chapter_titles, result,
+            chapter="一、生意与行业" if concise else "一、公司如何赚钱",
+        )
+    numbered_items = re.compile(r"^ {0,3}([0-9]{1,9})[.)][ \t]+\S", re.MULTILINE)
     if mode != "archive":
         official_order = (
-            TOP_CONCLUSION,
-            *expected_chapters[:-1],
-            buffett_title,
-            questions_title,
-            "来源附录",
+            (TOP_CONCLUSION, *expected_chapters)
+            if concise
+            else (TOP_CONCLUSION, *expected_chapters[:-1], buffett_title, questions_title, "来源附录")
         )
         present = [title for title in chapter_titles if title in official_order]
         if present != [title for title in official_order if title in present]:
             result.errors.append("报告章节必须按规范顺序编排且不能重复")
-        _validate_report_blocks(report_text, pack, chapter_headings, result)
+        _validate_report_blocks(
+            report_text, pack, chapter_headings, result,
+            blocks=CONCISE_REPORT_BLOCKS if concise else REPORT_BLOCKS,
+        )
         _validate_insider_claims(report_text, pack, result)
-    numbered_items = re.compile(r"^ {0,3}([0-9]{1,9})[.)][ \t]+\S", re.MULTILINE)
-    if (
+    if concise:
+        if mode != "archive":
+            _validate_concise_structure(report_text, chapter_headings, chapter_titles, result)
+            _validate_conciseness(report_text, chapter_headings, chapter_titles, result)
+    elif (
         mode == "archive"
         and legacy_questions_title in chapter_titles
         and buffett_title not in chapter_titles
@@ -937,18 +965,19 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         (index for index, heading in enumerate(chapter_headings) if heading[1] == questions_title),
         None,
     )
-    if questions_index is None:
-        if mode != "limited":
-            result.errors.append(f"报告缺少章节：{questions_title}")
-    else:
-        following = chapter_headings[questions_index + 1 :]
-        if not following or following[0][1] not in {"来源附录", LEGACY_CONCLUSION}:
-            result.errors.append("理解检验章必须紧接在来源附录之前，结论已放在开篇")
-        questions_end = following[0].start() if following else len(report_text)
-        questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
-        questions = numbered_items.findall(questions_text)
-        if len(questions) != 5:
-            result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
+    if not concise:
+        if questions_index is None:
+            if mode != "limited":
+                result.errors.append(f"报告缺少章节：{questions_title}")
+        else:
+            following = chapter_headings[questions_index + 1 :]
+            if not following or following[0][1] not in {"来源附录", LEGACY_CONCLUSION}:
+                result.errors.append("理解检验章必须紧接在来源附录之前，结论已放在开篇")
+            questions_end = following[0].start() if following else len(report_text)
+            questions_text = report_text[chapter_headings[questions_index].end() : questions_end]
+            questions = numbered_items.findall(questions_text)
+            if len(questions) != 5:
+                result.errors.append(f"理解检验章必须包含 5 个编号题目，实际为 {len(questions)} 个")
 
     if mode != "archive":
         _validate_top_conclusion(report_text, chapter_headings, chapter_titles, result)
@@ -1192,8 +1221,9 @@ def _validate_insider_claims(report: str, pack: dict, result: ValidationResult) 
             )
 
 
-def _validate_report_blocks(report, pack, headings, result):
+def _validate_report_blocks(report, pack, headings, result, blocks=None):
     titles = [heading[1] for heading in headings]
+    blocks = blocks or REPORT_BLOCKS
     first_chapter = next((heading.start() for heading in headings
                           if heading[1] in {TOP_CONCLUSION, "来源附录"}
                           or re.match(r"[一二三四五六七八九十]+、", heading[1])), len(report))
@@ -1205,7 +1235,7 @@ def _validate_report_blocks(report, pack, headings, result):
     if re.search(r"(?:研究日期|最新财报期间|行情时点|行情截至|当前价格|现价|当前总市值|总市值)[ \t*]*[：:]",
                  introductory):
         result.errors.append("开头的行情和研究时点由 {{research_scope}} 生成，避免手动填写重复值")
-    for block, chapter in REPORT_BLOCKS.items():
+    for block, chapter in blocks.items():
         marker = "{{" + block + "}}"
         required = chapter in titles or block == "price_conclusion"
         required = required or (block == "financial_summary" and any(_annual_financial_facts(pack["facts"])))
@@ -1231,8 +1261,106 @@ def _validate_report_blocks(report, pack, headings, result):
             result.errors.append("增减持判断须位于结论章首行")
 
 
-def _validate_industry_background(report, headings, titles, result):
-    chapter = "一、公司如何赚钱"
+FOLD_BLOCK_RE = re.compile(
+    r"^ {0,3}:::details[ \t]+[^\n]+\n.*?^ {0,3}:::[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def _strip_fold_blocks(text: str) -> str:
+    return FOLD_BLOCK_RE.sub("", text)
+
+
+def _visible_chars(text: str) -> int:
+    """预算按可见正文估算：不计证据标签、Markdown 标记、分隔线与空白。"""
+    clean = re.sub(r"\[(?:F|P|REL|INS|S):[^\]]+\]", "", text)
+    clean = re.sub(r"(?m)^\s*\|?\s*:?-{3,}.*$", "", clean)
+    clean = re.sub(r"[\s#*_`>|:\-]+", "", clean)
+    return len(clean)
+
+
+def _validate_concise_structure(report: str, headings, titles, result: ValidationResult) -> None:
+    """简洁版把巴菲特十二问与理解检验收进第七章，保留可核验的数量要求。"""
+    chapter = "七、核心赌注、反方与跟踪"
+    if chapter not in titles:
+        return
+    index = titles.index(chapter)
+    start = headings[index].end()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[start:end]
+    subsections = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+
+    def subsection(pattern: str):
+        for position, heading in enumerate(subsections):
+            if re.search(pattern, heading[1]):
+                stop = subsections[position + 1].start() if position + 1 < len(subsections) else len(body)
+                return body[heading.end():stop]
+        return None
+
+    buffett = subsection(r"巴菲特十二条")
+    if buffett is None:
+        result.errors.append("第七章须含小节「### 巴菲特十二条准则速览」")
+    else:
+        numbered = [int(number) for number in re.findall(r"^ {0,3}(\d{1,2})[.)][ \t]+\S", buffett, re.MULTILINE)]
+        table_rows = [int(number) for number in re.findall(r"^\|\s*\*{0,2}(\d{1,2})\*{0,2}\s*\|", buffett, re.MULTILINE)]
+        if numbered != list(range(1, 13)) and table_rows != list(range(1, 13)):
+            result.errors.append("巴菲特十二条须以 1–12 连续编号或编号表格逐题作答")
+
+    questions = subsection(r"理解检验")
+    if questions is None:
+        result.errors.append("第七章须含小节「### 理解检验：五个关键问题」")
+    else:
+        numbered = re.findall(r"^ {0,3}([0-9]{1,2})[.)][ \t]+\S", questions, re.MULTILINE)
+        if len(numbered) != 5:
+            result.errors.append(f"理解检验须包含 5 个编号题目，实际为 {len(numbered)} 个")
+
+    fold_depth = 0
+    for line in report.splitlines():
+        if re.match(r"^ {0,3}:::details[ \t]+\S", line):
+            if fold_depth:
+                result.errors.append("折叠块不能嵌套，请拆成并列的 :::details 块")
+            fold_depth += 1
+        elif re.match(r"^ {0,3}:::[ \t]*$", line):
+            fold_depth -= 1
+            if fold_depth < 0:
+                result.errors.append("::: 结束标记没有对应的 :::details")
+                fold_depth = 0
+    if fold_depth:
+        result.errors.append(":::details 折叠块缺少结束标记 :::")
+
+
+def _validate_conciseness(report: str, headings, titles, result: ValidationResult) -> None:
+    """简洁版预算：正文 8000–12000 字；折叠明细与来源附录不计入。"""
+    appendix = next((i for i, title in enumerate(titles) if title == "来源附录"), None)
+    main_end = headings[appendix].start() if appendix is not None else len(report)
+    main_text = _strip_fold_blocks(report[:main_end])
+    total = _visible_chars(main_text)
+    if total > 12000:
+        result.errors.append(f"正文超出简洁预算：约 {total} 字，上限 12000 字（折叠明细与来源附录不计）")
+    elif total > 10500:
+        result.warnings.append(f"正文接近简洁预算上限：约 {total} 字，建议压到 10000 字以内")
+    elif total < 5000:
+        result.warnings.append(f"正文仅约 {total} 字，确认关键证据没有因压缩被删掉")
+
+    def chapter_chars(title: str) -> int:
+        if title not in titles:
+            return 0
+        idx = titles.index(title)
+        start = headings[idx].end()
+        end = headings[idx + 1].start() if idx + 1 < len(headings) else len(report)
+        return _visible_chars(_strip_fold_blocks(report[start:end]))
+
+    limits = [(TOP_CONCLUSION, 1000, 1050), ("一、生意与行业", 2000, 2200)]
+    limits += [(title, 1500, 1750) for title in CONCISE_CHAPTERS[1:]]
+    for title, soft, hard in limits:
+        count = chapter_chars(title)
+        if count > hard:
+            result.errors.append(f"「{title}」约 {count} 字，超过简洁预算硬上限 {hard} 字（建议 ≤ {soft} 字）")
+        elif count > soft:
+            result.warnings.append(f"「{title}」约 {count} 字，超过建议预算 {soft} 字")
+
+
+def _validate_industry_background(report, headings, titles, result, chapter="一、公司如何赚钱"):
     if chapter not in titles:
         return
     index = titles.index(chapter)
