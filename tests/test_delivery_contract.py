@@ -37,12 +37,28 @@ def delivery_pack(pack=None):
         },
     )
     pack["price_assessment"] = {"verdict": "attractive", "reason": "合成样本的现价低于最高观察价。"}
+    for source in pack["sources"]:
+        if source["id"] == "SRC-FIN-001" and "roic" not in source["coverage"]:
+            source["coverage"] = list(source["coverage"]) + ["roic"]
+    template = next(fact for fact in pack["facts"] if fact.get("metric") == "revenue")
+    for period, value in (("FY2022", 0.12), ("FY2023", 0.13), ("FY2024", 0.14)):
+        pack["facts"].append(dict(
+            template, id=f"F-{period}-ROIC", metric="roic", label="投入资本回报率", value=value,
+            unit="ratio", period=period, period_type="FY", data_date=f"{period[2:]}-12-31",
+            disclosed_at=f"{int(period[2:]) + 1}-03-28", source_ids=["SRC-FIN-001"],
+            source_field="roic", status="reported", calculation=None, restated=False,
+            confidence="high", notes="合成测试数据，不代表真实公司",
+        ))
     return pack
 
 
 TOP_CONCLUSION_DRAFT = """## 结论速览
 
 {{price_conclusion}}
+
+**概念归属：** 合成测试样本（实质受益，收入占比 100%）。
+
+**护城河档位：比较窄。** 升档条件：合成测试；降档条件：合成测试。
 
 **投资结论：** 值得进一步研究，等待更好的价格。
 
@@ -291,6 +307,24 @@ class GuardrailTests(unittest.TestCase):
         result = ValidationResult()
         _validate_insider_claims("控制层五年只有减持，零增持。", pack, result)
         self.assertEqual(result.errors, [])
+
+    def test_zero_claim_scoped_to_controlling_shareholder_allows_director_increase(self):
+        pack = delivery_pack()
+        parent = pack["insider_transactions"][0]
+        parent.update(person="测试控股股东", role="controlling_shareholder", action="decrease",
+                      nature="active", status="executed")
+        source = next(item for item in pack["sources"] if item["id"] == "SRC-INS-001")
+        source["insider_directions"] = ["increase", "decrease"]
+        pack["insider_transactions"].append(dict(
+            parent, id="INS-2024-002", person="测试董事", role="director", action="increase",
+            shares=100, price=10.0, source_ids=["SRC-INS-001"],
+        ))
+        result = ValidationResult()
+        _validate_insider_claims("观察期内控股股东没有增持，只有主动减持。", pack, result)
+        self.assertEqual(result.errors, [])
+        result = ValidationResult()
+        _validate_insider_claims("内部人只有减持，没有增持。", pack, result)
+        self.assertTrue(any("类绝对表述" in error for error in result.errors))
 
     def test_market_cap_scale_must_match_price_and_share_count(self):
         pack = delivery_pack()
