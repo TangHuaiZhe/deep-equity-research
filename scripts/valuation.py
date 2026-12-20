@@ -100,7 +100,26 @@ def _has_text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenario:
+AMOUNT_SCALES = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9,
+                 "wan": 1e4, "yi": 1e8, "100million": 1e8}
+
+
+def _amount_scale(valuation: dict, currency: str) -> float:
+    """估值金额须写成币种基本单位（元）；允许用 unit 显式标明 million、yi 等口径并归一。"""
+    unit = valuation.get("unit")
+    if unit is None:
+        return 1.0
+    head, _, tail = str(unit).partition("_")
+    if head != currency or (tail or "unit") not in AMOUNT_SCALES:
+        raise ValueError(
+            f"valuation.unit 须为 {currency} 或 {currency}_million、{currency}_yi 等可归一金额单位，"
+            f"当前为 {unit}"
+        )
+    return AMOUNT_SCALES[tail or "unit"]
+
+
+def _scenario_value(scenario: dict, label: str, method: str,
+                    scale: float = 1.0) -> DiscountedScenario:
     rate = _number(scenario.get("discount_rate"), f"{label}.discount_rate")
     if rate <= -1:
         raise ValueError(f"{label} 的折现率须高于 −100%")
@@ -114,7 +133,8 @@ def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenar
         period = f"{label}.cash_flows[{position}]"
         row = _record(entry, period)
         years = _number(row.get("years"), f"{period}.years")
-        amount = _number(row.get("amount"), f"{period}.amount")
+        amount = _number(_number(row.get("amount"), f"{period}.amount") * scale,
+                         f"{period}.amount")
         if years <= previous_time:
             raise ValueError(f"{label} 的现金流折现时点须为正数且递增")
         try:
@@ -129,7 +149,8 @@ def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenar
     terminal_value = terminal_present_value = 0.0
     if terminal.get("type") == "perpetuity":
         growth = _number(terminal.get("growth_rate"), f"{label}.terminal.growth_rate")
-        next_cash = _number(terminal.get("next_cash_flow"), f"{label}.terminal.next_cash_flow")
+        next_cash = _number(_number(terminal.get("next_cash_flow"), f"{label}.terminal.next_cash_flow") * scale,
+                            f"{label}.terminal.next_cash_flow")
         if not -1 < growth < rate:
             raise ValueError(f"{label} 的永续增速须大于 −100% 并低于折现率")
         terminal_value = _number(next_cash / (rate - growth), f"{label} 的终值")
@@ -152,7 +173,8 @@ def _scenario_value(scenario: dict, label: str, method: str) -> DiscountedScenar
             raise ValueError(f"{label} 的权益调整类型无效")
         if method == "fcfe" and adjustment["kind"] == "debt":
             raise ValueError(f"{label} 的股权自由现金流估值不能重复扣债")
-        amount = _number(adjustment.get("amount"), f"{label} 的权益调整金额")
+        amount = _number(_number(adjustment.get("amount"), f"{label} 的权益调整金额") * scale,
+                         f"{label} 的权益调整金额")
         if adjustment["kind"] in {"debt", "other_claim"} and amount > 0:
             raise ValueError(f"{label} 的债务和其他优先索取权使用扣减金额")
         equity_value += amount
@@ -276,8 +298,10 @@ def assess_price(pack: dict) -> PriceAssessment:
         if method not in {"fcff", "fcfe"}:
             raise ValueError("内在价值仅使用企业自由现金流或股权自由现金流折现")
         scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
+        amount_scale = _amount_scale(valuation, valuation_currency or "CNY")
         for key in SCENARIOS:
-            computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method)
+            computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method,
+                                            amount_scale)
         raw_weights = [_record(scenarios.get(key), key).get("probability") for key in SCENARIOS]
         if any(value is not None for value in raw_weights):
             if any(value is None for value in raw_weights):
@@ -291,6 +315,14 @@ def assess_price(pack: dict) -> PriceAssessment:
                 raise ValueError("三情景概率合计须为 1")
         if not computed["bear"].equity_value <= computed["base"].equity_value <= computed["bull"].equity_value:
             raise ValueError("三情景权益价值未按悲观、基准、乐观排列，请核对模型或情景名称")
+        if market_cap:
+            for key, scenario in computed.items():
+                ratio = abs(scenario.equity_value / market_cap)
+                if not 0.02 <= ratio <= 50:
+                    raise ValueError(
+                        f"{SCENARIOS[key]}情景权益价值与总市值量级不符（为市值的 {ratio:.4g} 倍）："
+                        "现金流与权益调整须与 market_cap 同为币种基本单位，或按 unit 显式标明口径"
+                    )
         benchmark = valuation.get("benchmark_scenario")
         if benchmark not in SCENARIOS or not _has_text(valuation.get("margin_basis")):
             raise ValueError("须指定安全边际的情景价值基准及折价依据")

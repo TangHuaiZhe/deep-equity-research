@@ -319,6 +319,19 @@ def _evidence_tags(ids: list[str]) -> str:
     )
 
 
+def _cross_check_multiple(index: dict, metric: str, computed: float, label: str) -> None:
+    """复算倍数须与事实包登记的同一倍数吻合：偏差过大通常意味着金额单位或滚动期间错位。"""
+    fact = _latest_fact(index, metric)
+    if not fact or fact.get("value") in (None, 0):
+        return
+    reported = float(fact["value"])
+    if reported > 0 and abs(computed / reported - 1) > 0.3:
+        raise ValueError(
+            f"{label} 复算为 {computed:.2f} 倍，与事实包登记的 {reported:.2f} 倍相差超过 30%："
+            "请核对金额单位是否为币种基本单位，以及滚动期间是否缺少上年同期"
+        )
+
+
 def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     """报告顶部一眼指标：估值、回报、毛利与杠杆，各带期间与证据。"""
     index = _metrics_index(pack)
@@ -329,10 +342,12 @@ def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     cards: list[tuple[str, str, str]] = []
 
     ttm, basis = _ttm_profit(index, scale)
-    if cap and ttm:
+    if cap and ttm and ttm > 0:
+        pe = cap / ttm
+        _cross_check_multiple(index, "pe_ttm", pe, "PE（TTM）")
         cards.append((
             "PE（TTM）",
-            f"{cap / ttm:,.1f} 倍",
+            f"{pe:,.1f} 倍",
             f"滚动归母净利 {_billions(ttm)} {amount}（{basis}）",
         ))
 
@@ -357,6 +372,7 @@ def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     if cap and equity:
         equity_value = equity["value"] * _scale_of(equity, scale)
         pb = cap / equity_value
+        _cross_check_multiple(index, "pb", pb, "PB")
         cards.append((
             "PB",
             f"{pb:,.1f} 倍",
