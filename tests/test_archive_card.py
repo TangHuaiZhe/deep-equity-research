@@ -213,5 +213,42 @@ class ReplaceCompanyTests(unittest.TestCase):
         self.assertIn("other-600519-20261216.html", text)
 
 
+class ArchiveSearchTests(unittest.TestCase):
+    """档案页的搜索与首字母筛选：结构在、标题可解析、拼音表与生成脚本同步。"""
+
+    def test_index_has_search_and_letter_bar(self) -> None:
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="report-search"', text)
+        self.assertIn('id="letter-filter"', text)
+        self.assertIn('id="letter-filter-row"', text)
+        self.assertIn('<script src="pinyin.js"></script>', text)
+        # 搜索与三条筛选条共用一个状态机，深链键要一起写进地址栏
+        for key in ("'q='", "'l='"):
+            self.assertIn(key, text)
+
+    def test_every_card_title_carries_name_and_code(self) -> None:
+        import re
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        titles = re.findall(r"<h3><a [^>]*>(.*?)</a>", text, re.S)
+        self.assertGreater(len(titles), 40)
+        for title in titles:
+            self.assertRegex(title.strip(), r"^[^（(]+[（(][^）)]+[）)]", title[:40])
+
+    def test_pinyin_table_matches_generator(self) -> None:
+        import gen_pinyin_table
+
+        try:
+            expected = gen_pinyin_table.build()
+        except ImportError:  # 生成脚本依赖 pypinyin，只在重新生成或改表时才需要
+            self.skipTest("未安装 pypinyin，跳过拼音表比对")
+
+        table = (ROOT / "site" / "pinyin.js").read_text(encoding="utf-8")
+        self.assertEqual(table, expected)
+        self.assertIn("window.DER_PINYIN", table)
+        # 多音字要留候选读音，否则「厦门钨业」只能按 sha 搜到
+        self.assertIn('"厦":"xia"', table)
+
+
 if __name__ == "__main__":
     unittest.main()

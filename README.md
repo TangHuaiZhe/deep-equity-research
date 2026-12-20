@@ -20,7 +20,7 @@ npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 2. [个人主页「投资与数据」](https://tanghuaizhe.github.io/#research)统一链接研究档案。单篇报告的入口在档案中维护。
 3. 导航双向保留：单篇报告页顶部固定「← 返回研究报告清单」，档案页头部固定「← 返回个人主页」。前者由 `scripts/render_report.py` 生成，回填旧报告时同样补上。
 4. 每张卡片写 `data-verdict`（`worth`、`watch`、`avoid`、`unrated`）并配同色结论徽标，档案页的筛选条据此归档：`worth` 对应价格具备吸引力，`watch` 对应观察等待或等待更好价格，`avoid` 对应缺乏吸引力、不参与或治理层面判为不考虑，`unrated` 用于正文发布在其他站点、本档案未给结论的报告。
-5. 卡片写 `data-industry`（`semiconductor`、`electronics`、`consumer`、`auto`、`manufacturing`、`power`、`materials`、`healthcare`、`internet`、`packaging`、`newenergy`、`logistics`）；护城河档位不另开字段，由卡片 `facts` 里的「护城河：没有／比较窄／中等／宽阔」解析成 `data-moat`（`none`、`narrow`、`medium`、`wide`），`facts` 缺档位时插卡直接报错。档案页按行业、护城河、结论三条筛选条三向叠加，每条计数随另外两条的选择实时变化，地址栏 `#i=<行业>&m=<护城河>&v=<结论>` 可直接分享筛选结果。
+5. 卡片写 `data-industry`（`semiconductor`、`electronics`、`consumer`、`auto`、`manufacturing`、`power`、`materials`、`healthcare`、`internet`、`packaging`、`newenergy`、`logistics`）；护城河档位不另开字段，由卡片 `facts` 里的「护城河：没有／比较窄／中等／宽阔」解析成 `data-moat`（`none`、`narrow`、`medium`、`wide`），`facts` 缺档位时插卡直接报错。档案页顶部另有搜索框与 A–Z 首字母条，与行业、护城河、结论三条筛选条五组条件一起叠加、计数实时变化：搜索支持中文名、证券代码（`600519`／`600519.SH`）、拼音全拼（`maotai`）与首字母（`gzmt`），索引由页面从前端解析卡片标题 `<公司名>（<代码>）` 得到，不新增卡片字段；首字母取公司名首字拼音，多音字读音都留。字母表 `site/pinyin.js` 由 `scripts/gen_pinyin_table.py` 生成。地址栏 `#q=<搜索词>&l=<首字母>&i=<行业>&m=<护城河>&v=<结论>` 可直接分享筛选结果。
 6. 卡片同时写 `verdict_rule` 与「结论依据」四项，把标签还原成判定路径：价格一侧写基准权益价值、总市值、安全边际门槛与最高观察市值，再写生意质量初筛与治理筛选的结果，最后一句点明是哪条起决定作用。规则与写法见[发布到 GitHub Pages](references/publish.md)。
 7. GitHub Pages 从 `main` 分支上的 `site/` 发布。推送后等 Actions 部署完成，再检查档案页、报告链接和原文来源链接；未上线的链接不算发布完成。
 
