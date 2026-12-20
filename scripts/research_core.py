@@ -387,6 +387,66 @@ def _fact_has_financial_provenance(
     )
 
 
+REVIEW_AMOUNT_METRICS = {
+    "revenue", "net_profit_parent", "adjusted_net_profit", "gross_profit",
+    "total_assets", "equity_parent", "equity_total", "total_liabilities",
+    "cfo", "cfi", "cff", "capex", "interest_bearing_debt", "cash_and_fvtpl",
+    "cash", "fcf_5y", "segment_revenue",
+}
+REVIEW_MIN_AMOUNTS = {
+    "revenue", "net_profit_parent", "adjusted_net_profit", "total_assets",
+    "equity_parent", "cfo", "capex", "cash", "cash_and_fvtpl",
+}
+REVIEW_CUMULATIVE_TYPES = {"Q1", "H1", "Q3", "9M"}
+REVIEW_YOY_LIMIT = 5.0
+
+
+def _review_amount(fact: dict) -> float | None:
+    match = re.fullmatch(r"([A-Z]{3})(?:_([a-z0-9]+))?", str(fact.get("unit")))
+    if not match or (match[2] or "unit") not in AMOUNT_SCALES:
+        return None
+    if not finite_number(fact.get("value")):
+        return None
+    return float(fact["value"]) * AMOUNT_SCALES[match[2] or "unit"]
+
+
+def _validate_amount_magnitude(pack: dict[str, Any], result: ValidationResult) -> None:
+    """金额量级复核：几千元的营收、几万元的净利，或季报远超全年，多半是单位写错。"""
+    facts = [fact for fact in pack.get("facts", []) if isinstance(fact, dict)]
+    amounts: dict[tuple[str, str], float] = {}
+    for fact in facts:
+        metric, period = fact.get("metric"), str(fact.get("period"))
+        amount = _review_amount(fact)
+        if amount is None or metric not in REVIEW_AMOUNT_METRICS:
+            continue
+        amounts[(metric, period)] = amount
+        if metric in REVIEW_MIN_AMOUNTS and 0 < abs(amount) < 100_000:
+            result.errors.append(
+                f"{fact.get('id')} 的{metric}金额仅 {amount:,.2f} 元，量级异常："
+                "请复核事实单位是元、万元、百万元还是亿元"
+            )
+
+    for fact in facts:
+        metric = fact.get("metric")
+        period_type = fact.get("period_type")
+        if metric not in REVIEW_AMOUNT_METRICS or period_type not in REVIEW_CUMULATIVE_TYPES:
+            continue
+        latest_fy = max(
+            (value for (name, period), value in amounts.items()
+             if name == metric and str(period).startswith("FY")),
+            default=None,
+        )
+        amount = amounts.get((metric, str(fact.get("period"))))
+        if not latest_fy or not amount or latest_fy <= 0 or amount <= 0:
+            continue
+        ratio = amount / latest_fy
+        if ratio > REVIEW_YOY_LIMIT:
+            result.errors.append(
+                f"{fact.get('id')} 的{metric}为 {amount:,.0f} 元，是最近完整财年的 {ratio:.1f} 倍，"
+                "量级疑似错位：请复核单位与财报期间是否填错"
+            )
+
+
 def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
     result = ValidationResult()
     if pack.get("schema_version") != SCHEMA_VERSION:
@@ -719,6 +779,7 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
                     f"未解决的数据冲突：{conflict.get('topic', position)}；受影响结论必须暂停"
                 )
 
+    _validate_amount_magnitude(pack, result)
     _validate_forecasts(pack, source_index, as_of_date, result, archived=mode == "archive")
     if mode in {"complete", "limited"}:
         try:

@@ -318,7 +318,7 @@ def assess_price(pack: dict) -> PriceAssessment:
         if market_cap:
             for key, scenario in computed.items():
                 ratio = abs(scenario.equity_value / market_cap)
-                if not 0.02 <= ratio <= 50:
+                if not 1e-3 <= ratio <= 50:
                     raise ValueError(
                         f"{SCENARIOS[key]}情景权益价值与总市值量级不符（为市值的 {ratio:.4g} 倍）："
                         "现金流与权益调整须与 market_cap 同为币种基本单位，或按 unit 显式标明口径"

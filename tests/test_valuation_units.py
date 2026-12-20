@@ -7,6 +7,7 @@ import unittest
 
 from test_delivery_contract import delivery_draft, delivery_pack
 from render_report import render_html
+from research_core import validate_fact_pack
 from valuation import assess_price
 
 PE_PATTERN = re.compile(r"PE（TTM）</dt><dd class=\"kpi-value\">([\d,.]+) 倍")
@@ -58,6 +59,42 @@ class ValuationUnitTests(unittest.TestCase):
         pack["valuation"]["unit"] = "HKD_million"
         with self.assertRaisesRegex(ValueError, "valuation.unit"):
             assess_price(pack)
+
+
+def _amount_review_errors(pack: dict) -> list[str]:
+    return [e for e in validate_fact_pack(pack).errors if "量级" in e]
+
+
+class AmountMagnitudeReviewTests(unittest.TestCase):
+    """财报金额只有几千元、或季报远超全年，须触发单位复核。"""
+
+    def _pack(self) -> dict:
+        return delivery_pack()
+
+    def _fy_revenue(self, pack: dict) -> dict:
+        return next(
+            fact for fact in pack["facts"]
+            if fact.get("metric") == "revenue" and fact.get("period_type") == "FY"
+        )
+
+    def test_tiny_revenue_is_flagged(self) -> None:
+        pack = self._pack()
+        fact = self._fy_revenue(pack)
+        fact["unit"], fact["value"] = "CNY_unit", 12_800.0
+        self.assertTrue(any(fact["id"] in error for error in _amount_review_errors(pack)))
+
+    def test_cumulative_far_above_fiscal_year_is_flagged(self) -> None:
+        pack = self._pack()
+        fy = self._fy_revenue(pack)
+        pack["facts"].append(dict(
+            fy, id="F-2026Q3-REV", label="营业收入 2026Q3", value=fy["value"] * 10,
+            period="2026Q3", period_type="Q3", data_date="2026-09-30",
+            disclosed_at="2026-10-28", notes="合成测试数据",
+        ))
+        self.assertTrue(any("F-2026Q3-REV" in error for error in _amount_review_errors(pack)))
+
+    def test_consistent_pack_has_no_amount_review_error(self) -> None:
+        self.assertEqual(_amount_review_errors(self._pack()), [])
 
 
 class MultipleCrossCheckTests(unittest.TestCase):
