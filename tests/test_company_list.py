@@ -30,17 +30,28 @@ class RenderTests(unittest.TestCase):
         for href in hrefs:
             self.assertTrue((ROOT / "site" / href).is_file(), href)
 
-    def test_names_and_codes_follow_card_titles(self) -> None:
+    def test_names_codes_and_verdict_dots_follow_cards(self) -> None:
         cards = re.findall(r'<article class="report-row".*?</article>', self.index_text, re.S)
-        by_href = {}
+        self.assertTrue(cards)
         for block in cards:
             link = re.search(r'<h3><a href="([^"]+)"[^>]*>([^<]+)</a></h3>', block)
-            by_href[link.group(1)] = link.group(2)
-        for href, raw in by_href.items():
+            href, raw = link.group(1), link.group(2)
+            verdict = re.search(r'data-verdict="(\w+)"', block).group(1)
             match = company_list.NAME.match(raw)
             name = match.group(1).strip()
             code = match.group(2).split("/")[0].strip()
-            self.assertIn(f'<a href="{href}">{name}<span class="company-code">{code}</span></a>', self.page, href)
+            expected = (
+                f'<a href="{href}"><span class="verdict-dot verdict-dot--{verdict}"'
+                f' role="img" aria-label="{company_list.VERDICT_LABELS[verdict]}"'
+                f' title="{company_list.VERDICT_LABELS[verdict]}"></span><span class="company-name">{name}</span>'
+                f'<span class="company-code">{code}</span></a>'
+            )
+            self.assertIn(expected, self.page, href)
+
+    def test_legend_covers_every_verdict(self) -> None:
+        for key in ("worth", "watch", "avoid"):
+            self.assertIn(f'verdict-dot verdict-dot--{key}" aria-hidden="true"', self.page)
+            self.assertIn(company_list.VERDICT_LABELS[key], self.page)
 
     def test_groups_are_sorted_and_letters_match(self) -> None:
         sections = re.findall(

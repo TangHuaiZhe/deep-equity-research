@@ -30,6 +30,7 @@ LINK = re.compile(r'<h3><a href="(reports/[^"]+)"[^>]*>(.*?)</a></h3>', re.S)
 NAME = re.compile(r"^\s*([^（(]+?)\s*[（(]([^）)]+)[）)]")
 VERDICT = re.compile(r'<span class="verdict verdict--(\w+)">([^<]+)</span>')
 TAG = re.compile(r"<[^>]+>")
+VERDICT_LABELS = {"worth": "值得研究", "watch": "观察中", "avoid": "不考虑"}
 
 HEAD = """<!doctype html>
 <html lang="zh-CN">
@@ -38,8 +39,8 @@ HEAD = """<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="深度研究档案里的全部公司，按名称拼音排序，点名字进入该公司的研究报告。">
   <title>全部公司｜Deep Equity Research（深度股票研究）</title>
-  <link rel="stylesheet" href="styles.css?v=20261221b">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261221b"></head>
+  <link rel="stylesheet" href="styles.css?v=20261221c">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261221c"></head>
 <body>
   <header class="site-header">
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
@@ -52,6 +53,7 @@ HEAD = """<!doctype html>
   <main class="home-shell company-shell">
     <h1 class="company-title">全部公司</h1>
     <p class="company-intro">档案里共 %d 家公司，按名称拼音排序。点名字进入该公司的深度研究；要看结论、护城河与估值依据，回<a href="./">研究报告清单</a>。</p>
+    <p class="company-legend"><span class="verdict-dot verdict-dot--worth" aria-hidden="true"></span>值得研究<span class="verdict-dot verdict-dot--watch" aria-hidden="true"></span>观察中<span class="verdict-dot verdict-dot--avoid" aria-hidden="true"></span>不考虑</p>
 """
 
 TAIL = """  </main>
@@ -144,7 +146,16 @@ def render(index_text: str) -> str:
             lines.append(f'      <h2 class="company-letter" id="company-{str(letter).lower()}">{letter}</h2>')
             lines.append('      <ul class="company-list">')
         code = f'<span class="company-code">{entry["code"]}</span>' if entry["code"] else ""
-        lines.append(f'        <li><a href="{entry["href"]}">{entry["name"]}{code}</a></li>')
+        dot = ""
+        if entry["verdict_key"] in VERDICT_LABELS:
+            label = VERDICT_LABELS[entry["verdict_key"]]
+            dot = (
+                f'<span class="verdict-dot verdict-dot--{entry["verdict_key"]}"'
+                f' role="img" aria-label="{label}" title="{label}"></span>'
+            )
+        lines.append(
+            f'        <li><a href="{entry["href"]}">{dot}<span class="company-name">{entry["name"]}</span>{code}</a></li>'
+        )
     if letter is not None:
         lines.append("      </ul>")
         lines.append("    </section>")
