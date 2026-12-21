@@ -1,0 +1,34 @@
+name: Ingest Haitian report
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ingest-haitian.yml"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download report and index
+        run: |
+          curl -L --fail --retry 3 -o site/reports/haitian-603288-20261221.html "https://aka.doubaocdn.com/s/i677YESzUV"
+          curl -L --fail --retry 3 -o site/index.html "https://aka.doubaocdn.com/s/JoUhdYA1Fa"
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/reports/haitian-603288-20261221.html site/index.html
+          git commit -m "新增海天味业（603288.SH）深度研究：网页与档案卡片 [skip ci]"
+          git push
+      - name: Trigger Pages deployment
+        run: |
+          curl -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/TangHuaiZhe/deep-equity-research/actions/workflows/pages.yml/dispatches \
+            -d '{"ref":"main"}'
