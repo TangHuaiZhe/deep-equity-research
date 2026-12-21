@@ -1,0 +1,40 @@
+name: Ingest large report upload
+
+on:
+  push:
+    paths:
+      - '.ingest/trigger.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download report and index
+        run: |
+          curl -fsSL 'https://aka.doubaocdn.com/s/8hGzCWU2d1' -o site/reports/luxshare-002475-20261221.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/EdHrLG0a5j' -o site/index.html
+          ls -lh site/reports/luxshare-002475-20261221.html site/index.html
+          head -c 80 site/reports/luxshare-002475-20261221.html
+
+      - name: Commit files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add site/reports/luxshare-002475-20261221.html site/index.html
+          git commit -m '新增立讯精密（002475.SZ / 2475.HK）深度研究：网页与档案卡片'
+          git push origin main
+
+      - name: Trigger Pages deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main
