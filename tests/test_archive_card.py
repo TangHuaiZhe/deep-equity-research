@@ -97,7 +97,20 @@ class BuildCardTests(unittest.TestCase):
         self.assertIn('<span class="basis-tag">折价不足</span>', html)
         self.assertIn('<span class="basis-tag">生意质量</span>', html)
         self.assertIn('<span class="basis-tag">治理筛选</span>', html)
-        self.assertIn('class="basis-result">→ 观察中', html)
+        self.assertIn('class="row-summary basis-result"><span class="basis-tag">折价不足</span>→ 观察中', html)
+
+    def test_renders_compact_row_with_details(self) -> None:
+        """整卡改成一屏能扫完的一行：标题、元信息、一行结论，完整依据折进 <details>。"""
+        html = archive_card.build_card(card())
+        self.assertIn('<details class="row-detail">', html)
+        self.assertIn("<summary>结论依据与关键数据</summary>", html)
+        self.assertIn('<div class="row-main">', html)
+        self.assertIn('<span class="verdict verdict--watch">观察中</span>', html)
+        self.assertNotIn('class="row-head"', html)
+        # 依据里的长段落在折叠区，不在第一屏
+        head, detail = html.split("<details", 1)
+        self.assertNotIn('class="row-facts"', head)
+        self.assertIn('class="row-facts"', detail)
 
     def test_renders_data_industry(self) -> None:
         html = archive_card.build_card(card(industry="consumer"))
@@ -146,6 +159,28 @@ class ArchiveIndexTests(unittest.TestCase):
             label = archive_card.VERDICTS[verdict]
             self.assertIn(label, result, href)
             self.assertIn(f'class="verdict verdict--{verdict}">{label}<', entry, href)
+
+    def test_every_published_card_is_compact_row(self) -> None:
+        """档案里不再有整卡：每张卡片都是一行摘要加折叠依据。"""
+        import re
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<article class="report-row".*?</article>', text, re.S)
+        self.assertGreater(len(cards), 40)
+        for entry in cards:
+            href = re.search(r'href="(reports/[^"]+)"', entry).group(1)
+            self.assertIn('class="row-main"', entry, href)
+            self.assertIn('<details class="row-detail">', entry, href)
+            self.assertIn("<summary>结论依据与关键数据</summary>", entry, href)
+            self.assertNotIn('class="row-head"', entry, href)
+            head, detail = entry.split("<details", 1)
+            self.assertIn('class="row-summary', head, href)
+            self.assertIn("</details>", detail, href)
+
+    def test_index_has_no_company_index_block(self) -> None:
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("company-index", text)
+        self.assertNotIn("company-link", text)
 
     def test_every_published_card_has_known_industry(self) -> None:
         import re

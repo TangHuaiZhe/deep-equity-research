@@ -73,7 +73,6 @@ REQUIRED = (
     "judgment",
     "valuation",
 )
-DEFAULT_LINK_TEXT = "阅读全文：来源附录、逐期折现与权益桥接、跟踪清单"
 
 
 def parse_moat(text: str) -> str | None:
@@ -92,81 +91,123 @@ def esc(value) -> str:
     return html.escape(str(value).strip(), quote=True)
 
 
-def basis_block(card: dict) -> list[str]:
+def basis_tag(card: dict) -> str:
+    rule = card["verdict_rule"]
+    return card["basis"].get("price_tag") if rule == "governance" else RULE_LABEL[rule]
+
+
+def detail_block(card: dict) -> list[str]:
+    """折叠区里的完整依据：价格三段、生意质量与治理、历史行情、判断、估值与校验。"""
     rule = card["verdict_rule"]
     basis = card["basis"]
-    tag = basis.get("price_tag") if rule == "governance" else RULE_LABEL[rule]
-    return [
-        f'        <div class="row-basis" data-rule="{rule}">',
-        f'          <p class="basis-price"><span class="basis-tag">{esc(tag)}</span>{esc(basis["price"])}</p>',
-        '          <p class="basis-aux">'
+    lines = [
+        f'          <div class="row-basis" data-rule="{rule}">',
+        f'            <p class="basis-price">{esc(basis["price"])}</p>',
+        '            <p class="basis-aux">'
         f'<span class="basis-tag">生意质量</span>{esc(basis["quality"])}'
         f'<span class="basis-tag">治理筛选</span>{esc(basis["governance"])}</p>',
-        f'          <p class="basis-result">{esc(basis["conclusion"])}</p>',
-        '        </div>',
-        '',
-    ]
-
-
-def build_card(card: dict) -> str:
-    verdict = card["verdict"]
-    label = VERDICTS[verdict]
-    industry = card["industry"]
-    moat = parse_moat(card["facts"])
-    href = esc(card["href"])
-    lines = [
-        f'      <article class="report-row" data-verdict="{verdict}" data-rule="{card["verdict_rule"]}" data-industry="{industry}" data-moat="{moat}">',
-        '        <header class="row-head">',
-        '          <div>',
-        f'            <p class="row-tags">{esc(card["tags"])} <span class="verdict verdict--{verdict}">{label}</span></p>',
-        f'            <h3><a href="{href}">{esc(card["title"])}</a></h3>',
         '          </div>',
-        f'          <p class="row-date">{esc(card["date_line"])}</p>',
-        '        </header>',
         '',
-    ]
-    lines += basis_block(card)
-    lines += [
-        '        <dl class="row-facts">',
-        '          <div>',
-        '            <dt>历史行情坐标</dt>',
-        f'            <dd>{esc(card["facts"])}</dd>',
-        '          </div>',
-        '        </dl>',
+        '          <dl class="row-facts">',
+        '            <div>',
+        '              <dt>历史行情坐标</dt>',
+        f'              <dd>{esc(card["facts"])}</dd>',
+        '            </div>',
+        '          </dl>',
         '',
-        f'        <p class="row-judgment"><strong>判断：</strong>{esc(card["judgment"])}</p>',
+        f'          <p class="row-judgment"><strong>判断：</strong>{esc(card["judgment"])}</p>',
         '',
-        '        <div class="row-assumption">',
-        f'          <p><strong>{esc(card.get("valuation_label") or "估值口径")}：</strong>{esc(card["valuation"])}</p>',
+        '          <div class="row-assumption">',
+        f'            <p><strong>{esc(card.get("valuation_label") or "估值口径")}：</strong>{esc(card["valuation"])}</p>',
     ]
 
     scenarios = [s for s in (card.get("scenarios") or []) if str(s).strip()]
     if scenarios:
-        lines.append('          <ul class="scenarios">')
-        lines.extend(f'            <li>{esc(item)}</li>' for item in scenarios)
-        lines.append('          </ul>')
+        lines.append('            <ul class="scenarios">')
+        lines.extend(f'              <li>{esc(item)}</li>' for item in scenarios)
+        lines.append('            </ul>')
 
     if card.get("footnote"):
-        lines.append(f'          <p class="footnote">{esc(card["footnote"])}</p>')
+        lines.append(f'            <p class="footnote">{esc(card["footnote"])}</p>')
 
-    lines.append('        </div>')
+    lines.append('          </div>')
 
     if card.get("falsify") or card.get("unverified"):
         lines.append('')
-        lines.append('        <div class="row-checks">')
+        lines.append('          <div class="row-checks">')
         if card.get("falsify"):
-            lines.append(f'          <p><strong>证伪条件（摘）：</strong>{esc(card["falsify"])}</p>')
+            lines.append(f'            <p><strong>证伪条件（摘）：</strong>{esc(card["falsify"])}</p>')
         if card.get("unverified"):
-            lines.append(f'          <p><strong>未核验项（摘）：</strong>{esc(card["unverified"])}</p>')
-        lines.append('        </div>')
+            lines.append(f'            <p><strong>未核验项（摘）：</strong>{esc(card["unverified"])}</p>')
+        lines.append('          </div>')
 
-    lines.append('')
-    link_text = esc(card.get("link_text") or DEFAULT_LINK_TEXT)
-    lines.append(
-        f'        <a class="row-link" href="{href}">{link_text} <span aria-hidden="true">→</span></a>'
-    )
-    lines.append('      </article>')
+    if card.get("link_text"):
+        lines.append('')
+        lines.append(
+            f'          <a class="row-link" href="{esc(card["href"])}">'
+            f'{esc(card["link_text"])} <span aria-hidden="true">→</span></a>'
+        )
+    return lines
+
+
+def tag_span(tag: str) -> str:
+    """结论前的标签；没标签时什么都不加，不留空 span。"""
+    return f'<span class="basis-tag">{esc(tag)}</span>' if tag else ""
+
+
+def row_shell(
+    attrs: str,
+    tags: str,
+    href: str,
+    title: str,
+    meta: str,
+    tag: str,
+    conclusion: str,
+    verdict: str,
+    body: list[str],
+) -> str:
+    """一条清单行的统一骨架：标题、元信息、一行结论 + 折叠起来的完整依据。"""
+    lines = [
+        f"      <article class=\"report-row\"{attrs}>",
+        '        <div class="row-main">',
+        f'          <p class="row-tags">{tags}</p>',
+        f'          <h3><a href="{href}">{title}</a></h3>',
+        f'          <p class="row-meta">{meta}</p>',
+        '          <p class="row-summary basis-result">'
+        f'{tag_span(tag)}{conclusion}</p>',
+        "        </div>",
+        '        <div class="row-side">',
+        f'          <span class="verdict verdict--{verdict}">{VERDICTS[verdict]}</span>',
+        f'          <a class="row-link" href="{href}">报告全文 <span aria-hidden="true">→</span></a>',
+        "        </div>",
+        '        <details class="row-detail">',
+        "          <summary>结论依据与关键数据</summary>",
+        *body,
+        "        </details>",
+        "      </article>",
+    ]
     return "\n".join(lines)
+
+
+def build_card(card: dict) -> str:
+    verdict = card["verdict"]
+    moat = parse_moat(card["facts"])
+    attrs = (
+        f' data-verdict="{verdict}" data-rule="{card["verdict_rule"]}"'
+        f' data-industry="{card["industry"]}" data-moat="{moat}"'
+    )
+    meta = f'护城河 {MOATS[moat]} · {esc(card["date_line"])}'
+    return row_shell(
+        attrs=attrs,
+        tags=esc(card["tags"]),
+        href=esc(card["href"]),
+        title=esc(card["title"]),
+        meta=meta,
+        tag=basis_tag(card),
+        conclusion=esc(card["basis"]["conclusion"]),
+        verdict=verdict,
+        body=detail_block(card),
+    )
 
 
 def check_card(card: dict) -> None:
@@ -322,12 +363,8 @@ def main() -> int:
         raise SystemExit(f"{code} 在档案里仍有 {cards_for_code(updated, code)} 张卡片，未写入文件")
 
     index_path.write_text(updated, encoding="utf-8")
-    import company_index
-
-    _, companies = company_index.refresh(index_path, updated)
     suffix = f"，替换旧卡片 {removed} 张" if removed else ""
-    tail = f"，公司索引 {companies} 家" if companies >= 0 else ""
-    print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告{tail}")
+    print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告")
     return 0
 
 

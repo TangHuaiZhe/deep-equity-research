@@ -70,15 +70,31 @@ a:hover { color: #083c30; }
 /* 首页：精简报告清单 */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.report-row { padding: 30px 0; border-bottom: 1px solid var(--line); }
-.report-row:first-child { padding-top: 34px; }
+/* 清单：一行一家公司，完整依据折在 <details> 里，默认只露标题、元信息与一行结论 */
+.report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
 .report-row:last-child { border-bottom: 0; }
-.row-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; align-items: baseline; margin-bottom: 16px; }
-.row-tags { margin: 0 0 6px; color: var(--green); font-size: .76rem; font-weight: 760; letter-spacing: .08em; }
-.row-head h3 { margin: 0; font-family: Georgia, "Songti SC", serif; font-size: 1.35rem; line-height: 1.25; }
-.row-head h3 a { color: var(--ink); text-decoration: none; }
-.row-head h3 a:hover { color: var(--green); text-decoration: underline; }
-.row-date { margin: 0; color: var(--muted); font-size: .82rem; }
+.row-main { min-width: 0; }
+.row-tags { margin: 0 0 3px; color: var(--green); font-size: .7rem; font-weight: 760; letter-spacing: .08em; }
+.row-main h3 { margin: 0; font-family: Georgia, "Songti SC", serif; font-size: 1.14rem; line-height: 1.35; }
+.row-main h3 a { color: var(--ink); text-decoration: none; }
+.row-main h3 a:hover { color: var(--green); text-decoration: underline; }
+.row-meta { margin: 3px 0 0; color: var(--muted); font-size: .74rem; }
+.row-summary { margin: 7px 0 0; max-width: 900px; font-size: .86rem; line-height: 1.65; }
+.row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 2px; }
+.row-side .verdict { margin-left: 0; }
+.row-side .row-link { font-size: .82rem; }
+.row-detail { grid-column: 1 / -1; margin-top: 8px; }
+.row-detail summary { padding: 4px 0; color: var(--green); font-size: .78rem; font-weight: 700; cursor: pointer; list-style: none; }
+.row-detail summary::-webkit-details-marker { display: none; }
+.row-detail summary::before { content: "＋ "; }
+.row-detail[open] summary::before { content: "－ "; }
+.row-detail[open] summary { margin-bottom: 10px; }
 
 .row-facts { display: grid; gap: 8px; margin: 0 0 16px; padding: 14px 16px; background: var(--white); border: 1px solid var(--line); }
 .row-facts div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
@@ -222,6 +238,12 @@ tr:last-child td { border-bottom: 0; }
 .filter-status { margin: 0 0 0 auto; color: var(--muted); font-size: .82rem; }
 .filter-empty { margin: 14px 0 0; padding: 10px 14px; border: 1px dashed var(--line); color: var(--muted); font-size: .85rem; }
 .filter-note { margin: 12px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.6; }
+.filter-explainer { margin: 14px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); }
+.filter-explainer summary { color: var(--green); font-size: .78rem; font-weight: 700; cursor: pointer; list-style: none; }
+.filter-explainer summary::-webkit-details-marker { display: none; }
+.filter-explainer summary::before { content: "＋ "; }
+.filter-explainer[open] summary::before { content: "－ "; }
+.filter-explainer .filter-hint { margin: 8px 0 0; }
 
 /* 搜索与首字母：和行业、护城河、结论三条筛选条同处一个面板，四组条件一律叠加 */
 .filter-bar__row--search { align-items: center; }
@@ -258,76 +280,6 @@ tr:last-child td { border-bottom: 0; }
 .filter-chip:disabled { cursor: default; }
 .filter-chip:disabled:hover { border-color: var(--line); color: var(--ink); }
 
-/* 全部公司索引：按行业归档的公司目录，每家一行链到报告；筛选条同时作用于这里与下方卡片 */
-.company-index {
-  margin: 18px 0 6px;
-  padding: 20px 22px 14px;
-  background: var(--white);
-  border: 1px solid var(--line);
-}
-.company-index__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.company-index__head h2 {
-  margin: 0;
-  font-family: Georgia, "Songti SC", serif;
-  font-size: 1.16rem;
-  letter-spacing: -.01em;
-}
-.company-index__total {
-  margin-left: .5rem;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: .82rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.company-index__note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.6; }
-.company-index__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 2px 0 0;
-  padding: 0;
-  color: var(--muted);
-  font-size: .76rem;
-  list-style: none;
-}
-.company-index__dot, .company-link__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.company-index__dot { display: inline-block; margin-right: 5px; }
-.company-index__dot--worth, .company-link[data-verdict="worth"] .company-link__dot { background: var(--green); }
-.company-index__dot--watch, .company-link[data-verdict="watch"] .company-link__dot { background: var(--amber); }
-.company-index__dot--avoid, .company-link[data-verdict="avoid"] .company-link__dot { background: var(--red); }
-.company-index__dot--unrated, .company-link[data-verdict="unrated"] .company-link__dot { background: var(--muted); }
-.company-group { padding-top: 12px; }
-.company-group + .company-group { margin-top: 8px; border-top: 1px dashed var(--line); }
-.company-group__title {
-  margin: 0 0 7px;
-  color: var(--green);
-  font-size: .78rem;
-  font-weight: 760;
-  letter-spacing: .08em;
-}
-.company-group__count { margin-left: 7px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
-.company-group__list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.company-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  padding: 3px 10px 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: .86rem;
-  line-height: 1.6;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.company-link:hover { border-color: var(--green); background: var(--green-soft); color: var(--green); }
-.company-link__dot { flex: 0 0 auto; align-self: center; }
-.company-link__name { font-weight: 600; }
-.company-link__code { color: var(--muted); font-size: .72rem; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-.company-index__empty { margin: 14px 0 4px; padding: 10px 14px; border: 1px dashed var(--line); color: var(--muted); font-size: .85rem; }
-.company-index [hidden], .company-group[hidden] { display: none; }
 
 .verdict {
   display: inline-block;
@@ -363,8 +315,9 @@ tr:last-child td { border-bottom: 0; }
   .toc { grid-template-columns: 1fr; }
   th, td { padding: 11px 12px; }
   .filter-bar { padding: 16px; margin-top: 20px; }
-  .company-index { padding: 16px; }
-  .company-link { font-size: .82rem; }
+  .report-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .row-side { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 0; }
+  .row-main h3 { font-size: 1.06rem; }
   .filter-search { flex-basis: 100%; }
   .filter-hint { display: none; }
   .filter-status { margin-left: 0; flex-basis: 100%; }

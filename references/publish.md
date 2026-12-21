@@ -25,7 +25,7 @@ gh auth status
    ```bash
    python3 scripts/archive_card.py --index site/index.html --card card.json
    ```
-   脚本把卡片插到清单顶部，并顺手重建页首的「全部公司」索引；遇到同 `href` 已存在会直接报错退出，不重复登记；`verdict_rule` 与 `basis` 四项缺任一、或 `conclusion` 里没有对应标签，同样直接报错。
+   脚本把卡片插到清单顶部（紧凑行形态）；遇到同 `href` 已存在会直接报错退出，不重复登记；`verdict_rule` 与 `basis` 四项缺任一、或 `conclusion` 里没有对应标签，同样直接报错。
    **同一家公司重做研究时加 `--replace`**：脚本先删掉这家公司的旧卡片再插入新卡，档案里一家公司只保留一份。旧网页不要顺手留着，档案会重新多个入口。
    ```bash
    python3 scripts/archive_card.py --index site/index.html --card card.json --replace
@@ -111,14 +111,24 @@ JSON 对象，除标注可选外都要写，数字与正文完全一致，卡片
 - 拼音表 `site/pinyin.js` 是生成物（覆盖 GB2312 汉字、约 48 KB），由 `scripts/gen_pinyin_table.py` 产出，数据源 `pypinyin`。要换数据源或扩字符集就改脚本再重跑，别手改这个文件；`tests/test_archive_card.py` 会比对生成结果，`pypinyin` 未安装时这条测试跳过。
 - 档案页新增卡片后不需要动搜索：`archive_card.py` 插卡即可，下一次打开页面索引自动重算。
 
-## 档案页的「全部公司」索引
+## 档案页的卡片形态：一行结论 + 折叠依据
 
-筛选面板之上有一块「全部公司」：按行业归档，一家公司一条，点名字直接进该公司的报告，前面的圆点是投资结论。它和下方卡片共用搜索、首字母、行业、护城河、结论五组条件，筛哪一条两处一起变，标题上的 `N / 总数` 是当前命中的家数。
+档案里一家公司一行 `<article class="report-row">`，不再分成「索引区 + 整卡」两处重复列公司，也不再有大段默认展开的正文。一行的结构固定为：
 
-- 这一段是生成物，夹在 `<!-- company-index:start -->` 与 `<!-- company-index:end -->` 之间，由 `scripts/company_index.py` 从卡片读出来：公司名与代码取自标题 `<公司名>（<代码>）`，`data-industry`、`data-moat`、`data-verdict` 直接抄卡片，不另设字段。不要手改这一段。
-- `archive_card.py` 插卡、`dedupe_reports.py` 收敛后都会自动重建，平时不用单独跑；只改了卡片或页面结构时执行 `python3 scripts/company_index.py`，加 `--check` 只比对不写文件。
-- 同一证券代码多张卡片时只收最上面（研究日最新）的一份，其余在悬停提示里记「另有 N 份历史报告」。组内按证券代码升序，行业顺序与筛选条一致。
-- `tests/test_company_index.py` 检查：条目与卡片一一对应、链接指向的文件存在、组计数与总数自洽、重建幂等、插卡后索引跟着更新。卡片标题格式别改，名与代码都从这里拆。
+- 左栏 `.row-main`：行业标签行（`.row-tags`）、标题 `h3>a`（链到该公司的报告）、一行元信息 `.row-meta`（护城河档位 · 研究日 · 财报截至 · 币种）、一行结论 `.row-summary`（结论标签 ＋ 判定理由）。
+- 右栏 `.row-side`：结论徽标 ＋「报告全文 →」链接，窄屏折到下方成一行。
+- 整行下方 `<details class="row-detail">`，摘要「结论依据与关键数据」，展开才是基准价值、估值折溢价、行情、判断、估值口径、证伪条件与未核验项。默认收起，一屏能扫到三到四家公司。
+
+写卡片时照旧只给 `archive_card.py` 一份 JSON（字段见下），行的 HTML 由 `scripts/archive_card.py` 的 `build_card()` 生成，别手写卡片标签。`title` 里的「公司名（代码）」格式不要改，搜索与首字母都从这里拆。
+
+历史整卡（`<header class="row-head">` 那一代结构）用 `scripts/compact_archive.py` 一次性收敛成同一骨架，幂等：
+
+```bash
+python3 scripts/compact_archive.py            # 就地改写 site/index.html
+python3 scripts/compact_archive.py --check    # 只比对，有旧结构就非 0 退出
+```
+
+它把旧卡的标签、标题、日期、结论摘要提到行上，其余正文缩进后塞进 `<details>`，已经带 `row-main` 的卡片跳过。`tests/test_archive_card.py` 会检查档案里每张卡片都是新骨架（有 `row-main`、无 `row-head`、有折叠区），`tests/test_compact_archive.py` 覆盖迁移与幂等。
 
 ## 示例
 
