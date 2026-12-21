@@ -261,6 +261,12 @@ class ArchiveSearchTests(unittest.TestCase):
         for key in ("'q='", "'l='"):
             self.assertIn(key, text)
 
+    def test_hidden_rows_actually_hide(self) -> None:
+        """筛选靠行上的 hidden 属性；行是 display:grid，缺少 [hidden] 规则就会筛不动。"""
+        css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".report-row[hidden] { display: none; }", css)
+        self.assertIn(".filter-bar__row[hidden] { display: none; }", css)
+
     def test_every_card_title_carries_name_and_code(self) -> None:
         import re
 
