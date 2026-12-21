@@ -1,0 +1,38 @@
+name: Ingest Sungrow report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ingest-sungrow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download report and index
+        run: |
+          curl -L --fail "https://aka.doubaocdn.com/s/B8WIjtPrU3" -o site/reports/sungrow-300274-20261221.html
+          curl -L --fail "https://aka.doubaocdn.com/s/VbdlcghfFy" -o site/index.html
+          ls -l site/reports/sungrow-300274-20261221.html site/index.html
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/reports/sungrow-300274-20261221.html site/index.html
+          git diff --cached --quiet && echo "no changes" || git commit -m "发布阳光电源（300274.SZ）深度研究：网页与档案卡片"
+          git push
+
+      - name: Trigger Pages deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/TangHuaiZhe/deep-equity-research/actions/workflows/pages.yml/dispatches -d '{"ref":"main"}'
