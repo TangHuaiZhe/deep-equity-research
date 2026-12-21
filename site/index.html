@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="可追溯、可复算的上市公司基本面研究报告清单。事实、判断与假设分开标注。">
   <title>Deep Equity Research（深度股票研究）｜研究报告清单</title>
-  <link rel="stylesheet" href="styles.css">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css"></head>
+  <link rel="stylesheet" href="styles.css?v=20261221b">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261221b"></head>
 <body>
   <header class="site-header">
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
@@ -4407,30 +4407,50 @@
 
   var byHashKey = {};
   groups.forEach(function (group) { byHashKey[group.hashKey] = group; });
-  var hash = (location.hash || '').replace('#', '');
-  if (hash.indexOf('=') !== -1) {
-    hash.split('&').forEach(function (pair) {
-      var bits = pair.split('=');
-      var key = decodeURIComponent(bits[0] || '');
-      var value = decodeURIComponent(bits.slice(1).join('=') || '');
-      var group = byHashKey[key];
-      if (key === 'q') {
-        state.query = value;
-        state.q = norm(value);
-      } else if (key === 'l') {
-        if (/^[a-z]$/.test(value)) state.letter = value;
-      } else if (group && group.keys[value]) {
-        state[group.key] = value;
-      }
-    });
-  } else if (byHashKey.v.keys[hash]) {
-    state.verdict = hash;
+  // 地址栏是唯一真源：首次进入和之后改 hash（手输地址、前进后退、从别处点进来）走同一条解析
+  function applyHash(raw) {
+    var next = { industry: 'all', moat: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+    var hash = (raw || '').replace('#', '');
+    if (hash.indexOf('=') !== -1) {
+      hash.split('&').forEach(function (pair) {
+        var bits = pair.split('=');
+        var key = decodeURIComponent(bits[0] || '');
+        var value = decodeURIComponent(bits.slice(1).join('=') || '');
+        var group = byHashKey[key];
+        if (key === 'q') {
+          next.query = value;
+          next.q = norm(value);
+        } else if (key === 'l') {
+          if (/^[a-z]$/.test(value)) next.letter = value;
+        } else if (group && group.keys[value]) {
+          next[group.key] = value;
+        }
+      });
+    } else if (byHashKey.v.keys[hash]) {
+      next.verdict = hash;
+    }
+    state.industry = next.industry;
+    state.moat = next.moat;
+    state.verdict = next.verdict;
+    state.letter = next.letter;
+    state.query = next.query;
+    state.q = next.q;
   }
 
+  applyHash(location.hash);
   bar.hidden = false;
   if (searchInput && state.query) searchInput.value = state.query;
   buildLetterChips();
   apply(false);
+
+  // 页面已经打开后再改 hash，过去不会重新筛；这里补上，回退到没有条件时也回到全量
+  window.addEventListener('hashchange', function () {
+    applyHash(location.hash);
+    var picked = letterChipByKey[state.letter];
+    if (state.letter !== 'all' && (!picked || picked.disabled)) state.letter = 'all';
+    if (searchInput) searchInput.value = state.query;
+    apply(false);
+  });
 
   groups.forEach(function (group) {
     group.chips.forEach(function (chip) {

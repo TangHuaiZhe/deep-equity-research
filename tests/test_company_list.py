@@ -59,7 +59,7 @@ class RenderTests(unittest.TestCase):
 
     def test_page_has_navigation_back_to_archive(self) -> None:
         self.assertIn('<a class="home-link" href="./">', self.page)
-        self.assertIn('href="styles.css"', self.page)
+        self.assertIn('href="styles.css', self.page)
 
 
 class SyncTests(unittest.TestCase):

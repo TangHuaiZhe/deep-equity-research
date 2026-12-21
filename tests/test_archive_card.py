@@ -261,6 +261,14 @@ class ArchiveSearchTests(unittest.TestCase):
         for key in ("'q='", "'l='"):
             self.assertIn(key, text)
 
+    def test_hash_change_refilters(self) -> None:
+        """已经打开的页面改 hash（手输、前进后退）也要重新筛，不能只在首次加载时读一次。"""
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function applyHash(", text)
+        self.assertIn("addEventListener('hashchange'", text)
+        # 样式带版本号，避免浏览器拿旧 CSS（[hidden] 修复曾因此看起来没生效）
+        self.assertIn('href="styles.css?v=', text)
+
     def test_hidden_rows_actually_hide(self) -> None:
         """筛选靠行上的 hidden 属性；行是 display:grid，缺少 [hidden] 规则就会筛不动。"""
         css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
