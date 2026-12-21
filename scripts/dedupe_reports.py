@@ -130,6 +130,13 @@ def main() -> int:
             print(f"网页本就不存在：{path}")
 
     index_path.write_text(updated, encoding="utf-8")
+    try:
+        import company_list
+
+        if company_list.refresh(index_path):
+            print("已同步重建 companies.html 公司名单")
+    except ImportError:
+        pass
     before = index_text.count('<article class="report-row"')
     after = updated.count('<article class="report-row"')
     print(f"档案已更新：卡片 {before} → {after}")

@@ -263,6 +263,16 @@ def check_card(card: dict) -> None:
         raise SystemExit("basis.price 在无可折现现金流时须说明无法估值的具体原因")
 
 
+def refresh_company_list(index_path: Path) -> None:
+    """名单页跟着档案走：插卡或替换后重建同目录的 companies.html。"""
+    try:
+        import company_list
+    except ImportError:  # 单独拷走本脚本时不强求
+        return
+    if company_list.refresh(index_path):
+        print("已同步重建 companies.html 公司名单")
+
+
 def insert_card(index_text: str, card_html: str, href: str) -> str:
     if f'href="{esc(href)}"' in index_text:
         raise SystemExit(f"档案里已有 {href}，未改动文件；内容有更新请直接改写原卡片")
@@ -363,6 +373,7 @@ def main() -> int:
         raise SystemExit(f"{code} 在档案里仍有 {cards_for_code(updated, code)} 张卡片，未写入文件")
 
     index_path.write_text(updated, encoding="utf-8")
+    refresh_company_list(index_path)
     suffix = f"，替换旧卡片 {removed} 张" if removed else ""
     print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告")
     return 0
