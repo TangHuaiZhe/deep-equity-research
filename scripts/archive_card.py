@@ -322,8 +322,12 @@ def main() -> int:
         raise SystemExit(f"{code} 在档案里仍有 {cards_for_code(updated, code)} 张卡片，未写入文件")
 
     index_path.write_text(updated, encoding="utf-8")
+    import company_index
+
+    _, companies = company_index.refresh(index_path, updated)
     suffix = f"，替换旧卡片 {removed} 张" if removed else ""
-    print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告")
+    tail = f"，公司索引 {companies} 家" if companies >= 0 else ""
+    print(f"已插入卡片 {card['href']}{suffix}，档案现有 {after} 篇报告{tail}")
     return 0
 
 

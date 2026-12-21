@@ -25,7 +25,7 @@ gh auth status
    ```bash
    python3 scripts/archive_card.py --index site/index.html --card card.json
    ```
-   脚本把卡片插到清单顶部，遇到同 `href` 已存在会直接报错退出，不重复登记；`verdict_rule` 与 `basis` 四项缺任一、或 `conclusion` 里没有对应标签，同样直接报错。
+   脚本把卡片插到清单顶部，并顺手重建页首的「全部公司」索引；遇到同 `href` 已存在会直接报错退出，不重复登记；`verdict_rule` 与 `basis` 四项缺任一、或 `conclusion` 里没有对应标签，同样直接报错。
    **同一家公司重做研究时加 `--replace`**：脚本先删掉这家公司的旧卡片再插入新卡，档案里一家公司只保留一份。旧网页不要顺手留着，档案会重新多个入口。
    ```bash
    python3 scripts/archive_card.py --index site/index.html --card card.json --replace
@@ -110,6 +110,15 @@ JSON 对象，除标注可选外都要写，数字与正文完全一致，卡片
 - 首字母取公司名第一个字的拼音首字母；多音字把候选读音一起保留，所以「厦门钨业」按 `xmwy` 与 `smwy` 都能搜到。没有公司的字母淡化且点不动，A–Z 位置固定，不留空档。
 - 拼音表 `site/pinyin.js` 是生成物（覆盖 GB2312 汉字、约 48 KB），由 `scripts/gen_pinyin_table.py` 产出，数据源 `pypinyin`。要换数据源或扩字符集就改脚本再重跑，别手改这个文件；`tests/test_archive_card.py` 会比对生成结果，`pypinyin` 未安装时这条测试跳过。
 - 档案页新增卡片后不需要动搜索：`archive_card.py` 插卡即可，下一次打开页面索引自动重算。
+
+## 档案页的「全部公司」索引
+
+筛选面板之上有一块「全部公司」：按行业归档，一家公司一条，点名字直接进该公司的报告，前面的圆点是投资结论。它和下方卡片共用搜索、首字母、行业、护城河、结论五组条件，筛哪一条两处一起变，标题上的 `N / 总数` 是当前命中的家数。
+
+- 这一段是生成物，夹在 `<!-- company-index:start -->` 与 `<!-- company-index:end -->` 之间，由 `scripts/company_index.py` 从卡片读出来：公司名与代码取自标题 `<公司名>（<代码>）`，`data-industry`、`data-moat`、`data-verdict` 直接抄卡片，不另设字段。不要手改这一段。
+- `archive_card.py` 插卡、`dedupe_reports.py` 收敛后都会自动重建，平时不用单独跑；只改了卡片或页面结构时执行 `python3 scripts/company_index.py`，加 `--check` 只比对不写文件。
+- 同一证券代码多张卡片时只收最上面（研究日最新）的一份，其余在悬停提示里记「另有 N 份历史报告」。组内按证券代码升序，行业顺序与筛选条一致。
+- `tests/test_company_index.py` 检查：条目与卡片一一对应、链接指向的文件存在、组计数与总数自洽、重建幂等、插卡后索引跟着更新。卡片标题格式别改，名与代码都从这里拆。
 
 ## 示例
 

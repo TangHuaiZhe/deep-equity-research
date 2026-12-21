@@ -130,6 +130,9 @@ def main() -> int:
             print(f"网页本就不存在：{path}")
 
     index_path.write_text(updated, encoding="utf-8")
+    import company_index
+
+    company_index.refresh(index_path, updated)
     before = index_text.count('<article class="report-row"')
     after = updated.count('<article class="report-row"')
     print(f"档案已更新：卡片 {before} → {after}")
