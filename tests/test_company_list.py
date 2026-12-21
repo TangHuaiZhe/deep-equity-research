@@ -21,11 +21,11 @@ class RenderTests(unittest.TestCase):
 
     def test_one_entry_per_card(self) -> None:
         cards = re.findall(r'<article class="report-row"', self.index_text)
-        self.assertEqual(self.page.count("<li><a href="), len(cards))
+        self.assertEqual(self.page.count('<li data-verdict="'), len(cards))
         self.assertIn(f"共 {len(cards)} 家公司", self.page)
 
     def test_every_link_points_to_a_report(self) -> None:
-        hrefs = re.findall(r'<li><a href="(reports/[^"]+)"', self.page)
+        hrefs = re.findall(r'<li data-verdict="[^"]+" data-industry="[a-z]+"><a href="(reports/[^"]+)"', self.page)
         self.assertEqual(len(hrefs), len(set(hrefs)), "同一份报告只该出现一次")
         for href in hrefs:
             self.assertTrue((ROOT / "site" / href).is_file(), href)
@@ -37,11 +37,13 @@ class RenderTests(unittest.TestCase):
             link = re.search(r'<h3><a href="([^"]+)"[^>]*>([^<]+)</a></h3>', block)
             href, raw = link.group(1), link.group(2)
             verdict = re.search(r'data-verdict="(\w+)"', block).group(1)
+            industry = re.search(r'data-industry="([a-z]+)"', block).group(1)
             match = company_list.NAME.match(raw)
             name = match.group(1).strip()
             code = match.group(2).split("/")[0].strip()
             expected = (
-                f'<a href="{href}"><span class="verdict-dot verdict-dot--{verdict}"'
+                f'<li data-verdict="{verdict}" data-industry="{industry}"><a href="{href}">'
+                f'<span class="verdict-dot verdict-dot--{verdict}"'
                 f' role="img" aria-label="{company_list.VERDICT_LABELS[verdict]}"'
                 f' title="{company_list.VERDICT_LABELS[verdict]}"></span><span class="company-name">{name}</span>'
                 f'<span class="company-code">{code}</span></a>'
@@ -65,8 +67,32 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(keyed, sorted(keyed), "字母组要按 A–Z 排，认不出的放最后")
         table = company_list.load_pinyin()
         for letter, body in sections:
-            for name in re.findall(r'<a href="reports/[^"]+">([^<]+)<', body):
+            for name in re.findall(r'<span class="company-name">([^<]+)</span>', body):
                 self.assertEqual(company_list.sort_letter(name, table)[0], letter, name)
+
+    def test_filter_chips_match_cards(self) -> None:
+        cards = re.findall(r'<article class="report-row".*?</article>', self.index_text, re.S)
+        verdicts = [re.search(r'data-verdict="(\w+)"', block).group(1) for block in cards]
+        industries = [re.search(r'data-industry="([a-z]+)"', block).group(1) for block in cards]
+        self.assertIn('data-verdict-filter="all"', self.page)
+        for key in ("worth", "watch", "avoid"):
+            chip = f'data-verdict-filter="{key}"'
+            self.assertEqual(chip in self.page, key in verdicts, key)
+        for key in dict.fromkeys(industries):
+            self.assertIn(f'data-industry-filter="{key}"', self.page, key)
+
+    def test_filter_script_handles_deep_links(self) -> None:
+        self.assertIn('applyHash(location.hash)', self.page)
+        self.assertIn("addEventListener('hashchange'", self.page)
+        self.assertIn("'q=' + encodeURIComponent", self.page)
+        self.assertIn('id="company-search"', self.page)
+        self.assertIn('id="company-status"', self.page)
+        self.assertIn('id="company-empty"', self.page)
+
+    def test_hidden_guard_covers_company_list(self) -> None:
+        css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".company-list li[hidden]", css)
+        self.assertIn(".company-group[hidden]", css)
 
     def test_page_has_navigation_back_to_archive(self) -> None:
         self.assertIn('<a class="home-link" href="./">', self.page)
