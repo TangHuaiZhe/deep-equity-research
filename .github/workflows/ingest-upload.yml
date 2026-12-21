@@ -1,0 +1,27 @@
+name: Ingest report upload
+on:
+  push:
+    paths:
+      - '.ingest/trigger.json'
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download report and index
+        run: |
+          mkdir -p site/reports
+          curl -L --fail --retry 3 'https://aka.doubaocdn.com/s/jILKjMA8UC' -o site/reports/byd-002594-20261221.html
+          curl -L --fail --retry 3 'https://aka.doubaocdn.com/s/amRfme99uV' -o site/index.html
+          test $(stat -c%s site/reports/byd-002594-20261221.html) -gt 120000
+          test $(stat -c%s site/index.html) -gt 300000
+          ls -l site/reports/byd-002594-20261221.html site/index.html
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/reports/byd-002594-20261221.html site/index.html
+          git commit -m '发布比亚迪（002594.SZ / 01211.HK）深度研究：网页与档案卡片'
+          git push
