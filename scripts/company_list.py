@@ -6,10 +6,11 @@
     python3 scripts/company_list.py --check         # 只比对，与档案不一致时退出码 1
     python3 scripts/company_list.py --index x.html --output y.html
 
-页面按公司名拼音首字母分组（A–Z），每条前面是投资结论图标、名字、证券代码，整行链到报告；
-顶部一条轻量筛选：搜索（名字／代码／拼音全拼与首字母）、结论、行业三组条件叠加，
-深链写成 #q=&v=&i=。数据全部来自 site/index.html 的卡片，拼音表读 site/pinyin.js，
-不额外依赖 pypinyin。archive_card.py 插卡、dedupe_reports.py 去重后都会调用 refresh()。
+页面按公司名拼音首字母分组（A–Z），每条前面是投资结论图标、名字、五维分数、证券代码，整行链到报告；
+顶部一条轻量筛选：搜索（名字／代码／拼音全拼与首字母）、结论、行业、巴菲特体检分数段四组条件叠加，
+深链写成 #q=&v=&i=&b=。公司名与行业来自 site/index.html 的卡片，体检分数从各报告的第七章
+「五维 xx/100」读，拼音表读 site/pinyin.js，不额外依赖 pypinyin。
+archive_card.py 插卡、dedupe_reports.py 去重后都会调用 refresh()。
 """
 
 from __future__ import annotations
@@ -32,8 +33,29 @@ VERDICT = re.compile(r'<span class="verdict verdict--(\w+)">([^<]+)</span>')
 INDUSTRY = re.compile(r'data-industry="([a-z]+)"')
 INDUSTRY_LABEL = re.compile(r'data-industry-filter="([a-z]+)"[^>]*>([^<]+)<span class="filter-count"')
 TAG = re.compile(r"<[^>]+>")
+SCORE = re.compile(r"五维\s*(\d{1,3})\s*/\s*100")
 
 VERDICT_LABELS = {"worth": "值得研究", "watch": "观察中", "avoid": "不考虑"}
+BUFFETT_ALL_HINT = "全部体检分数段（含还没有体检数据的）"
+# 分数段沿用 buffett-evaluation 的分档：≥80 符合／70–79 符合（有瑕疵）／55–69 观察／<55 不符合。
+# 分数只用于比较排序，闸门才是否决，所以 chip 上只写分数段，不写「符合」「不符合」当结论。
+BUCKETS = [
+    ("top", "≥80", 80, 101, "五维 80 分以上（四关都通过才算符合；高分也可能因价格关不过写成「好公司，等价格」）"),
+    ("good", "70–79", 70, 80, "五维 70–79（四关通过算「符合，有瑕疵」）"),
+    ("fair", "55–69", 55, 70, "五维 55–69（观察／一般）"),
+    ("low", "<55", 0, 55, "五维 55 分以下（不符合）"),
+    ("none", "无体检", None, None, "报告里没有第七章巴菲特标准体检，或分数抽不出来"),
+]
+BUCKET_LABELS = {key: label for key, label, _, _, _ in BUCKETS}
+
+
+def bucket_of(score: int | None) -> str:
+    if score is None:
+        return "none"
+    for key, _, low, high, _ in BUCKETS:
+        if low is not None and low <= score < high:
+            return key
+    return "none"
 
 HEAD = """<!doctype html>
 <html lang="zh-CN">
@@ -42,8 +64,8 @@ HEAD = """<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="深度研究档案里的全部公司，按名称拼音排序，可按结论、行业筛选，点名字进入该公司的研究报告。">
   <title>全部公司｜Deep Equity Research（深度股票研究）</title>
-  <link rel="stylesheet" href="styles.css?v=20261221c">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261221c"></head>
+  <link rel="stylesheet" href="styles.css?v=20261222a">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261222a"></head>
 <body>
   <header class="site-header">
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
@@ -55,7 +77,7 @@ HEAD = """<!doctype html>
 
   <main class="home-shell company-shell">
     <h1 class="company-title">全部公司</h1>
-    <p class="company-intro">档案里共 %d 家公司，按名称拼音排序。可以按结论、行业挑，也可以直接搜名字、代码或拼音；点名字进入该公司的深度研究，要看护城河与估值依据回<a href="./">研究报告清单</a>。</p>
+    <p class="company-intro">档案里共 %d 家公司，按名称拼音排序。可以按结论、行业、巴菲特体检分数挑，也可以直接搜名字、代码或拼音；点名字进入该公司的深度研究，要看护城河与估值依据回<a href="./">研究报告清单</a>。</p>
 
     <div class="filter-bar company-filter" id="company-filter">
       <div class="filter-bar__row filter-bar__row--search">
@@ -76,8 +98,13 @@ HEAD = """<!doctype html>
         <div class="filter-chips" role="group" aria-labelledby="company-industry-label">
 %s        </div>
       </div>
+      <div class="filter-bar__row">
+        <p class="filter-bar__label" id="company-buffett-label" title="五维总分 100 分制，分档沿用 buffett-evaluation">按巴菲特体检筛选</p>
+        <div class="filter-chips" role="group" aria-labelledby="company-buffett-label">
+%s        </div>
+      </div>
     </div>
-    <p class="filter-empty" id="company-empty" hidden>这个组合下没有公司：把结论或行业切回「全部」，或换个搜索词。</p>
+    <p class="filter-empty" id="company-empty" hidden>这个组合下没有公司：把结论、行业或体检分数切回「全部」，或换个搜索词。</p>
 """
 
 TAIL = """  </main>
@@ -96,9 +123,12 @@ TAIL = """  </main>
   var PY = window.DER_PINYIN || null;
   var groups = [
     { key: 'verdict', attr: 'data-verdict', chipAttr: 'data-verdict-filter' },
-    { key: 'industry', attr: 'data-industry', chipAttr: 'data-industry-filter' }
+    { key: 'industry', attr: 'data-industry', chipAttr: 'data-industry-filter' },
+    { key: 'buffett', attr: 'data-buffett', chipAttr: 'data-buffett-filter' }
   ];
-  var state = { verdict: 'all', industry: 'all', q: '', query: '' };
+  // 深链里的短键：q=搜索 v=结论 i=行业 b=体检分数段
+  var KEYS = { verdict: 'v', industry: 'i', buffett: 'b' };
+  var state = { verdict: 'all', industry: 'all', buffett: 'all', q: '', query: '' };
   var chips = [];
 
   groups.forEach(function (group) {
@@ -212,8 +242,9 @@ TAIL = """  </main>
   function writeHash() {
     var parts = [];
     if (state.query) parts.push('q=' + encodeURIComponent(state.query));
-    if (state.verdict !== 'all') parts.push('v=' + state.verdict);
-    if (state.industry !== 'all') parts.push('i=' + state.industry);
+    groups.forEach(function (group) {
+      if (state[group.key] !== 'all') parts.push(KEYS[group.key] + '=' + state[group.key]);
+    });
     try {
       history.replaceState(null, '', parts.length ? '#' + parts.join('&') : location.pathname);
     } catch (error) {}
@@ -249,26 +280,28 @@ TAIL = """  </main>
   // 地址栏是唯一真源：首次进入与之后改 hash（手输、前进后退）都走这里
   function applyHash(raw) {
     var hash = (raw || '').replace('#', '');
-    var verdict = 'all';
-    var industry = 'all';
     var query = '';
+    var picked = {};
     if (hash.indexOf('=') !== -1) {
       hash.split('&').forEach(function (pair) {
         var bits = pair.split('=');
         var key = decodeURIComponent(bits[0] || '');
         var value = decodeURIComponent(bits.slice(1).join('=') || '');
-        if (key === 'q') query = value;
-        else if (key === 'v') verdict = value;
-        else if (key === 'i') industry = value;
+        if (key === 'q') {
+          query = value;
+          return;
+        }
+        groups.forEach(function (group) {
+          if (KEYS[group.key] === key) picked[group.key] = value;
+        });
       });
     }
-    state.verdict = verdict;
-    state.industry = industry;
     state.query = query;
     state.q = norm(query);
-    // 深链里的档位在档案里不存在时退回「全部」，免得一进来就是空清单
     groups.forEach(function (group) {
-      if (state[group.key] !== 'all' && !group.totals[state[group.key]]) state[group.key] = 'all';
+      // 深链里的档位在档案里不存在时退回「全部」，免得一进来就是空清单
+      var want = picked[group.key] === undefined ? 'all' : picked[group.key];
+      state[group.key] = group.totals[want] ? want : 'all';
     });
   }
 
@@ -363,7 +396,19 @@ def sort_letter(name: str, table: dict[str, str]) -> tuple[str, str]:
     return (first.upper() if first != "#" else "#"), key
 
 
-def read_cards(index_text: str, table: dict[str, str]) -> list[dict[str, object]]:
+def read_score(report_path: Path) -> int | None:
+    """从报告第七章取五维总分；旧报告没有这一章就返回 None。"""
+    if not report_path.is_file():
+        return None
+    match = SCORE.search(report_path.read_text(encoding="utf-8"))
+    if not match:
+        return None
+    return int(match.group(1))
+
+
+def read_cards(
+    index_text: str, table: dict[str, str], reports_dir: Path | None = None
+) -> list[dict[str, object]]:
     entries: list[dict[str, object]] = []
     seen: set[str] = set()
     for block in CARD.findall(index_text):
@@ -383,6 +428,7 @@ def read_cards(index_text: str, table: dict[str, str]) -> list[dict[str, object]
         verdict = VERDICT.search(block)
         industry = INDUSTRY.search(block)
         letter, key = sort_letter(name, table)
+        score = read_score(reports_dir / Path(href).name) if reports_dir else None
         entries.append(
             {
                 "href": href,
@@ -391,6 +437,8 @@ def read_cards(index_text: str, table: dict[str, str]) -> list[dict[str, object]
                 "verdict": verdict.group(2) if verdict else "",
                 "verdict_key": verdict.group(1) if verdict else "",
                 "industry": industry.group(1) if industry else "unknown",
+                "score": score,
+                "buffett": bucket_of(score),
                 "letter": letter,
                 "key": key,
             }
@@ -420,6 +468,22 @@ def verdict_chips(entries: list[dict[str, object]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def buffett_chips(entries: list[dict[str, object]]) -> str:
+    present = {str(entry["buffett"]) for entry in entries}
+    lines = [
+        f'          <button type="button" class="filter-chip is-active" data-buffett-filter="all"'
+        f' aria-pressed="true" title="{BUFFETT_ALL_HINT}">全部体检分数<span class="filter-count"></span></button>'
+    ]
+    for key, label, _, _, hint in BUCKETS:
+        if key not in present:
+            continue
+        lines.append(
+            f'          <button type="button" class="filter-chip" data-buffett-filter="{key}"'
+            f' aria-pressed="false" title="{hint}">{label}<span class="filter-count"></span></button>'
+        )
+    return "\n".join(lines) + "\n"
+
+
 def industry_chips(entries: list[dict[str, object]], labels: dict[str, str]) -> str:
     present: list[str] = []
     for entry in entries:
@@ -441,13 +505,21 @@ def industry_chips(entries: list[dict[str, object]], labels: dict[str, str]) -> 
     return "\n".join(lines) + "\n"
 
 
-def render(index_text: str) -> str:
+def render(index_text: str, reports_dir: Path | None = None) -> str:
     table = load_pinyin()
-    entries = read_cards(index_text, table)
+    entries = read_cards(index_text, table, reports_dir)
     entries.sort(key=lambda item: (item["letter"] == "#", item["letter"], item["key"], item["name"]))
     labels = industry_labels(index_text)
 
-    lines = [HEAD % (len(entries), verdict_chips(entries), industry_chips(entries, labels))]
+    lines = [
+        HEAD
+        % (
+            len(entries),
+            verdict_chips(entries),
+            industry_chips(entries, labels),
+            buffett_chips(entries),
+        )
+    ]
     letter = None
     for entry in entries:
         if entry["letter"] != letter:
@@ -470,10 +542,17 @@ def render(index_text: str) -> str:
                 f'<span class="verdict-dot verdict-dot--{entry["verdict_key"]}"'
                 f' role="img" aria-label="{label}" title="{label}"></span>'
             )
+        score = ""
+        if entry["score"] is not None:
+            score = (
+                f'<span class="company-score" title="巴菲特标准体检 五维 {entry["score"]}/100">'
+                f'{entry["score"]}</span>'
+            )
         lines.append(
             f'        <li data-verdict="{entry["verdict_key"] or "unknown"}"'
-            f' data-industry="{entry["industry"]}"><a href="{entry["href"]}">{dot}'
-            f'<span class="company-name">{entry["name"]}</span>{code}</a></li>'
+            f' data-industry="{entry["industry"]}" data-buffett="{entry["buffett"]}">'
+            f'<a href="{entry["href"]}">{dot}'
+            f'<span class="company-name">{entry["name"]}</span>{score}{code}</a></li>'
         )
     if letter is not None:
         lines.append("      </ul>")
@@ -487,7 +566,7 @@ def refresh(index_path: Path = DEFAULT_INDEX, output_path: Path | None = None) -
     if not index_path.is_file():
         return False
     output_path = output_path or index_path.parent / "companies.html"
-    text = render(index_path.read_text(encoding="utf-8"))
+    text = render(index_path.read_text(encoding="utf-8"), index_path.parent / "reports")
     if output_path.is_file() and output_path.read_text(encoding="utf-8") == text:
         return False
     output_path.write_text(text, encoding="utf-8")
@@ -501,7 +580,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="只比对，不写文件")
     args = parser.parse_args()
 
-    text = render(args.index.read_text(encoding="utf-8"))
+    text = render(args.index.read_text(encoding="utf-8"), args.index.parent / "reports")
     if args.check:
         current = args.output.read_text(encoding="utf-8") if args.output.is_file() else ""
         if current != text:

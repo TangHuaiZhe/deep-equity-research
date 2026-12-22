@@ -12,12 +12,13 @@ import company_list  # noqa: E402
 
 INDEX = ROOT / "site" / "index.html"
 PAGE = ROOT / "site" / "companies.html"
+REPORTS = ROOT / "site" / "reports"
 
 
 class RenderTests(unittest.TestCase):
     def setUp(self) -> None:
         self.index_text = INDEX.read_text(encoding="utf-8")
-        self.page = company_list.render(self.index_text)
+        self.page = company_list.render(self.index_text, REPORTS)
 
     def test_one_entry_per_card(self) -> None:
         cards = re.findall(r'<article class="report-row"', self.index_text)
@@ -41,11 +42,19 @@ class RenderTests(unittest.TestCase):
             match = company_list.NAME.match(raw)
             name = match.group(1).strip()
             code = match.group(2).split("/")[0].strip()
+            score = company_list.read_score(ROOT / "site" / href)
+            score_html = (
+                f'<span class="company-score" title="巴菲特标准体检 五维 {score}/100">{score}</span>'
+                if score is not None
+                else ""
+            )
             expected = (
-                f'<li data-verdict="{verdict}" data-industry="{industry}"><a href="{href}">'
+                f'<li data-verdict="{verdict}" data-industry="{industry}"'
+                f' data-buffett="{company_list.bucket_of(score)}"><a href="{href}">'
                 f'<span class="verdict-dot verdict-dot--{verdict}"'
                 f' role="img" aria-label="{company_list.VERDICT_LABELS[verdict]}"'
                 f' title="{company_list.VERDICT_LABELS[verdict]}"></span><span class="company-name">{name}</span>'
+                f"{score_html}"
                 f'<span class="company-code">{code}</span></a>'
             )
             self.assertIn(expected, self.page, href)
@@ -85,9 +94,43 @@ class RenderTests(unittest.TestCase):
         self.assertIn('applyHash(location.hash)', self.page)
         self.assertIn("addEventListener('hashchange'", self.page)
         self.assertIn("'q=' + encodeURIComponent", self.page)
+        self.assertIn("buffett: 'b'", self.page)
         self.assertIn('id="company-search"', self.page)
         self.assertIn('id="company-status"', self.page)
         self.assertIn('id="company-empty"', self.page)
+
+    def test_buffett_buckets_follow_report_scores(self) -> None:
+        cards = re.findall(r'<article class="report-row".*?</article>', self.index_text, re.S)
+        seen = set()
+        for block in cards:
+            href = re.search(r'<h3><a href="(reports/[^"]+)"', block).group(1)
+            seen.add(company_list.bucket_of(company_list.read_score(ROOT / "site" / href)))
+        self.assertIn('data-buffett-filter="all"', self.page)
+        for key, label, _, _, _ in company_list.BUCKETS:
+            self.assertEqual(f'data-buffett-filter="{key}"' in self.page, key in seen, key)
+        self.assertIn('data-buffett="', self.page)
+
+    def test_scores_shown_match_reports(self) -> None:
+        blocks = re.findall(
+            r'<li [^>]*data-buffett="([a-z]+)"[^>]*><a href="(reports/[^"]+)">(.*?)</a></li>', self.page, re.S
+        )
+        self.assertGreater(len(blocks), 90)
+        scored = 0
+        for bucket, href, body in blocks:
+            score = company_list.read_score(ROOT / "site" / href)
+            shown = re.search(r'<span class="company-score"[^>]*>(\d+)</span>', body)
+            self.assertEqual(
+                shown.group(1) if shown else None, str(score) if score is not None else None, href
+            )
+            self.assertEqual(bucket, company_list.bucket_of(score), href)
+            if score is not None:
+                scored += 1
+        self.assertGreater(scored, 30, "至少要有几十家能从报告里读出五维总分")
+
+    def test_bucket_boundaries(self) -> None:
+        cases = {None: "none", 0: "low", 54: "low", 55: "fair", 69: "fair", 70: "good", 79: "good", 80: "top", 100: "top"}
+        for score, key in cases.items():
+            self.assertEqual(company_list.bucket_of(score), key, score)
 
     def test_hidden_guard_covers_company_list(self) -> None:
         css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
@@ -104,7 +147,7 @@ class SyncTests(unittest.TestCase):
         index_text = INDEX.read_text(encoding="utf-8")
         self.assertEqual(
             PAGE.read_text(encoding="utf-8"),
-            company_list.render(index_text),
+            company_list.render(index_text, REPORTS),
             "site/companies.html 与档案不一致，跑 python3 scripts/company_list.py",
         )
 
