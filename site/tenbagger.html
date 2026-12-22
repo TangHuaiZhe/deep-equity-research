@@ -995,6 +995,7 @@
     if (!items.length) return;
     var header = document.querySelector('.site-header');
     var frame = 0;
+    var pinned = null;
 
     function probe() {
       var h = header ? header.getBoundingClientRect().height : 60;
@@ -1011,8 +1012,17 @@
       }
     }
 
+    function setActive(index) {
+      items.forEach(function (item, i) {
+        if (i === index) item.link.setAttribute('aria-current', 'true');
+        else item.link.removeAttribute('aria-current');
+      });
+      reveal(items[index].link);
+    }
+
     function sync() {
       frame = 0;
+      if (pinned !== null) return;
       var limit = probe();
       var active = 0;
       for (var i = 0; i < items.length; i += 1) {
@@ -1022,22 +1032,53 @@
       if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 4) {
         active = items.length - 1;
       }
-      items.forEach(function (item, index) {
-        if (index === active) item.link.setAttribute('aria-current', 'true');
-        else item.link.removeAttribute('aria-current');
-      });
-      reveal(items[active].link);
+      setActive(active);
     }
 
     function schedule() {
+      if (pinned !== null) return;
       if (!frame) frame = window.requestAnimationFrame(sync);
     }
+
+    function pin(index) {
+      pinned = index;
+      setActive(index);
+    }
+
+    function release() {
+      if (pinned === null) return;
+      pinned = null;
+      schedule();
+    }
+
+    function hashIndex() {
+      var hash = '';
+      try { hash = decodeURIComponent(window.location.hash.slice(1)); } catch (e) { hash = ''; }
+      if (!hash) return -1;
+      for (var i = 0; i < items.length; i += 1) {
+        if (items[i].target.id === hash) return i;
+      }
+      return -1;
+    }
+
+    items.forEach(function (item, index) {
+      item.link.addEventListener('click', function () { pin(index); });
+    });
 
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     window.addEventListener('load', schedule);
-    window.addEventListener('hashchange', schedule);
-    sync();
+    window.addEventListener('hashchange', function () {
+      var idx = hashIndex();
+      if (idx >= 0) pin(idx);
+      else release();
+    });
+    ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, release, { passive: type !== 'keydown' });
+    });
+    var initial = hashIndex();
+    if (initial >= 0) pin(initial);
+    else sync();
   })();
   </script>
 </body>
