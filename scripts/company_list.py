@@ -71,6 +71,7 @@ HEAD = """<!doctype html>
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
     <nav class="header-links" aria-label="站点导航">
       <a class="home-link" href="./"><span aria-hidden="true">←</span> 研究报告清单</a>
+      <a class="home-link" href="tenbagger.html">十倍股日检</a>
       <a class="repo-link" href="https://github.com/TangHuaiZhe/deep-equity-research">GitHub 源码</a>
     </nav>
   </header>
