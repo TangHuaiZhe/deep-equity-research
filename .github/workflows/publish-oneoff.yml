@@ -1,0 +1,21 @@
+name: publish-oneoff
+on:
+  push:
+    paths:
+      - '.github/publish-datang.trigger'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and commit
+        run: |
+          set -e
+          curl -fL --retry 3 -o site/reports/datang-power-601991-20261224.html 'https://aka.doubaocdn.com/s/8tDo6Mls7g'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/reports/datang-power-601991-20261224.html
+          git diff --cached --quiet || git commit -m '更新大唐发电报告：修正顶部指标口径与版式'
+          git push
