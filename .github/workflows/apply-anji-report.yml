@@ -1,0 +1,36 @@
+name: Apply Anji report
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-anji-report.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch report and card
+        run: |
+          curl -L --fail -o site/reports/anji-keji-688019-20261223.html "https://aka.doubaocdn.com/s/ShzM4ptkIv"
+          curl -L --fail -o card.json "https://aka.doubaocdn.com/s/wwJmH8rfDZ"
+          test -s site/reports/anji-keji-688019-20261223.html
+          python3 -c "import json; json.load(open('card.json'))"
+
+      - name: Insert archive card
+        run: python3 scripts/archive_card.py --index site/index.html --card card.json
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/apply-anji-report.yml
+          git add site/reports/anji-keji-688019-20261223.html site/index.html site/companies.html
+          git commit -m "新增安集科技（688019.SH）深度研究：网页与档案卡片"
+          git push
