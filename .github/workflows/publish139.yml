@@ -4,8 +4,13 @@ on:
     branches: [publish-139]
 permissions:
   contents: write
+  pages: write
+  id-token: write
 jobs:
   publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,5 +24,17 @@ jobs:
           git config user.name "TangHuaiZhe"
           git config user.email "tanghuaizhe@me.com"
           git add site/index.html site/companies.html site/reports/wuxi-biologics-02269-20261224.html
-          git commit -m "新增药明生物（02269.HK）深度研究：网页与档案卡片"
-          git push origin HEAD:main
+          if git diff --cached --quiet; then echo "No changes to commit"; else git commit -m "新增药明生物（02269.HK）深度研究：网页与档案卡片"; git push origin HEAD:main; fi
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Inject dark mode styles
+        run: python3 scripts/patch_report_dark.py site
+      - name: Patch governance verdict label
+        run: python3 scripts/patch_governance_verdict.py site
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
