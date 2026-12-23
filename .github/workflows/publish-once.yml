@@ -1,0 +1,32 @@
+name: publish-once-chinanuclear
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-once.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download report and archive pages
+        run: |
+          mkdir -p site/reports
+          curl -L --fail --retry 3 -o site/reports/chinanuclear-601985-20261223.html "https://aka.doubaocdn.com/s/dTsyiYfDkQ"
+          curl -L --fail --retry 3 -o site/index.html "https://aka.doubaocdn.com/s/l3NzxXrRRB"
+          curl -L --fail --retry 3 -o site/companies.html "https://aka.doubaocdn.com/s/48NDZ8A8TG"
+          ls -lh site/reports/chinanuclear-601985-20261223.html site/index.html site/companies.html
+          grep -c "chinanuclear-601985-20261223" site/index.html
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/reports/chinanuclear-601985-20261223.html site/index.html site/companies.html
+          git commit -m "新增中国核电（601985.SH）深度研究：网页与档案卡片"
+          git push
