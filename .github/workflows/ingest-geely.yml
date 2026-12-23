@@ -1,0 +1,42 @@
+name: Ingest Geely report
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ingest-geely.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download staged files
+        env:
+          REPORT_URL: https://aka.doubaocdn.com/s/HYLgf9DrSz
+          INDEX_URL: https://aka.doubaocdn.com/s/tseAFvadDm
+          COMPANIES_URL: https://aka.doubaocdn.com/s/n6kuB1DTgm
+        run: |
+          mkdir -p site/reports
+          curl -L --fail --retry 3 "$REPORT_URL" -o site/reports/geely-auto-00175-20261223.html
+          curl -L --fail --retry 3 "$INDEX_URL" -o site/index.html
+          curl -L --fail --retry 3 "$COMPANIES_URL" -o site/companies.html
+          ls -lh site/index.html site/companies.html site/reports/geely-auto-00175-20261223.html
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/reports/geely-auto-00175-20261223.html site/index.html site/companies.html
+          git commit -m "新增吉利汽车（00175.HK）深度研究：网页与档案卡片"
+          git push origin HEAD:main
+
+      - name: Trigger Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
