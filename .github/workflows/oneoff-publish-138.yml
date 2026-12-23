@@ -1,0 +1,40 @@
+name: oneoff-publish-138
+on:
+  push:
+    paths:
+      - '.github/workflows/oneoff-publish-138.yml'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download published files
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o site/reports/air-china-601111-20261223.html 'https://aka.doubaocdn.com/s/iXM2eFemFj'
+          curl -L --fail --retry 3 -o site/index.html 'https://aka.doubaocdn.com/s/nVLfFpW7wl'
+          curl -L --fail --retry 3 -o site/companies.html 'https://aka.doubaocdn.com/s/DYlzAKy7gd'
+          ls -lh site/reports/air-china-601111-20261223.html site/index.html site/companies.html
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/reports/air-china-601111-20261223.html site/index.html site/companies.html
+          git commit -m '新增中国国航（601111.SH/00753.HK）深度研究：网页与档案卡片'
+          git push origin main
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -L --fail -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds"
