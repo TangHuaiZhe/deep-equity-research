@@ -1,0 +1,35 @@
+name: Ingest Zhijiang Dingli report
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ingest-zhijiang.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download generated files
+        run: |
+          curl -L --fail -o site/reports/zhejiang-dingli-603338-20261223.html "https://aka.doubaocdn.com/s/d4wUAVzdy9"
+          curl -L --fail -o site/index.html "https://aka.doubaocdn.com/s/TEvjbbLfHO"
+          curl -L --fail -o site/companies.html "https://aka.doubaocdn.com/s/cd0McfaB4G"
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/reports/zhejiang-dingli-603338-20261223.html site/index.html site/companies.html
+          git commit -m "新增浙江鼎力（603338.SH）深度研究：网页与档案卡片"
+          git push origin main
+      - name: Trigger Pages deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main
