@@ -1,0 +1,44 @@
+name: publish-once
+
+'on':
+  push:
+    paths:
+      - .github/workflows/publish-once.yml
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download staged files
+        run: |
+          curl -fsSL --retry 3 'https://aka.doubaocdn.com/s/6ay262lucm' -o /tmp/report.html
+          curl -fsSL --retry 3 'https://aka.doubaocdn.com/s/7jKbKdWGgb' -o /tmp/index.html
+          curl -fsSL --retry 3 'https://aka.doubaocdn.com/s/9R8cl4MKe4' -o /tmp/companies.html
+      - name: Commit site files
+        run: |
+          mkdir -p site/reports
+          cp /tmp/report.html site/reports/shanmei-601225-20261223.html
+          cp /tmp/index.html site/index.html
+          cp /tmp/companies.html site/companies.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/reports/shanmei-601225-20261223.html site/index.html site/companies.html
+          git commit -m 'Publish 601225 Shanmei research report and archive card'
+          git push origin HEAD:main
+      - name: Trigger Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 5
+          curl -fsS -X POST \
+            -H 'Accept: application/vnd.github+json' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches \
+            -d '{"ref":"main"}'
