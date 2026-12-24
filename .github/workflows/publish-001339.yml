@@ -1,0 +1,44 @@
+name: publish-001339
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/publish-001339.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download report files
+        run: |
+          mkdir -p site/reports research/001339/2026-12-25
+          curl -fsSL 'https://aka.doubaocdn.com/s/bLp1b3qLpU' -o site/reports/zhiwei-001339-20261225.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/7wrY67FotZ' -o site/index.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/SchHMIUGOc' -o site/companies.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/J8Mauv8HQ6' -o research/001339/2026-12-25/report.md
+          curl -fsSL 'https://aka.doubaocdn.com/s/JWFwRtS83i' -o research/001339/2026-12-25/facts.json
+          curl -fsSL 'https://aka.doubaocdn.com/s/hPvf5oErZz' -o research/001339/2026-12-25/card.json
+          ls -lh site/reports/zhiwei-001339-20261225.html site/index.html site/companies.html
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/index.html site/companies.html site/reports/zhiwei-001339-20261225.html research/001339/2026-12-25
+          git diff --cached --quiet && echo 'no changes' || git commit -m '新增智微智能（001339.SZ）深度研究：网页与档案卡片'
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
