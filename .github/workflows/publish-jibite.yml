@@ -1,0 +1,26 @@
+name: publish-jibite-once
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/publish-jibite.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and commit site files
+        run: |
+          set -e
+          curl -L --fail -o /tmp/site.tgz "https://aka.doubaocdn.com/s/uYUfOjYWji"
+          curl -L --fail -o site/reports/jibite-603444-20261225.html "https://aka.doubaocdn.com/s/D0wcNBAUKR"
+          tar -xzf /tmp/site.tgz -C .
+          git config user.name "TangHuaiZhe"
+          git config user.email "tanghuaizhe@users.noreply.github.com"
+          git add site/index.html site/companies.html site/reports/jibite-603444-20261225.html
+          git diff --cached --quiet || git commit -m "新增吉比特（603444.SH）深度研究：网页与档案卡片"
+          git push origin main
