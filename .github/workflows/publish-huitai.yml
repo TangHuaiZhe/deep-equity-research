@@ -1,0 +1,45 @@
+name: Publish Huitai report
+
+on:
+  push:
+    paths:
+      - "archive_cards/huitai-medical-688617-20261224.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download report HTML
+        run: |
+          curl -L --fail --retry 3 -o site/reports/huitai-medical-688617-20261224.html \
+            "https://aka.doubaocdn.com/s/aNLvaQxZjX"
+
+      - name: Insert archive card
+        run: |
+          python3 scripts/archive_card.py \
+            --index site/index.html \
+            --card archive_cards/huitai-medical-688617-20261224.json
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/index.html site/companies.html site/reports/huitai-medical-688617-20261224.html
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "新增惠泰医疗（688617.SH）深度研究：网页与档案卡片"
+          git push
+
+      - name: Trigger Pages deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main
