@@ -1,3 +1,5 @@
+# 发布说明：用 GITHUB_TOKEN 推送的提交不会触发其他工作流。
+# 若站点文件由 ingest-upload.yml 推入，需再提交一次 site/** 或本文件才会重新部署。
 name: Deploy research reports to Pages
 
 on:
@@ -10,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -27,38 +29,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Download report and archive
-        run: |
-          set -euo pipefail
-          curl -fsSL -X POST "https://temp.sh/VwYcB/index.html" -o site/index.html
-          curl -fsSL -X POST "https://temp.sh/ueJpq/companies.html" -o site/companies.html
-          curl -fsSL -X POST "https://temp.sh/AGaRt/beifanghuachuang-002371-20261224.html" -o site/reports/beifanghuachuang-002371-20261224.html
-          test "$(wc -c < site/index.html)" -gt 500000
-          test "$(wc -c < site/companies.html)" -gt 50000
-          test "$(wc -c < site/reports/beifanghuachuang-002371-20261224.html)" -gt 100000
-          grep -q "北方华创" site/index.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      # 已发布 HTML 是自包含的（报告样式内联），构建时统一注入深色覆盖层（report-dark.css / index-dark.css）
       - name: Inject dark mode styles
         run: python3 scripts/patch_report_dark.py site
 
+      # 治理否决的报告：结论块主标签改为「投资结论：不考虑（治理否决）」，价格判断降为「价格条件（非投资结论）」
       - name: Patch governance verdict label
         run: python3 scripts/patch_governance_verdict.py site
-
-      - name: Commit published report
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/index.html site/companies.html site/reports/beifanghuachuang-002371-20261224.html
-          if ! git diff --cached --quiet; then
-            git commit -m "发布北方华创（002371.SZ）深度研究并更新档案"
-            git push
-          fi
 
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
