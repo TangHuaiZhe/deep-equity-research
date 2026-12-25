@@ -1,8 +1,6 @@
+# trigger ingest run 2
 name: ingest-600968
-on:
-  push:
-    paths:
-      - '.ingest/run-600968.json'
+on: push
 permissions:
   contents: write
   pages: write
@@ -17,16 +15,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: download artifacts
+      - name: Download files
         run: |
-          curl -sSL -o site/reports/haiyoufazhan-600968-20261225.html "https://aka.doubaocdn.com/s/gpnFjg3yOk"
-          curl -sSL -o /tmp/card.json "https://aka.doubaocdn.com/s/aWClQ7qOQa"
-          ls -l site/reports/haiyoufazhan-600968-20261225.html /tmp/card.json
-      - name: insert card and commit
+          fetch() {
+            curl -fsSL --http1.1 --tlsv1.2 --retry 3 "$1" -o "$2" || wget -q --no-check-certificate -O "$2" "$1"
+          }
+          fetch "https://aka.doubaocdn.com/s/2m6l4jxgMQ" site/reports/haiyoufazhan-600968-20261225.html
+          fetch "https://aka.doubaocdn.com/s/NULUTJDEDR" site/index.html
+          fetch "https://aka.doubaocdn.com/s/Tf2ot4DSoh" site/companies.html
+          ls -l site/reports/haiyoufazhan-600968-20261225.html site/index.html site/companies.html
+      - name: Commit and push
         run: |
-          python3 scripts/archive_card.py --index site/index.html --card /tmp/card.json
-          git config user.name "ingest-bot"
-          git config user.email "ingest-bot@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add site/reports/haiyoufazhan-600968-20261225.html site/index.html site/companies.html
           git commit -m "新增海油发展（600968.SH）深度研究：网页与档案卡片"
           git push origin main
