@@ -1,0 +1,38 @@
+name: ingest-hanzhongjingji
+on:
+  push:
+    paths:
+      - ".github/workflows/ingest-hanzhongjingji.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download report and card
+        run: |
+          mkdir -p site/reports archive_cards
+          curl -fL --retry 5 --retry-delay 3 -o site/reports/hanzhongjingji-002158-20261226.html "https://aka.doubaocdn.com/s/ZUKyo3RjtX"
+          curl -fL --retry 5 --retry-delay 3 -o archive_cards/hanzhongjingji-002158-20261226.json "https://aka.doubaocdn.com/s/e3tcAiAnU5"
+          python3 - <<'PY'
+          import json, os
+          p = 'site/reports/hanzhongjingji-002158-20261226.html'
+          size = os.path.getsize(p)
+          assert size > 150000, size
+          html = open(p, encoding='utf-8').read()
+          assert '汉钟精机' in html, 'html title missing'
+          card = json.load(open('archive_cards/hanzhongjingji-002158-20261226.json', encoding='utf-8'))
+          assert card['href'] == 'reports/hanzhongjingji-002158-20261226.html'
+          print('ok', size, card['title'])
+          PY
+      - name: Insert card
+        run: python3 scripts/archive_card.py --index site/index.html --card archive_cards/hanzhongjingji-002158-20261226.json
+      - name: Commit and push
+        run: |
+          git config user.name "doubao-agent"
+          git config user.email "agent@users.noreply.github.com"
+          git add site archive_cards
+          git commit -m "新增汉钟精机（002158.SZ）深度研究：网页与档案卡片"
+          git push
