@@ -1,0 +1,32 @@
+name: ingest-001308-fix
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    if: github.actor != 'github-actions'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace report html
+        run: |
+          curl -fL --retry 3 -o site/reports/kangguan-001308-20261226.html https://aka.doubaocdn.com/s/s8Ojw7UGK9
+          python3 - <<'PY'
+          from pathlib import Path
+          h = Path('site/reports/kangguan-001308-20261226.html')
+          t = h.read_text(encoding='utf-8')
+          assert h.stat().st_size > 150000, h.stat().st_size
+          assert '康冠科技' in t
+          assert '上游公司表' in t and '下游公司表' in t
+          print('ok', h.stat().st_size)
+          PY
+          git config user.name 'doubao-agent'
+          git config user.email 'agent@users.noreply.github.com'
+          git add site/reports/kangguan-001308-20261226.html
+          git commit -m 'report: 康冠科技（001308）产业链表拆分上下游两表' || echo nothing
+          git push
