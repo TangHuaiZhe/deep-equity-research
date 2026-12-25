@@ -1,0 +1,49 @@
+name: ingest-001308
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    if: github.actor != 'github-actions'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download report and card
+        run: |
+          mkdir -p site/reports archive_cards
+          curl -fL --retry 3 -o site/reports/kangguan-001308-20261226.html https://aka.doubaocdn.com/s/74lmtqX0K0
+          curl -fL --retry 3 -o archive_cards/kangguan-001308.json https://aka.doubaocdn.com/s/1denXSkOif
+          ls -l site/reports/kangguan-001308-20261226.html archive_cards/kangguan-001308.json
+
+      - name: Verify
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          h = Path('site/reports/kangguan-001308-20261226.html')
+          t = h.read_text(encoding='utf-8')
+          assert h.stat().st_size > 150000, h.stat().st_size
+          assert '康冠科技' in t and '深度研究报告' in t
+          c = Path('archive_cards/kangguan-001308.json')
+          assert c.stat().st_size > 3000
+          assert '001308' in c.read_text(encoding='utf-8')
+          print('ok', h.stat().st_size, c.stat().st_size)
+          PY
+
+      - name: Insert archive card
+        run: python3 scripts/archive_card.py --index site/index.html --card archive_cards/kangguan-001308.json --replace
+
+      - name: Commit
+        run: |
+          git config user.name 'doubao-agent'
+          git config user.email 'agent@users.noreply.github.com'
+          git add site/reports/kangguan-001308-20261226.html archive_cards/kangguan-001308.json site/index.html site/companies.html
+          git commit -m 'report: 康冠科技（001308.SZ）深度研究' || echo 'nothing to commit'
+          git push
