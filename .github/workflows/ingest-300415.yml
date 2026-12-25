@@ -1,0 +1,28 @@
+name: ingest-300415
+on:
+  push:
+    branches: [main]
+jobs:
+  ingest:
+    if: github.actor != 'github-actions'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: download
+        run: |
+          mkdir -p site/reports archive_cards
+          curl -fL -o site/reports/yizhimi-300415-20261226.html "https://aka.doubaocdn.com/s/tGBEDEKFqh"
+          curl -fL -o archive_cards/yizhimi-300415-20261226.json "https://aka.doubaocdn.com/s/n3uc2mfYjj"
+          test $(stat -c%s site/reports/yizhimi-300415-20261226.html) -gt 150000
+          grep -q "伊之密" site/reports/yizhimi-300415-20261226.html
+      - name: archive card
+        run: python3 scripts/archive_card.py --index site/index.html --card archive_cards/yizhimi-300415-20261226.json
+      - name: commit
+        run: |
+          git config user.name "ingest-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/reports site/index.html site/companies.html archive_cards
+          git commit -m "新增伊之密（300415.SZ）深度研究：网页与档案卡片"
+          git push
