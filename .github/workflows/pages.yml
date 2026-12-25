@@ -1,6 +1,6 @@
 # 发布说明：用 GITHUB_TOKEN 推送的提交不会触发其他工作流。
 # 若站点文件由 ingest-upload.yml 推入，需再提交一次 site/** 或本文件才会重新部署。
-# 2026-12-25：中国巨石报告上传后触发 Pages 重新部署。
+# 2026-12-25：宏发股份（600885）报告上传后触发 Pages 重新部署。
 name: Deploy research reports to Pages
 
 on:
@@ -8,7 +8,6 @@ on:
     branches: [main]
     paths:
       - "site/**"
-      - "reports/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,30 +22,15 @@ concurrency:
 
 jobs:
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      # 已发布 HTML 是自包含的（报告样式内联），构建时统一注入深色覆盖层（report-dark.css / index-dark.css）
-      - name: Inject dark mode styles
-        run: python3 scripts/patch_report_dark.py site
-
-      # 治理否决的报告：结论块主标签改为「投资结论：不考虑（治理否决）」，价格判断降为「价格条件（非投资结论）」
-      - name: Patch governance verdict label
-        run: python3 scripts/patch_governance_verdict.py site
-
-      - name: Upload static site
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
