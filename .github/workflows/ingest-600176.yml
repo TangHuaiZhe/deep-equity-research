@@ -1,4 +1,4 @@
-# trigger ingest run 2
+# trigger ingest run 3
 name: ingest-600176
 on: push
 permissions:
@@ -10,9 +10,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download files
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/ygcQwzSuiX" -o site/reports/zhongguo-jushi-600176-20261225.html
-          curl -fsSL "https://aka.doubaocdn.com/s/EAzdFddh9w" -o site/index.html
-          curl -fsSL "https://aka.doubaocdn.com/s/uRU6TM6PUJ" -o site/companies.html
+          fetch() {
+            curl -fsSL --http1.1 --tlsv1.2 --retry 3 "$1" -o "$2" || wget -q --no-check-certificate -O "$2" "$1"
+          }
+          fetch "https://aka.doubaocdn.com/s/iil8xMuvjM" site/reports/zhongguo-jushi-600176-20261225.html
+          fetch "https://aka.doubaocdn.com/s/EAzdFddh9w" site/index.html
+          fetch "https://aka.doubaocdn.com/s/uRU6TM6PUJ" site/companies.html
+          ls -l site/reports/zhongguo-jushi-600176-20261225.html site/index.html site/companies.html
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
