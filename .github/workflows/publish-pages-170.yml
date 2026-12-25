@@ -1,0 +1,45 @@
+name: Deploy Pages for Xuefeng 170
+
+on:
+  push:
+    paths:
+      - .github/workflows/publish-pages-170.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - name: Inject dark mode styles
+        run: python3 scripts/patch_report_dark.py site
+      - name: Patch governance verdict label
+        run: python3 scripts/patch_governance_verdict.py site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/publish-pages-170.yml
+          git commit -m "Remove temporary Pages workflow for Xuefeng 170"
+          git push origin HEAD:main
