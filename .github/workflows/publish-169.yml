@@ -1,0 +1,59 @@
+name: Publish 169 Kameite
+
+on:
+  push:
+    paths:
+      - ".github/workflows/publish-169.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download report and card
+        run: |
+          curl -L --fail "https://aka.doubaocdn.com/s/DVBdGgmG3j" -o site/reports/kai-mei-te-qi-002549-20261225.html
+          curl -L --fail "https://aka.doubaocdn.com/s/xZFsFQ6EUd" -o /tmp/card.json
+
+      - name: Insert archive card
+        run: python3 scripts/archive_card.py --index site/index.html --card /tmp/card.json
+
+      - name: Commit archive update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site
+          git commit -m "新增凯美特气（002549.SZ）深度研究：网页与档案卡片"
+          git push
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Inject dark mode styles
+        run: python3 scripts/patch_report_dark.py site
+
+      - name: Patch governance verdict label
+        run: python3 scripts/patch_governance_verdict.py site
+
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
