@@ -1,0 +1,59 @@
+name: Ingest boshi report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".ingest/002698.json"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download files
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/MncXDSZEki" -o site/index.html
+          curl -fsSL "https://aka.doubaocdn.com/s/blKNGTfEmu" -o site/companies.html
+          curl -fsSL "https://aka.doubaocdn.com/s/TYvqqT0Ub6" -o site/reports/boshi-gufen-002698-20261225.html
+          ls -l site/index.html site/companies.html site/reports/boshi-gufen-002698-20261225.html
+          grep -c "boshi-gufen-002698-20261225" site/index.html
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "doubao-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/index.html site/companies.html site/reports/boshi-gufen-002698-20261225.html
+          git commit -m "新增博实股份（002698.SZ）深度研究：网页与档案卡片" || echo "nothing to commit"
+          git push origin HEAD:main
+
+  deploy:
+    needs: ingest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
