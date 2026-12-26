@@ -273,6 +273,20 @@ def refresh_company_list(index_path: Path) -> None:
         print("已同步重建 companies.html 公司名单")
 
 
+def enrich_buffett_attrs(index_text: str, index_path: Path) -> str:
+    """给卡片补 data-buffett 分数段属性；分数读报告第七章，缺报告时归「无体检」。"""
+    try:
+        import company_list
+    except ImportError:  # 单独拷走本脚本时不强求
+        return index_text
+    updated, changed = company_list.enrich_index_text(
+        index_text, index_path.parent / "reports"
+    )
+    if changed:
+        print(f"已同步 {changed} 张卡片的巴菲特体检属性")
+    return updated
+
+
 def insert_card(index_text: str, card_html: str, href: str) -> str:
     if f'href="{esc(href)}"' in index_text:
         raise SystemExit(f"档案里已有 {href}，未改动文件；内容有更新请直接改写原卡片")
@@ -372,6 +386,7 @@ def main() -> int:
     if code and cards_for_code(updated, code) != 1:
         raise SystemExit(f"{code} 在档案里仍有 {cards_for_code(updated, code)} 张卡片，未写入文件")
 
+    updated = enrich_buffett_attrs(updated, index_path)
     index_path.write_text(updated, encoding="utf-8")
     refresh_company_list(index_path)
     suffix = f"，替换旧卡片 {removed} 张" if removed else ""

@@ -226,6 +226,48 @@ class ArchiveIndexTests(unittest.TestCase):
         for key in chips - {"all", "unknown"}:
             self.assertIn(key, archive_card.MOATS, f"筛选条出现未登记档位 {key}")
 
+    def test_every_published_card_has_buffett_bucket(self) -> None:
+        import re
+
+        import company_list
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<article class="report-row".*?</article>', text, re.S)
+        buckets = {"top", "good", "fair", "low", "none"}
+        counted: set[str] = set()
+        for entry in cards:
+            href = re.search(r'href="(reports/[^"]+)"', entry).group(1)
+            match = re.search(r'data-buffett="([a-z]+)"', entry)
+            self.assertTrue(
+                match, f"{href} 缺 data-buffett，跑 python3 scripts/company_list.py --sync-index"
+            )
+            bucket = match.group(1)
+            self.assertIn(bucket, buckets, href)
+            score = company_list.read_score(ROOT / "site" / href)
+            self.assertEqual(bucket, company_list.bucket_of(score), href)
+            score_attr = re.search(r'data-buffett-score="(\d+)"', entry)
+            if score is None:
+                self.assertIsNone(score_attr, f"{href} 无总分时不该写 data-buffett-score")
+            else:
+                self.assertIsNotNone(score_attr, href)
+                self.assertEqual(int(score_attr.group(1)), score, href)
+            counted.add(bucket)
+
+        chips = set(re.findall(r'data-buffett-filter="([a-z]+)"', text))
+        self.assertIn("all", chips)
+        for key in counted:
+            self.assertIn(key, chips, f"巴菲特筛选条缺档位 {key}")
+
+    def test_buffett_filter_wired_into_shared_state_machine(self) -> None:
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        # 巴菲特和行业／护城河／结论共用 groups 状态机，深链键为 b
+        self.assertIn("chipAttr: 'data-buffett-filter'", text)
+        self.assertIn("rowAttr: 'data-buffett'", text)
+        self.assertIn("hashKey: 'b'", text)
+        self.assertIn("buffett: 'all'", text)
+        # 卡片上的具体分数由 JS 读 data-buffett-score 展示
+        self.assertIn("data-buffett-score", text)
+
 
 class ReplaceCompanyTests(unittest.TestCase):
     """--replace：同一证券代码只留一张卡片。"""

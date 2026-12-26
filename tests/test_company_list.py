@@ -158,5 +158,60 @@ class SyncTests(unittest.TestCase):
         self.assertFalse(company_list.refresh(INDEX, PAGE))
 
 
+class EnrichIndexTests(unittest.TestCase):
+    """首页卡片 data-buffett 属性回填：读报告分数、幂等、改分后覆盖旧值。"""
+
+    @staticmethod
+    def _article(href: str) -> str:
+        return (
+            '<article class="report-row" data-verdict="watch" data-moat="narrow">'
+            f'<div class="row-main"><h3><a href="{href}">示例公司（000001.SZ）深度研究</a></h3>'
+            "</div></article>"
+        )
+
+    def test_writes_bucket_score_and_preserves_attrs(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            reports = Path(tmp)
+            (reports / "demo-000001-20260101.html").write_text("巴菲特标准：符合（有瑕疵）（五维 72/100）", encoding="utf-8")
+            text = self._article("reports/demo-000001-20260101.html")
+            updated, changed = company_list.enrich_index_text(text, reports)
+            self.assertEqual(changed, 1)
+            self.assertIn('data-moat="narrow"', updated)
+            self.assertIn('data-buffett="good"', updated)
+            self.assertIn('data-buffett-score="72"', updated)
+
+            again, changed_again = company_list.enrich_index_text(updated, reports)
+            self.assertEqual(changed_again, 0)
+            self.assertEqual(again, updated)
+
+    def test_missing_score_is_none_without_score_attr(self) -> None:
+        text = self._article("reports/missing-000002-20260101.html")
+        updated, changed = company_list.enrich_index_text(text, None)
+        self.assertEqual(changed, 1)
+        self.assertIn('data-buffett="none"', updated)
+        self.assertNotIn("data-buffett-score", updated)
+
+    def test_rescore_replaces_stale_attrs_without_duplicates(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            reports = Path(tmp)
+            report = reports / "demo-000001-20260101.html"
+            report.write_text("巴菲特标准：符合（有瑕疵）（五维 72/100）", encoding="utf-8")
+            text = self._article("reports/demo-000001-20260101.html")
+            once, _ = company_list.enrich_index_text(text, reports)
+
+            report.write_text("五维 40/100", encoding="utf-8")
+            twice, changed = company_list.enrich_index_text(once, reports)
+            self.assertGreaterEqual(changed, 1)
+            self.assertIn('data-buffett="low"', twice)
+            self.assertIn('data-buffett-score="40"', twice)
+            self.assertNotIn('data-buffett-score="72"', twice)
+            self.assertEqual(twice.count("data-buffett-score="), 1)
+            self.assertEqual(twice.count('data-buffett="'), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

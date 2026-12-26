@@ -408,6 +408,57 @@ def read_score(report_path: Path) -> int | None:
     return int(match.group(1))
 
 
+# 首页卡片 <article> 开标签上的巴菲特属性，回填时先清旧值再写，保证幂等。
+BUFFETT_ATTRS = re.compile(r'\s+data-buffett(?:-score)?="[^"]*"')
+OPEN_TAG = re.compile(r'(<article class="report-row")([^>]*)>')
+
+
+def buffett_for_href(href: str, reports_dir: Path | None) -> tuple[str, int | None]:
+    """按报告文件名取（分档键, 总分）；取不到分数归 none，分数只用于比较不当结论。"""
+    score = read_score(reports_dir / Path(href).name) if reports_dir else None
+    return bucket_of(score), score
+
+
+def enrich_index_text(index_text: str, reports_dir: Path | None = None) -> tuple[str, int]:
+    """给档案首页每张卡片的开标签补 data-buffett／data-buffett-score。
+
+    分数不进卡片 JSON，和名单页一样从报告第七章读；没有报告或抽不到分数就写
+    data-buffett="none"，不写 data-buffett-score。返回（新文本, 发生变化的卡片数）。
+    """
+    changed = 0
+
+    def repl(match: re.Match) -> str:
+        nonlocal changed
+        block = match.group(0)
+        link = LINK.search(block)
+        open_match = OPEN_TAG.match(block)
+        if not link or not open_match:
+            return block
+        bucket, score = buffett_for_href(link.group(1), reports_dir)
+        prefix, old_attrs = open_match.group(1), open_match.group(2)
+        attrs = BUFFETT_ATTRS.sub("", old_attrs)
+        score_attr = f' data-buffett-score="{score}"' if score is not None else ""
+        new_open = f'{prefix}{attrs} data-buffett="{bucket}"{score_attr}>'
+        if new_open != open_match.group(0):
+            changed += 1
+        return new_open + block[open_match.end():]
+
+    return CARD.sub(repl, index_text), changed
+
+
+def sync_index_buffett(index_path: Path, reports_dir: Path | None = None) -> int:
+    """回填首页卡片属性并落盘；返回变化卡片数，文件不存在时返回 -1。"""
+    index_path = Path(index_path)
+    if not index_path.is_file():
+        return -1
+    reports_dir = reports_dir or index_path.parent / "reports"
+    text = index_path.read_text(encoding="utf-8")
+    updated, changed = enrich_index_text(text, reports_dir)
+    if changed:
+        index_path.write_text(updated, encoding="utf-8")
+    return changed
+
+
 def read_cards(
     index_text: str, table: dict[str, str], reports_dir: Path | None = None
 ) -> list[dict[str, object]]:
@@ -580,7 +631,19 @@ def main() -> int:
     parser.add_argument("--index", type=Path, default=DEFAULT_INDEX)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--check", action="store_true", help="只比对，不写文件")
+    parser.add_argument(
+        "--sync-index",
+        action="store_true",
+        help="只给档案首页 index.html 的卡片回填巴菲特 data-buffett 属性，不重建名单页",
+    )
     args = parser.parse_args()
+
+    if args.sync_index:
+        changed = sync_index_buffett(args.index, args.index.parent / "reports")
+        if changed < 0:
+            raise SystemExit(f"找不到 {args.index}")
+        print(f"已回填 {args.index} 的巴菲特属性（{changed} 张卡片变化）")
+        return 0
 
     text = render(args.index.read_text(encoding="utf-8"), args.index.parent / "reports")
     if args.check:
