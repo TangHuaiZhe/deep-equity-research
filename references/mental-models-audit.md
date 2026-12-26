@@ -2,9 +2,10 @@
 
 第八章「思维模型审查」把跨学科模型审计压缩成一页结构化盲点检查，放在第七章巴菲特标准体检之后、核心赌注章之前。它不重新估值、不重复打分，只回答一件事：**把基本面、行业和公司未来这三个层面的判断各看错一处，最可能错在哪、什么证据会证明我们错了。**
 
-模型库与执行规则在独立仓库 `mental-models-audit`（本地 `~/Dev/mental-models-audit`，远端 `TangHuaiZhe/mental-models-audit`）：
+模型库与执行规则在独立仓库 `mental-models-audit`（本地 `~/Dev/mental-models-audit`，已软链接挂载为已安装 skill `mental-models-audit`；远端 `TangHuaiZhe/mental-models-audit`）。本机没有仓库克隆时，用 GitHub 上同路径的 raw 文件兜底，不要跳过读取直接凭模型名字填空。
 
-- `config/model-registry.yaml`：100 个 active 模型的唯一清单
+- `SKILL.md`：总控路由（分析对象分层、独立性纪律、停止规则）
+- `config/model-registry.yaml`：100 个 active 模型的唯一清单（编号、名称、`skills/<编号>-<slug>/SKILL.md` 路径）
 - `config/model-routing-metadata.yaml`：按 `analysis_object`、tags、机制簇筛选候选
 - `config/mechanism-clusters.yaml`：同机制簇去重，只算一票
 - `modes/quick-scan.md`：默认模式（10–20 个候选，5 个必需视角：证据、统计、商业、系统、战略/博弈）
@@ -18,10 +19,12 @@
 
 ## 选模型（quick-scan）
 
-1. 先定义研究对象：`company`（生意质量、资本效率、治理激励）、`industry`（竞争均衡、替代、供需与制度）、`future` 层面的情景与尾部风险；证券层面的赔率问题留给第六章与第八章，不在本章重复。
+1. 先定义研究对象：`company`（生意质量、资本效率、治理激励）、`industry`（竞争均衡、替代、供需与制度）、`future` 层面的情景与尾部风险；证券层面的赔率问题留给第六章与第九章，不在本章重复。
 2. 从候选池取 10–20 个模型判相关性：`Material`（能改变判断或研究优先级）、`Secondary`（机制成立但证据弱或只作对照）、`Not material`（一句原因，不写入正文）。
-3. 投入正文的只留 **6–10 个**，三节各 2–3 个；同一机制簇只留一个主模型，第二模型只有在回答不同子问题且证据独立时才同级展开。
-4. 每个 Material 模型必须能引用前文已有的 `[F:…]` 或 `[S:…]` 证据编号。引不到证据的模型不得升为 Material，改写进「关键未知」。
+3. **逐个读选中的原子 Skill**：对每个拟写入正文的模型打开 `skills/<编号>-<slug>/SKILL.md`，读「何时调用」「审查问题」「证据要求」「边界」；路由元数据或原子 Skill 正文给出 `trigger`／`anti_trigger` 的，必须逐条对照，命中 `anti_trigger` 的降级为 `Not material` 或换模型。禁止只看模型名称凭印象填写机制与证伪条件。
+4. 投入正文的只留 **6–10 个**，三节各 2–3 个；同一机制簇只留一个主模型，第二模型只有在回答不同子问题且证据独立时才同级展开。
+5. 每个 Material 模型必须能引用前文已有的 `[F:…]` 或 `[S:…]` 证据编号。引不到证据的模型不得升为 Material，改写进「关键未知」。
+6. 原子 Skill 要求的机制、最强反例与证伪条件要写进表格对应列，不照抄模型定义；空泛的「若竞争加剧」不算证伪条件。
 
 ## 章节骨架
 
