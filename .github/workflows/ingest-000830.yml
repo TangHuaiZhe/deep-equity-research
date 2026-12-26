@@ -1,0 +1,38 @@
+name: ingest-000830
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/art
+          curl -fsSL -o /tmp/art/report.html "https://aka.doubaocdn.com/s/VaTuqojTUn"
+          curl -fsSL -o /tmp/art/card.json "https://aka.doubaocdn.com/s/JdgW8HZfUX"
+          ls -la /tmp/art
+          head -c 200 /tmp/art/report.html; echo
+          python3 -c "import json;d=json.load(open('/tmp/art/card.json'));print(d['href'],d['verdict'])"
+          grep -q "鲁西化工" /tmp/art/report.html
+          grep -q "luxi-chemical-000830-20261226.html" /tmp/art/card.json
+      - name: Install and archive card
+        run: |
+          set -euo pipefail
+          mkdir -p site/reports
+          cp /tmp/art/report.html site/reports/luxi-chemical-000830-20261226.html
+          python3 scripts/archive_card.py --index site/index.html --card /tmp/art/card.json --replace
+          git config user.name "doubao-agent"
+          git config user.email "agent@users.noreply.github.com"
+          git add site/reports/luxi-chemical-000830-20261226.html site/index.html site/companies.html
+          git commit -m "新增鲁西化工（000830.SZ）深度研究：网页与档案卡片"
+          git push origin main
