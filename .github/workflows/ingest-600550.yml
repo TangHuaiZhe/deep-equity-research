@@ -1,0 +1,45 @@
+name: ingest-600550
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ingest-600550.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download report and card
+        run: |
+          curl -fsSL -o /tmp/report.html "https://aka.doubaocdn.com/s/Al3SFrkXUh"
+          curl -fsSL -o /tmp/card.json "https://aka.doubaocdn.com/s/r2csVUBqLU"
+          ls -l /tmp/report.html /tmp/card.json
+          test "$(wc -c < /tmp/report.html)" -eq 214806
+          grep -q "保变电气（600550.SH）" /tmp/report.html
+          grep -q "600550" /tmp/card.json
+
+      - name: Place files
+        run: |
+          cp /tmp/report.html site/reports/baobian-electric-600550-20261226.html
+          cp /tmp/card.json /tmp/card-600550.json
+          wc -c site/reports/baobian-electric-600550-20261226.html
+
+      - name: Insert archive card
+        run: python3 scripts/archive_card.py --index site/index.html --card /tmp/card-600550.json --replace
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add site/reports/baobian-electric-600550-20261226.html site/index.html site/companies.html
+          git commit -m "新增保变电气（600550.SH）深度研究：网页与档案卡片"
+          git rm .github/workflows/ingest-600550.yml
+          git commit -m "删除临时工作流 ingest-600550"
+          git push
