@@ -58,6 +58,27 @@ LEGACY_CONCISE_CHAPTERS = (
 MENTAL_AUDIT_TITLE = "八、思维模型审查"
 CORE_BET_TITLE = "九、核心赌注、反方与跟踪"
 LEGACY_CORE_BET_TITLE = "八、核心赌注、反方与跟踪"
+# 2026-12-26 起 complete 模式的新报告须在「财务质量与资本效率」章含「财务美化与造假风险标注」小节。
+ACCOUNTING_FLAGS_TITLE = "财务美化与造假风险标注"
+ACCOUNTING_FLAGS_REQUIRED_FROM = "2026-12-26"
+ACCOUNTING_FLAG_JUDGEMENTS = ("正常", "关注", "异常", "不适用", "无法判断")
+# 每项给出候选词组：某一行的判定列出现五档之一，且该行含任一组词的全部词语，即视为已核对。
+ACCOUNTING_FLAG_ITEMS = (
+    ("研发费用资本化", (("研发", "资本化"),)),
+    ("无形资产与商誉膨胀", (("无形资产",), ("商誉",))),
+    ("非经常性损益依赖", (("非经常性损益",), ("政府补助",), ("公允价值变动",))),
+    ("应收与营收背离", (("应收",),)),
+    ("存货与营收背离", (("存货",),)),
+    ("现金流与利润背离", (("净现比",), ("收现比",), ("应计利润",), ("经营现金流",))),
+    ("存贷双高", (("存贷双高",), ("大存大贷",), ("货币资金", "有息负债"))),
+    ("其他应收款与预付款异常", (("其他应收款",), ("预付款",))),
+    ("在建工程与折旧政策", (("在建工程",), ("折旧",))),
+    ("审计监管与治理信号", (("审计",), ("监管",), ("问询",), ("处罚",))),
+)
+ACCOUNTING_FLAG_CONCLUSION_RE = re.compile(
+    r"财务美化与造假风险标注\*{0,2}[ \t]*[：:][ \t]*\*{0,2}[ \t]*"
+    r"(未见异常|关注|高风险)"
+)
 # 2026-12-26 起 complete 模式的新报告须含第八章「思维模型审查」，原第八章顺延为第九章。
 MENTAL_AUDIT_REQUIRED_FROM = "2026-12-26"
 CONCISE_CHAPTERS = (
@@ -1027,6 +1048,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             _validate_buffett_check(report_text, chapter_headings, chapter_titles, result)
             if MENTAL_AUDIT_TITLE in chapter_titles:
                 _validate_mental_audit_chapter(report_text, chapter_headings, chapter_titles, result)
+            if mode == "complete" and as_of_date >= ACCOUNTING_FLAGS_REQUIRED_FROM:
+                _validate_accounting_flags(report_text, chapter_headings, chapter_titles, result)
             _validate_conciseness(report_text, chapter_headings, chapter_titles, result)
     elif (
         mode == "archive"
@@ -1538,6 +1561,63 @@ def _validate_mental_audit_chapter(report: str, headings, titles, result: Valida
 
 
 BUFFETT_LABELS = ("符合（有瑕疵）", "符合", "好公司等价格", "能力圈外", "不符合", "数据不足")
+
+
+def _validate_accounting_flags(report: str, headings, titles, result: ValidationResult) -> None:
+    """财务质量章须单列「财务美化与造假风险标注」：固定结论行、十项数值+判定、触发项要量化。"""
+    chapter = "三、财务质量与资本效率"
+    if chapter not in titles:
+        return
+    index = titles.index(chapter)
+    start = headings[index].end()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[start:end]
+    heading = re.search(
+        rf"^ {{0,3}}#{{3,6}}[ \t]+(?:[\d.]+[ \t]*)?{ACCOUNTING_FLAGS_TITLE}[ \t]*$",
+        body,
+        re.MULTILINE,
+    )
+    if heading is None:
+        result.errors.append(f"「{chapter}」须含小节「### {ACCOUNTING_FLAGS_TITLE}」")
+        return
+    rest = body[heading.end():]
+    next_heading = re.search(r"^ {0,3}#{1,6}[ \t]+", rest, re.MULTILINE)
+    section = rest[:next_heading.start()] if next_heading else rest
+    conclusion = ACCOUNTING_FLAG_CONCLUSION_RE.search(section)
+    if conclusion is None:
+        result.errors.append(
+            "财务美化与造假风险标注须写固定结论行「**财务美化与造假风险标注：** 未见异常／关注（N 项）／高风险（N 项异常）」"
+        )
+    else:
+        level = conclusion[1]
+        if level in {"关注", "高风险"} and not re.search(r"剔除|调整后", section):
+            result.errors.append(
+                f"财务美化与造假风险标注结论为「{level}」，须写明金额、占比及剔除后的净利润、ROE 或经营现金流"
+            )
+        if level == "高风险" and not any(
+            re.search(r"(?:\|[ \t]*\**异常\**[ \t]*\||(?:判定|结果)[ \t]*[：:]?[ \t]*\**异常\**|判为「异常」)", line)
+            for line in section.splitlines()
+            if ACCOUNTING_FLAGS_TITLE not in line
+        ):
+            result.errors.append("财务美化与造假风险标注结论为高风险，但核对表没有任何一项判为「异常」")
+    lines = [line for line in section.splitlines() if ACCOUNTING_FLAGS_TITLE not in line]
+    missing = []
+    for name, alternatives in ACCOUNTING_FLAG_ITEMS:
+        found = any(
+            any(judgement in line for judgement in ACCOUNTING_FLAG_JUDGEMENTS)
+            and any(all(word in line for word in words) for words in alternatives)
+            for line in lines
+        )
+        if not found:
+            missing.append(name)
+    if missing:
+        result.errors.append(
+            "财务美化与造假风险标注缺少数值加五档判定的必查项："
+            + "、".join(missing)
+            + "（每项须给出 正常／关注／异常／不适用／无法判断 之一）"
+        )
+    if not EVIDENCE_TAG_RE.search(section):
+        result.errors.append("财务美化与造假风险标注须引用 [F:…] 或 [S:…] 证据编号")
 
 
 def _validate_buffett_check(report: str, headings, titles, result: ValidationResult) -> None:

@@ -138,6 +138,8 @@ cff
 
 **护城河定档所需字段**：ROIC 与资本成本的比较至少有最近三个完整财年（建议五年）的 `interest_bearing_debt`、`equity_total`、`cash_and_fvtpl`、`pretax_profit`、`interest_expense`、`income_tax_expense`，并派生 `invested_capital`、`ebit`、`effective_tax_rate`、`nopat`、`roic`，以及 `incremental_roic`（需期初与期末两年的 NOPAT 与投入资本）；`assumptions` 须有一条写明资本成本或折现率及其区间。只登记 ROE、毛利率、经营现金流不足以定档。
 
+**财务美化与造假风险标注所需字段**：按实际披露登记为 `financial` 事实，报告引用时带 `[F:…]`；派生比率用 `calculated` 并写明 `formula` 与 `input_fact_ids`。常用原始字段：研发投入合计、资本化研发投入、开发支出、无形资产、商誉、长期待摊费用、受限货币资金、有息负债、利息收入、利息支出、其他应收款、预付款项、在建工程、固定资产、应收账款、应收票据、应收款项融资、存货、坏账准备、存货跌价准备、非经常性损益、政府补助。阈值与判定规则见[公司分析写作要点](company-analysis.md)的「财务美化与造假风险标注」。
+
 运行：
 
 ```bash

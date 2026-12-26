@@ -11,9 +11,10 @@ import unittest
 
 from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
 from research_core import (
-    REPORT_BLOCKS, ValidationResult, _validate_buffett_check, _validate_concise_structure,
-    _validate_conciseness, _validate_insider_claims, _validate_mental_audit_chapter,
-    derive_financial_metrics, governance_screen, validate_fact_pack, validate_report,
+    REPORT_BLOCKS, ValidationResult, _validate_accounting_flags, _validate_buffett_check,
+    _validate_concise_structure, _validate_conciseness, _validate_insider_claims,
+    _validate_mental_audit_chapter, derive_financial_metrics, governance_screen,
+    validate_fact_pack, validate_report,
 )
 from render_report import render_html
 from valuation import assess_price
@@ -572,6 +573,74 @@ owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为�
 def _nine_headers(body):
     headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
     return headings, [heading[1] for heading in headings]
+
+
+class AccountingFlagsTests(unittest.TestCase):
+    SECTION = """### 财务美化与造假风险标注
+
+**财务美化与造假风险标注：** 未见异常（十项已核）
+
+本期十项均未触发，逐项数值与判定见折叠核对表。[F:F-FY2024-REVENUE]
+
+:::details 展开：财务美化与造假风险十项核对表
+
+| # | 指标 | 最近值 | 对照阈值 | 判定 | 证据或缺口 |
+|---:|---|---:|---|---|---|
+| 1 | 研发费用资本化 | 资本化率 0% | 关注线 15% | 正常 | [F:F-FY2024-REVENUE] |
+| 2 | 无形资产与商誉膨胀 | 占净资产 5% | 关注线 20% | 正常 | [F:F-FY2024-REVENUE] |
+| 3 | 非经常性损益依赖 | 占归母净利 3% | 关注线 20% | 正常 | [F:F-FY2024-REVENUE] |
+| 4 | 应收与营收背离 | 增速差 1pp | 关注线 10pp | 正常 | [F:F-FY2024-REVENUE] |
+| 5 | 存货与营收背离 | 增速差 2pp | 关注线 15pp | 正常 | [F:F-FY2024-REVENUE] |
+| 6 | 现金流与利润背离 | 净现比 1.2 | 关注线 0.8 | 正常 | [F:F-FY2024-REVENUE] |
+| 7 | 存贷双高 | 货币资金 10%、有息负债 5% | 两项均 >15% | 正常 | [F:F-FY2024-REVENUE] |
+| 8 | 其他应收款与预付款异常 | 占净资产 2% | 关注线 10% | 正常 | [F:F-FY2024-REVENUE] |
+| 9 | 在建工程与折旧政策 | 在建工程/固定资产 8% | 关注线 30% | 正常 | [F:F-FY2024-REVENUE] |
+| 10 | 审计监管与治理信号 | 标准无保留意见 | 非标或立案为异常 | 正常 | [S:SRC-FIN-001] |
+
+:::
+"""
+
+    def _body(self, section=None):
+        text = NINE_CHAPTER_BODY.replace("## 三、财务质量与资本效率\n\n财务。",
+                                         "## 三、财务质量与资本效率\n\n" + (section or self.SECTION))
+        return _nine_headers(text) + (text,)
+
+    def test_valid_accounting_flags_section_passes(self):
+        headings, titles, body = self._body()
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
+
+    def test_missing_section_or_rows_fail(self):
+        headings, titles = _nine_headers(NINE_CHAPTER_BODY)
+        result = ValidationResult()
+        _validate_accounting_flags(NINE_CHAPTER_BODY, headings, titles, result)
+        self.assertTrue(any("财务美化与造假风险标注" in error for error in result.errors))
+
+        no_inventory = "\n".join(
+            line for line in self.SECTION.splitlines() if "存货与营收背离 |" not in line
+        )
+        headings, titles, body = self._body(no_inventory)
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertTrue(any("存货与营收背离" in error for error in result.errors))
+
+    def test_flagged_conclusion_requires_quantification(self):
+        flagged = self.SECTION.replace(
+            "**财务美化与造假风险标注：** 未见异常（十项已核）",
+            "**财务美化与造假风险标注：** 高风险（1 项异常）：研发费用资本化",
+        ).replace("| 1 | 研发费用资本化 | 资本化率 0% | 关注线 15% | 正常 |",
+                  "| 1 | 研发费用资本化 | 资本化率 45% | 异常线 30% | 异常 |")
+        headings, titles, body = self._body(flagged)
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertTrue(any("剔除" in error for error in result.errors))
+        quantified = flagged.replace("本期十项均未触发，逐项数值与判定见折叠核对表。",
+                                     "研发资本化 1.2 亿元，剔除费用化后归母净利少 25%、ROE 从 12% 降到 9%。")
+        headings, titles, body = self._body(quantified)
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
 
 
 class MentalAuditChapterTests(unittest.TestCase):
