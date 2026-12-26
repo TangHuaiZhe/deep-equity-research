@@ -1594,12 +1594,19 @@ def _validate_accounting_flags(report: str, headings, titles, result: Validation
             result.errors.append(
                 f"财务美化与造假风险标注结论为「{level}」，须写明金额、占比及剔除后的净利润、ROE 或经营现金流"
             )
-        if level == "高风险" and not any(
-            re.search(r"(?:\|[ \t]*\**异常\**[ \t]*\||(?:判定|结果)[ \t]*[：:]?[ \t]*\**异常\**|判为「异常」)", line)
-            for line in section.splitlines()
-            if ACCOUNTING_FLAGS_TITLE not in line
-        ):
-            result.errors.append("财务美化与造假风险标注结论为高风险，但核对表没有任何一项判为「异常」")
+        if level == "高风险":
+            data_lines = [line for line in section.splitlines() if ACCOUNTING_FLAGS_TITLE not in line]
+            has_abnormal = any(
+                re.search(r"(?:\|[ \t]*\**异常\**[ \t]*\||(?:判定|结果)[ \t]*[：:]?[ \t]*\**异常\**|判为「异常」)", line)
+                for line in data_lines
+            )
+            watch_rows = sum(
+                1
+                for line in data_lines
+                if re.search(r"(?:\|[ \t]*\**关注\**[ \t]*\||(?:判定|结果)[ \t]*[：:]?[ \t]*\**关注\**|判为「关注」)", line)
+            )
+            if not has_abnormal and watch_rows < 2:
+                result.errors.append("财务美化与造假风险标注结论为高风险，但核对表没有任何一项判为「异常」且不足 2 项「关注」")
     lines = [line for line in section.splitlines() if ACCOUNTING_FLAGS_TITLE not in line]
     missing = []
     for name, alternatives in ACCOUNTING_FLAG_ITEMS:

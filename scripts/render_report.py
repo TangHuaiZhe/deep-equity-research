@@ -276,7 +276,25 @@ def _fact_period(fact: dict) -> str:
 def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[float | None, str]:
     """按最近一期财报滚动近十二个月归母净利润：FY + 本期累计 − 上年同期累计。"""
     empty = (None, "")
-    latest = _latest_fact(index, "net_profit_parent")
+    # 同一期间可能同时登记累计值与「单季」推算值；TTM 只能用累计口径，否则会把单季当累计相减。
+    items = [
+        item for item in (index.get("net_profit_parent") or [])
+        if not (
+            ("单季" in str(item.get("label") or "") and "累计" not in str(item.get("label") or ""))
+            or "-SQ-" in str(item.get("id") or "")
+        )
+    ]
+    # 事实包里的条目不一定按期间排序，须按期间本身取最新一期。
+    order = {"Q1": 1, "H1": 2, "Q3": 3, "9M": 3, "FY": 5}
+
+    def _period_order(item: dict) -> tuple[int, int]:
+        match = PERIOD_PATTERN.match(str(item.get("period") or ""))
+        if not match:
+            return (0, 0)
+        return (int(match.group(2)), order.get(match.group(1), 0))
+
+    items.sort(key=_period_order)
+    latest = items[-1] if items else None
     if not latest:
         return empty
     match = PERIOD_PATTERN.match(str(latest.get("period") or ""))
@@ -286,7 +304,6 @@ def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[flo
     if kind == "FY":
         return (latest["value"] * _scale_of(latest, default),
                 f"{_fact_period(latest)}{_evidence_tags([latest['id']])}")
-    items = index.get("net_profit_parent") or []
     by_period = {item.get("period"): item for item in items}
     fiscal = by_period.get(f"FY{int(year) - 1}")
     prior = by_period.get(f"{kind}{int(year) - 1}")

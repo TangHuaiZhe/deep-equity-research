@@ -642,6 +642,36 @@ class AccountingFlagsTests(unittest.TestCase):
         _validate_accounting_flags(body, headings, titles, result)
         self.assertEqual(result.errors, [])
 
+    def test_two_watch_items_without_abnormal_is_high_risk(self):
+        high = (
+            self.SECTION
+            .replace(
+                "**财务美化与造假风险标注：** 未见异常（十项已核）",
+                "**财务美化与造假风险标注：** 高风险（2 项关注）：存货与营收背离、现金流与利润背离",
+            )
+            .replace("| 5 | 存货与营收背离 | 增速差 2pp | 关注线 15pp | 正常 |",
+                     "| 5 | 存货与营收背离 | 增速差 20pp | 关注线 15pp | 关注 |")
+            .replace("| 6 | 现金流与利润背离 | 净现比 1.2 | 关注线 0.8 | 正常 |",
+                     "| 6 | 现金流与利润背离 | 净现比 0.6 | 关注线 0.8 | 关注 |")
+            .replace("本期十项均未触发，逐项数值与判定见折叠核对表。",
+                     "调整后存货补提跌价使归母净利少 5%，调整后净现比 0.6。")
+        )
+        headings, titles, body = self._body(high)
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertEqual(result.errors, [])
+
+    def test_high_risk_with_single_watch_item_still_fails(self):
+        bad = self.SECTION.replace(
+            "**财务美化与造假风险标注：** 未见异常（十项已核）",
+            "**财务美化与造假风险标注：** 高风险（1 项关注）：存货与营收背离",
+        ).replace("| 5 | 存货与营收背离 | 增速差 2pp | 关注线 15pp | 正常 |",
+                  "| 5 | 存货与营收背离 | 增速差 20pp | 关注线 15pp | 关注 |")
+        headings, titles, body = self._body(bad)
+        result = ValidationResult()
+        _validate_accounting_flags(body, headings, titles, result)
+        self.assertTrue(any("高风险" in error for error in result.errors))
+
 
 class MentalAuditChapterTests(unittest.TestCase):
     def test_nine_chapter_body_passes_concise_structure_and_audit_checks(self):
