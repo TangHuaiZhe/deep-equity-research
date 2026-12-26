@@ -45,7 +45,7 @@ LEGACY_CHAPTERS = (
     "八、核心投资命题与反方论证",
     "九、结论与跟踪清单",
 )
-CONCISE_CHAPTERS = (
+LEGACY_CONCISE_CHAPTERS = (
     "一、生意与行业",
     "二、护城河与经济特征",
     "三、财务质量与资本效率",
@@ -54,6 +54,22 @@ CONCISE_CHAPTERS = (
     "六、估值与安全边际",
     "七、巴菲特标准体检",
     "八、核心赌注、反方与跟踪",
+)
+MENTAL_AUDIT_TITLE = "八、思维模型审查"
+CORE_BET_TITLE = "九、核心赌注、反方与跟踪"
+LEGACY_CORE_BET_TITLE = "八、核心赌注、反方与跟踪"
+# 2026-12-26 起 complete 模式的新报告须含第八章「思维模型审查」，原第八章顺延为第九章。
+MENTAL_AUDIT_REQUIRED_FROM = "2026-12-26"
+CONCISE_CHAPTERS = (
+    "一、生意与行业",
+    "二、护城河与经济特征",
+    "三、财务质量与资本效率",
+    "四、管理层、治理与资本配置",
+    "五、增长与关键变量",
+    "六、估值与安全边际",
+    "七、巴菲特标准体检",
+    MENTAL_AUDIT_TITLE,
+    CORE_BET_TITLE,
 )
 REPORT_BLOCKS = {
     "financial_summary": "四、财务质量与资本效率",
@@ -966,13 +982,21 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", report_text, re.MULTILINE)
     )
     chapter_titles = [heading[1] for heading in chapter_headings]
-    concise = any(title in CONCISE_CHAPTERS for title in chapter_titles)
+    concise = any(
+        title in CONCISE_CHAPTERS or title in LEGACY_CONCISE_CHAPTERS for title in chapter_titles
+    )
+    as_of_date = str(pack["research"].get("as_of_date") or "")
+    needs_audit = mode == "complete" and as_of_date >= MENTAL_AUDIT_REQUIRED_FROM
+    new_structure = concise and (MENTAL_AUDIT_TITLE in chapter_titles or needs_audit)
+    concise_sequence = CONCISE_CHAPTERS if new_structure else LEGACY_CONCISE_CHAPTERS
     expected_chapters = (
-        (*CONCISE_CHAPTERS, "来源附录")
+        (*concise_sequence, "来源附录")
         if concise
         else (*LEGACY_CHAPTERS, "来源附录")
     )
     required = ("来源附录",) if mode == "limited" else expected_chapters
+    if needs_audit and MENTAL_AUDIT_TITLE not in required:
+        required = (*required, MENTAL_AUDIT_TITLE)
     for chapter in required:
         if chapter not in chapter_titles:
             result.errors.append(f"报告缺少章节：{chapter}")
@@ -1000,6 +1024,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if mode != "archive":
             _validate_concise_structure(report_text, chapter_headings, chapter_titles, result)
             _validate_buffett_check(report_text, chapter_headings, chapter_titles, result)
+            if MENTAL_AUDIT_TITLE in chapter_titles:
+                _validate_mental_audit_chapter(report_text, chapter_headings, chapter_titles, result)
             _validate_conciseness(report_text, chapter_headings, chapter_titles, result)
     elif (
         mode == "archive"
@@ -1366,8 +1392,11 @@ def _validate_concise_structure(report: str, headings, titles, result: Validatio
             if numbered != list(range(1, 13)) and table_rows != list(range(1, 13)):
                 result.errors.append("巴菲特十二条须以 1–12 连续编号或编号表格逐题作答")
 
-    if "八、核心赌注、反方与跟踪" in titles:
-        index = titles.index("八、核心赌注、反方与跟踪")
+    core_title = next(
+        (title for title in (CORE_BET_TITLE, LEGACY_CORE_BET_TITLE) if title in titles), None
+    )
+    if core_title is not None:
+        index = titles.index(core_title)
         start = headings[index].end()
         end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
         body = report[start:end]
@@ -1381,7 +1410,7 @@ def _validate_concise_structure(report: str, headings, titles, result: Validatio
             None,
         )
         if questions is None:
-            result.errors.append("第八章须含小节「### 理解检验：五个关键问题」")
+            result.errors.append(f"{core_title}须含小节「### 理解检验：五个关键问题」")
         else:
             numbered = re.findall(r"^ {0,3}([0-9]{1,2})[.)][ \t]+\S", questions, re.MULTILINE)
             if len(numbered) != 5:
@@ -1400,6 +1429,67 @@ def _validate_concise_structure(report: str, headings, titles, result: Validatio
                 fold_depth = 0
     if fold_depth:
         result.errors.append(":::details 折叠块缺少结束标记 :::")
+
+
+MENTAL_AUDIT_SECTIONS = ("基本面审查", "行业审查", "未来审查")
+MENTAL_AUDIT_CONCLUSION_RE = re.compile(
+    r"^\*\*思维模型审查结论：\*\*[ \t]*(不改变投资结论|需下调投资结论|需上调投资结论)", re.MULTILINE
+)
+AUDIT_RELEVANCE_RE = re.compile(r"\b(?:Material|Secondary)\b")
+AUDIT_MODEL_ID_RE = re.compile(r"(?<![\d.])\d{3}(?![\d.])")
+
+
+def _subsections(body: str) -> list[tuple[str, str]]:
+    matches = list(re.finditer(r"^ {0,3}#{3,6}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+    return [
+        (match[1], body[match.end(): (matches[idx + 1].start() if idx + 1 < len(matches) else len(body))])
+        for idx, match in enumerate(matches)
+    ]
+
+
+def _validate_mental_audit_chapter(report: str, headings, titles, result: ValidationResult) -> None:
+    """第八章思维模型审查：结论前置固定行，三节覆盖基本面/行业/未来，模型带相关性与证伪条件。"""
+    if MENTAL_AUDIT_TITLE not in titles:
+        return
+    index = titles.index(MENTAL_AUDIT_TITLE)
+    start = headings[index].end()
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    body = report[start:end]
+    match = MENTAL_AUDIT_CONCLUSION_RE.search(body)
+    if match is None:
+        result.errors.append(
+            "第八章须在章首写固定行「**思维模型审查结论：** 不改变投资结论／需下调投资结论／需上调投资结论」"
+        )
+    elif match[1] != "不改变投资结论" and "已同步" not in body:
+        result.errors.append("思维模型审查结论为需调整时，须写明已同步更新结论速览与第六章")
+    subsections = _subsections(body)
+    for name in MENTAL_AUDIT_SECTIONS:
+        section = next((content for title, content in subsections if name in title), None)
+        if section is None:
+            result.errors.append(f"第八章须含小节「### {name}」")
+            continue
+        if _visible_chars(_strip_fold_blocks(section)) < 120:
+            result.errors.append(f"第八章「{name}」内容过少，须给出至少 2 个模型的机制与证据")
+        if len(AUDIT_RELEVANCE_RE.findall(section)) < 2:
+            result.errors.append(f"第八章「{name}」须至少给出 2 个模型的相关性判断（Material／Secondary）")
+        if len(AUDIT_MODEL_ID_RE.findall(section)) < 2:
+            result.errors.append(f"第八章「{name}」须至少点名 2 个模型编号（如 095）")
+        if "证伪条件" not in section:
+            result.errors.append(f"第八章「{name}」须给出至少 1 条可观察的证伪条件")
+        if not EVIDENCE_TAG_RE.search(section):
+            result.errors.append(f"第八章「{name}」须引用前文证据编号（[F:…] 或 [S:…]）")
+    unknown = next((content for title, content in subsections if "关键未知" in title), None)
+    if unknown is None:
+        result.errors.append("第八章须含小节「### 关键未知与偏差自检」")
+    elif "偏差" not in unknown:
+        result.errors.append("第八章「关键未知与偏差自检」须写出分析者自身最可能犯的偏差")
+    plain = _strip_fold_blocks(body)
+    if len(AUDIT_RELEVANCE_RE.findall(plain)) < 6:
+        result.errors.append("第八章思维模型审查须至少给出 6 个模型的相关性判断（Material／Secondary）")
+    if len(re.findall("证伪", plain)) < 3:
+        result.errors.append("第八章思维模型审查须至少给出 3 条证伪条件")
+    if len(EVIDENCE_TAG_RE.findall(plain)) < 3:
+        result.errors.append("第八章思维模型审查须至少引用 3 个前文证据编号")
 
 
 BUFFETT_LABELS = ("符合（有瑕疵）", "符合", "好公司等价格", "能力圈外", "不符合", "数据不足")
@@ -1488,16 +1578,16 @@ def _validate_buffett_check(report: str, headings, titles, result: ValidationRes
 
 
 def _validate_conciseness(report: str, headings, titles, result: ValidationResult) -> None:
-    """简洁版预算：正文 8000–12000 字；折叠明细与来源附录不计入。"""
+    """简洁版预算：正文 8000–13000 字（硬上限 13500）；折叠明细与来源附录不计入。"""
     appendix = next((i for i, title in enumerate(titles) if title == "来源附录"), None)
     main_end = headings[appendix].start() if appendix is not None else len(report)
     main_text = _strip_fold_blocks(report[:main_end])
     total = _visible_chars(main_text)
-    if total > 12000:
-        result.errors.append(f"正文超出简洁预算：约 {total} 字，上限 12000 字（折叠明细与来源附录不计）")
-    elif total > 10500:
-        result.warnings.append(f"正文接近简洁预算上限：约 {total} 字，建议压到 10000 字以内")
-    elif total < 5000:
+    if total > 13500:
+        result.errors.append(f"正文超出简洁预算：约 {total} 字，上限 13500 字（折叠明细与来源附录不计）")
+    elif total > 12000:
+        result.warnings.append(f"正文接近简洁预算上限：约 {total} 字，建议压到 12000 字以内")
+    elif total < 5500:
         result.warnings.append(f"正文仅约 {total} 字，确认关键证据没有因压缩被删掉")
 
     def chapter_chars(title: str) -> int:
@@ -1509,7 +1599,11 @@ def _validate_conciseness(report: str, headings, titles, result: ValidationResul
         return _visible_chars(_strip_fold_blocks(report[start:end]))
 
     limits = [(TOP_CONCLUSION, 1000, 1050), ("一、生意与行业", 2000, 2200)]
-    limits += [(title, 1500, 1750) for title in CONCISE_CHAPTERS[1:]]
+    seen_titles = {title for title, _, _ in limits}
+    for title in CONCISE_CHAPTERS[1:] + LEGACY_CONCISE_CHAPTERS[1:]:
+        if title not in seen_titles:
+            limits.append((title, 1500, 1750))
+            seen_titles.add(title)
     for title, soft, hard in limits:
         count = chapter_chars(title)
         if count > hard:

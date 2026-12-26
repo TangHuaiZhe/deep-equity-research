@@ -12,8 +12,8 @@ import unittest
 from test_research_tools import ROOT, build_complete_pack, build_raw_pack, build_report
 from research_core import (
     REPORT_BLOCKS, ValidationResult, _validate_buffett_check, _validate_concise_structure,
-    _validate_conciseness, _validate_insider_claims, derive_financial_metrics, governance_screen,
-    validate_fact_pack, validate_report,
+    _validate_conciseness, _validate_insider_claims, _validate_mental_audit_chapter,
+    derive_financial_metrics, governance_screen, validate_fact_pack, validate_report,
 )
 from render_report import render_html
 from valuation import assess_price
@@ -467,6 +467,166 @@ owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为�
         sample["unit"] = "x"
         self.assertNotIn("unit=ratio", " ".join(validate_fact_pack(pack).errors))
 
+
+
+NINE_CHAPTER_BODY = """## 结论速览
+
+结论与核心赌注。
+
+## 一、生意与行业
+
+生意。
+
+## 二、护城河与经济特征
+
+护城河。
+
+## 三、财务质量与资本效率
+
+财务。
+
+## 四、管理层、治理与资本配置
+
+治理。
+
+## 五、增长与关键变量
+
+增长。
+
+## 六、估值与安全边际
+
+估值。
+
+## 七、巴菲特标准体检
+
+| 闸门 | 结果 | 证据 |
+|---|---|---|
+| 1 能力圈（自检） | 可理解性：相对容易（7/10） | 测试可理解；是否在你的能力圈内由你判断 |
+| 2 生意质量 | 否决 | 增量 ROIC 为负 |
+| 3 管理层治理 | 通过 | 未发现诚信否决 |
+| 4 价格安全边际 | 不通过 | 安全边际不足 |
+
+**五维评分：27/100**（可理解性 7/10 · 生意质量 7/25 · 资本回报 3/20 · 管理层 7/20 · 价格 3/25）
+
+owner earnings 约 0.6 亿元；反向 DCF 隐含增速过高；安全边际为负。
+
+### 巴菲特十二条准则速览
+
+| # | 判断 |
+|---:|---|
+""" + "".join(f"| {i} | 测试 |\n" for i in range(1, 13)) + """
+## 八、思维模型审查
+
+**思维模型审查结论：** 不改变投资结论。最脆弱假设：客户自研让外购需求在三年内萎缩。
+
+### 基本面审查
+
+要回答的问题：这门生意、这份报表和这套激励机制哪里最可能看错？
+
+| 模型 | 相关性 | 机制与证据 | 对结论 | 证伪条件 |
+|---|---|---|---|---|
+| 095 竞争优势与护城河 | Material | 转换成本依赖客户产线适配，客户自研会削弱[F:F-FY2024-REVENUE] | 削弱 | 连续两年自研型号出货占比超过 30% |
+| 044 激励相容与委托代理 | Secondary | 管理层持股低，再投资决策的激励约束弱 | 不变 | 出现回报率低于资本成本的并购 |
+
+### 行业审查
+
+要回答的问题：行业均衡会不会被打破？
+
+| 模型 | 相关性 | 机制与证据 | 对结论 | 证伪条件 |
+|---|---|---|---|---|
+| 066 进化军备竞赛 | Material | 同业扩产会压低价格，需求增长依赖渗透率提升[F:F-FY2024-REVENUE] | 削弱 | 行业产能利用率跌破 70% |
+| 047 网络效应 | Secondary | 存量设备生态形成局部锁定，但证据来自访谈 | 强化 | 竞品在同等客户群体份额过半 |
+
+### 未来审查
+
+要回答的问题：未来 3–5 年最可能失效的一环是什么？
+
+| 模型 | 相关性 | 机制与证据 | 对结论 | 证伪条件 |
+|---|---|---|---|---|
+| 031 基础概率与基准率 | Material | 同类电子件的替代周期通常三到五年[F:F-FY2024-REVENUE] | 削弱 | 第五年外购需求同比仍为正 |
+| 067 路径依赖与历史偶然 | Secondary | 早期绑定单一客户形成路径依赖，结构脆弱 | 不变 | 前两大客户收入占比升至 60% |
+
+### 关键未知与偏差自检
+
+- 关键未知：客户自研良率未知；若良率超过 80% 则外购需求下降。
+- 偏差自检：最可能犯锚定偏差，用 FY2024 年毛利率线性外推；客户资本开支指引连续两期上升可削弱它。
+
+## 九、核心赌注、反方与跟踪
+
+核心赌注与反方。
+
+### 理解检验：五个关键问题
+
+1. 问题一？
+2. 问题二？
+3. 问题三？
+4. 问题四？
+5. 问题五？
+
+## 来源附录
+
+- [S:SRC-FIN-001] 测试来源。
+"""
+
+
+def _nine_headers(body):
+    headings = list(re.finditer(r"^ {0,3}#{1,2}[ \t]+(.+?)[ \t]*$", body, re.MULTILINE))
+    return headings, [heading[1] for heading in headings]
+
+
+class MentalAuditChapterTests(unittest.TestCase):
+    def test_nine_chapter_body_passes_concise_structure_and_audit_checks(self):
+        headings, titles = _nine_headers(NINE_CHAPTER_BODY)
+        result = ValidationResult()
+        _validate_concise_structure(NINE_CHAPTER_BODY, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        result = ValidationResult()
+        _validate_mental_audit_chapter(NINE_CHAPTER_BODY, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        result = ValidationResult()
+        _validate_conciseness(NINE_CHAPTER_BODY, headings, titles, result)
+        self.assertEqual(result.errors, [])
+
+    def test_audit_chapter_requires_sections_models_falsification_and_conclusion_line(self):
+        cases = {
+            "第八章须含小节「### 未来审查」": NINE_CHAPTER_BODY.replace("### 未来审查", "### 其他"),
+            "思维模型审查结论": NINE_CHAPTER_BODY.replace(
+                "**思维模型审查结论：** 不改变投资结论。", "审查结论见正文。"),
+            "已同步": NINE_CHAPTER_BODY.replace("不改变投资结论。", "需下调投资结论。"),
+            "偏差": NINE_CHAPTER_BODY.replace("偏差", ""),
+        }
+        for expected, body in cases.items():
+            headings, titles = _nine_headers(body)
+            result = ValidationResult()
+            _validate_mental_audit_chapter(body, headings, titles, result)
+            self.assertTrue(any(expected in error for error in result.errors), (expected, result.errors))
+        synced = NINE_CHAPTER_BODY.replace(
+            "**思维模型审查结论：** 不改变投资结论。",
+            "**思维模型审查结论：** 需下调投资结论。已同步更新结论速览与第六章。")
+        headings, titles = _nine_headers(synced)
+        result = ValidationResult()
+        _validate_mental_audit_chapter(synced, headings, titles, result)
+        self.assertEqual(result.errors, [])
+        no_falsify = NINE_CHAPTER_BODY.replace("| 对结论 | 证伪条件 |", "| 对结论 | 备注 |", 1)
+        headings, titles = _nine_headers(no_falsify)
+        result = ValidationResult()
+        _validate_mental_audit_chapter(no_falsify, headings, titles, result)
+        self.assertTrue(any("证伪" in error for error in result.errors))
+
+    def test_complete_report_dated_after_cutoff_requires_audit_chapter(self):
+        pack = delivery_pack()
+        pack["research"]["as_of_date"] = "2026-12-26"
+        pack["insider_coverage"]["end_date"] = "2026-12-26"
+        pack["valuation"]["as_of_date"] = "2026-12-26"
+        self.assertTrue(validate_fact_pack(pack).ok, validate_fact_pack(pack).errors)
+        result = validate_report(delivery_draft(pack), pack)
+        self.assertIn("报告缺少章节：八、思维模型审查", result.errors)
+
+    def test_legacy_eight_chapter_dated_report_still_validates(self):
+        pack = delivery_pack()
+        self.assertEqual(pack["research"]["as_of_date"], "2025-11-30")
+        result = validate_report(delivery_draft(pack), pack)
+        self.assertTrue(result.ok, result.errors)
 
 
 if __name__ == "__main__":
