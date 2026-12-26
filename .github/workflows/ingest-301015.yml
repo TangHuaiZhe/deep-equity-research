@@ -1,0 +1,30 @@
+name: Ingest 301015
+on: push
+permissions:
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify
+        run: |
+          set -e
+          curl -sL -o /tmp/report.html "https://aka.doubaocdn.com/s/gZpeIPDLks"
+          curl -sL -o /tmp/card.json "https://aka.doubaocdn.com/s/GZaCnZVY2Y"
+          sz=$(stat -c%s /tmp/report.html)
+          echo "report bytes: $sz"
+          test "$sz" -gt 190000
+          grep -q "百洋制药" /tmp/report.html
+          grep -q "baiyang-pharma-301015-20261226.html" /tmp/card.json
+      - name: Place, archive, commit
+        run: |
+          set -e
+          mkdir -p site/reports
+          cp /tmp/report.html site/reports/baiyang-pharma-301015-20261226.html
+          python3 scripts/archive_card.py --index site/index.html --card /tmp/card.json --replace
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/reports/baiyang-pharma-301015-20261226.html site/index.html site/companies.html
+          git commit -m "新增百洋制药（301015）深度研究：网页与档案卡片"
+          git push
