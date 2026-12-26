@@ -1020,6 +1020,7 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
             blocks=CONCISE_REPORT_BLOCKS if concise else REPORT_BLOCKS,
         )
         _validate_insider_claims(report_text, pack, result)
+        _validate_highlights(report_text, result)
     if concise:
         if mode != "archive":
             _validate_concise_structure(report_text, chapter_headings, chapter_titles, result)
@@ -1308,6 +1309,50 @@ def _validate_insider_claims(report: str, pack: dict, result: ValidationResult) 
                 f"报告出现「{claims[0]}」类绝对表述，但 insider_coverage 未提供声明双向覆盖"
                 "（insider_directions 同时包含 increase 与 decrease）的完整来源，不能下零增持/只有减持结论"
             )
+
+
+HIGHLIGHT_TAG = re.compile(r"==([^=\n]+?)==")
+
+
+def _validate_highlights(report: str, result: ValidationResult) -> None:
+    """关键句高亮：数量、长度、位置与必标点位。
+
+    只对带「买入本质上是在赌」五字段块的报告生效；该块缺失由结构校验负责，
+    这里不重复报错，也避免结构性样本被高亮规则误伤。
+    """
+    if "买入本质上是在赌" not in report:
+        return
+    if report.count("==") % 2:
+        result.errors.append("关键句高亮 == 未闭合，须用一对 == 包住一句判断")
+        return
+    marks = [match for match in HIGHLIGHT_TAG.finditer(report)]
+    if not 2 <= len(marks) <= 20:
+        result.errors.append(
+            f"关键句高亮 {len(marks)} 处，至少 2 处（赌注与核心赌注），上限 20 处：少了重点不突出，多了等于没标")
+    for match in marks:
+        text = match.group(1).strip()
+        if len(text) < 10:
+            result.errors.append(f"高亮句过短：「{text}」，至少 10 字，避免把词当句标")
+        elif len(text) > 160:
+            result.errors.append(f"高亮句过长（{len(text)} 字），请截到一句判断，不超过 160 字")
+        if any(mark in text for mark in ("**", "|", "#")):
+            result.errors.append(f"高亮句不能含粗体、表格或标题符号：「{text[:20]}…」")
+        line_start = report.rfind("\n", 0, match.start()) + 1
+        line = report[line_start:report.find("\n", match.start())]
+        if re.match(r"^ {0,3}#{1,6}[ \t]", line):
+            result.errors.append("标题行不能高亮，高亮只用于正文判断句")
+        if line.lstrip().startswith("|"):
+            result.errors.append("表格单元格不能高亮，高亮只用于正文判断句")
+    bet_lines = [line for line in report.splitlines() if "买入本质上是在赌" in line]
+    if not any("==" in line for line in bet_lines):
+        result.errors.append("结论速览「买入本质上是在赌」首句须用 == 高亮")
+    core_bet = []
+    for line in report.splitlines():
+        stripped = re.sub(r"^[>\-\s]+", "", line)
+        if re.match(r"^(核心赌注一句话|\*\*核心赌注)[：:]", stripped):
+            core_bet.append(line)
+    if core_bet and not any("==" in line for line in core_bet):
+        result.errors.append("核心赌注那句话须用 == 高亮")
 
 
 def _validate_report_blocks(report, pack, headings, result, blocks=None):

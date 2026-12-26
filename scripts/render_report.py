@@ -949,6 +949,30 @@ class _DocumentIndex(HTMLParser):
             self.images.append(attributes.get("src") or "")
 
 
+HIGHLIGHT_OPEN = "\ue000"
+HIGHLIGHT_CLOSE = "\ue001"
+HIGHLIGHT_PATTERN = re.compile(r"==(?!\s)([^=\n]+?)(?<![\s=])==")
+
+
+def _mark_highlights(markdown: str) -> str:
+    """把 ==关键句== 换成占位符，渲染完成后再落成 <mark> 标签。
+
+    先占位后还原，是为了让高亮句里的证据标签 [F:…]、括号、百分号都按原样
+    参与行内解析，又不让行内解析把标记本身当成分隔符吃掉。
+    """
+    if markdown.count("==") % 2:
+        raise ValueError("高亮标记 == 未闭合：一段关键句须用一对 == 包住")
+    marked = HIGHLIGHT_PATTERN.sub(
+        lambda match: HIGHLIGHT_OPEN + match.group(1) + HIGHLIGHT_CLOSE, markdown)
+    if marked.count(HIGHLIGHT_OPEN) != marked.count(HIGHLIGHT_CLOSE):
+        raise ValueError("高亮标记 == 须成对出现，且不能跨段落")
+    return marked
+
+
+def _restore_highlights(html: str) -> str:
+    return html.replace(HIGHLIGHT_OPEN, '<mark class="key">').replace(HIGHLIGHT_CLOSE, "</mark>")
+
+
 def _extract_fold_blocks(markdown: str) -> tuple[str, list[str]]:
     """把 :::details 标题 … ::: 转成占位段落，渲染后再还原为可折叠块。"""
     lines = markdown.splitlines()
@@ -1022,6 +1046,7 @@ def render_html(markdown: str, pack: dict) -> str:
 
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
     prepared, fold_titles = _extract_fold_blocks(markdown)
+    prepared = _mark_highlights(prepared)
     tokens = md.parse(prepared)
     anchors = []
     chapter = None
@@ -1046,6 +1071,7 @@ def render_html(markdown: str, pack: dict) -> str:
                 inline.children.insert(0, inline.children[0].__class__("text", "", 0))
                 inline.children[0].content = prefix
     content = md.renderer.render(tokens, md.options, {})
+    content = _restore_highlights(content)
     content = _render_fold_placeholders(content, fold_titles)
     source_table_count = sum(token.type == "table_open" for token in tokens)
     source_index = _DocumentIndex()
