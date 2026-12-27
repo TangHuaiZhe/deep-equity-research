@@ -26,7 +26,10 @@ class RenderTests(unittest.TestCase):
         self.assertIn(f"共 {len(cards)} 家公司", self.page)
 
     def test_every_link_points_to_a_report(self) -> None:
-        hrefs = re.findall(r'<li data-verdict="[^"]+" data-industry="[a-z]+"><a href="(reports/[^"]+)"', self.page)
+        hrefs = re.findall(
+            r'<li data-verdict="[^"]+" data-industry="[a-z]+" data-markets="[^"]+"><a href="(reports/[^"]+)"',
+            self.page,
+        )
         self.assertEqual(len(hrefs), len(set(hrefs)), "同一份报告只该出现一次")
         for href in hrefs:
             self.assertTrue((ROOT / "site" / href).is_file(), href)
@@ -39,6 +42,7 @@ class RenderTests(unittest.TestCase):
             href, raw = link.group(1), link.group(2)
             verdict = re.search(r'data-verdict="(\w+)"', block).group(1)
             industry = re.search(r'data-industry="([a-z]+)"', block).group(1)
+            market = re.search(r'data-markets="([^"]+)"', block).group(1)
             match = company_list.NAME.match(raw)
             name = match.group(1).strip()
             code = match.group(2).split("/")[0].strip()
@@ -50,7 +54,7 @@ class RenderTests(unittest.TestCase):
             )
             expected = (
                 f'<li data-verdict="{verdict}" data-industry="{industry}"'
-                f' data-buffett="{company_list.bucket_of(score)}"><a href="{href}">'
+                f' data-markets="{market}" data-buffett="{company_list.bucket_of(score)}"><a href="{href}">'
                 f'<span class="verdict-dot verdict-dot--{verdict}"'
                 f' role="img" aria-label="{company_list.VERDICT_LABELS[verdict]}"'
                 f' title="{company_list.VERDICT_LABELS[verdict]}"></span><span class="company-name">{name}</span>'
@@ -90,10 +94,24 @@ class RenderTests(unittest.TestCase):
         for key in dict.fromkeys(industries):
             self.assertIn(f'data-industry-filter="{key}"', self.page, key)
 
+    def test_market_chips_and_dual_listing_membership(self) -> None:
+        for key in ("a", "hk", "us"):
+            self.assertIn(f'data-market-filter="{key}"', self.page)
+        # A+H 公司不能被归到单一市场；A 股和港股筛选都应命中。
+        dual = re.search(
+            r'<li[^>]*data-markets="a,hk"[^>]*>.*?<span class="company-name">比亚迪</span>',
+            self.page,
+            re.S,
+        )
+        self.assertIsNotNone(dual)
+        self.assertIn("market: 'm'", self.page)
+        self.assertIn("multi: true", self.page)
+
     def test_filter_script_handles_deep_links(self) -> None:
         self.assertIn('applyHash(location.hash)', self.page)
         self.assertIn("addEventListener('hashchange'", self.page)
         self.assertIn("'q=' + encodeURIComponent", self.page)
+        self.assertIn("market: 'm'", self.page)
         self.assertIn("buffett: 'b'", self.page)
         self.assertIn('id="company-search"', self.page)
         self.assertIn('id="company-status"', self.page)

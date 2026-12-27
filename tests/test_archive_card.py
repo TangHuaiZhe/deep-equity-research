@@ -122,6 +122,15 @@ class BuildCardTests(unittest.TestCase):
         wide = archive_card.build_card(card(facts="总市值 100.0 亿元 · 护城河：宽阔（2026-01-01 查询，非实时）"))
         self.assertIn('data-moat="wide"', wide.splitlines()[0])
 
+    def test_renders_data_markets_with_dual_listing(self) -> None:
+        html = archive_card.build_card(
+            card(
+                title="比亚迪（002594.SZ / 01211.HK）深度研究",
+                tags="A+H · 汽车与零部件",
+            )
+        )
+        self.assertIn('data-markets="a,hk"', html.splitlines()[0])
+
     def test_governance_tag_follows_price_tag(self) -> None:
         gov = card(verdict="avoid", verdict_rule="governance")
         gov["basis"].update({"price_tag": "价格溢价", "conclusion": "→ 不考虑：治理否决。"})
@@ -203,6 +212,26 @@ class ArchiveIndexTests(unittest.TestCase):
         for key in chips - {"all"}:
             self.assertIn(key, archive_card.INDUSTRIES, f"筛选条出现未登记行业 {key}")
         self.assertEqual(sum(counted.values()), len(cards))
+
+    def test_every_published_card_has_known_market(self) -> None:
+        import re
+
+        text = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'<article class="report-row".*?</article>', text, re.S)
+        self.assertGreater(len(cards), 40)
+        for entry in cards:
+            href = re.search(r'href="(reports/[^"]+)"', entry).group(1)
+            match = re.search(r'data-markets="([^"]+)"', entry)
+            self.assertTrue(match, f"{href} 缺 data-markets")
+            markets = match.group(1).split(",")
+            self.assertTrue(markets, href)
+            for market in markets:
+                self.assertIn(market, {"a", "hk", "us", "other"}, href)
+
+        for key in ("all", "a", "hk", "us"):
+            self.assertIn(f'data-market-filter="{key}"', text)
+        self.assertIn("hashKey: 'mk'", text)
+        self.assertIn("group.multi ? rawValue.split(',')", text)
 
     def test_every_published_card_has_known_moat(self) -> None:
         import re

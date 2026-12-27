@@ -21,6 +21,8 @@ import re
 import sys
 from pathlib import Path
 
+from market_utils import MARKET_LABELS, MARKET_ORDER, market_value
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INDEX = ROOT / "site" / "index.html"
 DEFAULT_OUTPUT = ROOT / "site" / "companies.html"
@@ -32,6 +34,8 @@ NAME = re.compile(r"^\s*([^（(]+?)\s*[（(]([^）)]+)[）)]")
 VERDICT = re.compile(r'<span class="verdict verdict--(\w+)">([^<]+)</span>')
 INDUSTRY = re.compile(r'data-industry="([a-z]+)"')
 INDUSTRY_LABEL = re.compile(r'data-industry-filter="([a-z]+)"[^>]*>([^<]+)<span class="filter-count"')
+MARKET_ATTR = re.compile(r'data-markets="([^"]+)"')
+ROW_TAGS = re.compile(r'<p class="row-tags">(.*?)</p>', re.S)
 TAG = re.compile(r"<[^>]+>")
 SCORE = re.compile(r"五维\s*(\d{1,3})\s*/\s*100")
 
@@ -62,7 +66,7 @@ HEAD = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="深度研究档案里的全部公司，按名称拼音排序，可按结论、行业筛选，点名字进入该公司的研究报告。">
+  <meta name="description" content="深度研究档案里的全部公司，按名称拼音排序，可按市场、结论、行业筛选，点名字进入该公司的研究报告。">
   <title>全部公司｜Deep Equity Research（深度股票研究）</title>
   <link rel="stylesheet" href="styles.css?v=20261222b">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261222a"></head>
@@ -79,7 +83,7 @@ HEAD = """<!doctype html>
 
   <main class="home-shell company-shell">
     <h1 class="company-title">全部公司</h1>
-    <p class="company-intro">档案里共 %d 家公司，按名称拼音排序。可以按结论、行业、巴菲特体检分数挑，也可以直接搜名字、代码或拼音；点名字进入该公司的深度研究，要看护城河与估值依据回<a href="./">研究报告清单</a>。</p>
+    <p class="company-intro">档案里共 %d 家公司，按名称拼音排序。可以按市场、结论、行业、巴菲特体检分数挑，也可以直接搜名字、代码或拼音；A+H 公司会同时出现在 A 股和港股筛选中。点名字进入该公司的深度研究，要看护城河与估值依据回<a href="./">研究报告清单</a>。</p>
 
     <div class="filter-bar company-filter" id="company-filter">
       <div class="filter-bar__row filter-bar__row--search">
@@ -89,6 +93,11 @@ HEAD = """<!doctype html>
         </div>
         <button type="button" class="filter-clear" id="company-search-clear" hidden>清空搜索</button>
         <p class="filter-status" id="company-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="filter-bar__row">
+        <p class="filter-bar__label" id="company-market-label">按市场筛选</p>
+        <div class="filter-chips" role="group" aria-labelledby="company-market-label">
+%s        </div>
       </div>
       <div class="filter-bar__row">
         <p class="filter-bar__label" id="company-verdict-label">按结论筛选</p>
@@ -106,7 +115,7 @@ HEAD = """<!doctype html>
 %s        </div>
       </div>
     </div>
-    <p class="filter-empty" id="company-empty" hidden>这个组合下没有公司：把结论、行业或体检分数切回「全部」，或换个搜索词。</p>
+    <p class="filter-empty" id="company-empty" hidden>这个组合下没有公司：把市场、结论、行业或体检分数切回「全部」，或换个搜索词。</p>
 """
 
 TAIL = """  </main>
@@ -124,21 +133,25 @@ TAIL = """  </main>
   // pinyin.js 提供汉字 → 读音表；没加载成功时搜索只剩名字与代码，不报错
   var PY = window.DER_PINYIN || null;
   var groups = [
+    { key: 'market', attr: 'data-markets', chipAttr: 'data-market-filter', multi: true },
     { key: 'verdict', attr: 'data-verdict', chipAttr: 'data-verdict-filter' },
     { key: 'industry', attr: 'data-industry', chipAttr: 'data-industry-filter' },
     { key: 'buffett', attr: 'data-buffett', chipAttr: 'data-buffett-filter' }
   ];
-  // 深链里的短键：q=搜索 v=结论 i=行业 b=体检分数段
-  var KEYS = { verdict: 'v', industry: 'i', buffett: 'b' };
-  var state = { verdict: 'all', industry: 'all', buffett: 'all', q: '', query: '' };
+  // 深链里的短键：q=搜索 m=市场 v=结论 i=行业 b=体检分数段
+  var KEYS = { market: 'm', verdict: 'v', industry: 'i', buffett: 'b' };
+  var state = { market: 'all', verdict: 'all', industry: 'all', buffett: 'all', q: '', query: '' };
   var chips = [];
 
   groups.forEach(function (group) {
     group.chips = [].slice.call(bar.querySelectorAll('[' + group.chipAttr + ']'));
     group.totals = {};
     items.forEach(function (item) {
-      var value = item.getAttribute(group.attr) || 'unknown';
-      group.totals[value] = (group.totals[value] || 0) + 1;
+      var raw = item.getAttribute(group.attr) || 'unknown';
+      var values = group.multi ? raw.split(',') : [raw];
+      values.forEach(function (value) {
+        group.totals[value] = (group.totals[value] || 0) + 1;
+      });
     });
     group.chips.forEach(function (el) {
       chips.push({ group: group, el: el, value: el.getAttribute(group.chipAttr) });
@@ -205,7 +218,11 @@ TAIL = """  </main>
     for (var i = 0; i < groups.length; i += 1) {
       var group = groups[i];
       var want = overrides && overrides[group.key] !== undefined ? overrides[group.key] : state[group.key];
-      if (want !== 'all' && item.getAttribute(group.attr) !== want) return false;
+      if (want !== 'all') {
+        var rawValue = item.getAttribute(group.attr) || 'unknown';
+        var values = group.multi ? rawValue.split(',') : [rawValue];
+        if (values.indexOf(want) === -1) return false;
+      }
     }
     return hit(item, state.q);
   }
@@ -408,8 +425,9 @@ def read_score(report_path: Path) -> int | None:
     return int(match.group(1))
 
 
-# 首页卡片 <article> 开标签上的巴菲特属性，回填时先清旧值再写，保证幂等。
+# 首页卡片 <article> 开标签上的派生属性，回填时先清旧值再写，保证幂等。
 BUFFETT_ATTRS = re.compile(r'\s+data-buffett(?:-score)?="[^"]*"')
+MARKET_ATTRS = re.compile(r'\s+data-markets="[^"]*"')
 OPEN_TAG = re.compile(r'(<article class="report-row")([^>]*)>')
 
 
@@ -435,10 +453,18 @@ def enrich_index_text(index_text: str, reports_dir: Path | None = None) -> tuple
         if not link or not open_match:
             return block
         bucket, score = buffett_for_href(link.group(1), reports_dir)
+        tags_match = ROW_TAGS.search(block)
+        market = market_value(
+            TAG.sub("", link.group(2)),
+            tags_match.group(1) if tags_match else "",
+        )
         prefix, old_attrs = open_match.group(1), open_match.group(2)
-        attrs = BUFFETT_ATTRS.sub("", old_attrs)
+        attrs = MARKET_ATTRS.sub("", BUFFETT_ATTRS.sub("", old_attrs))
         score_attr = f' data-buffett-score="{score}"' if score is not None else ""
-        new_open = f'{prefix}{attrs} data-buffett="{bucket}"{score_attr}>'
+        new_open = (
+            f'{prefix}{attrs} data-markets="{market}"'
+            f' data-buffett="{bucket}"{score_attr}>'
+        )
         if new_open != open_match.group(0):
             changed += 1
         return new_open + block[open_match.end():]
@@ -480,6 +506,12 @@ def read_cards(
             name, codes = raw_title, []
         verdict = VERDICT.search(block)
         industry = INDUSTRY.search(block)
+        tags_match = ROW_TAGS.search(block)
+        market_match = MARKET_ATTR.search(block)
+        if market_match:
+            markets = [key for key in market_match.group(1).split(",") if key]
+        else:
+            markets = market_value(raw_title, tags_match.group(1) if tags_match else "")
         letter, key = sort_letter(name, table)
         score = read_score(reports_dir / Path(href).name) if reports_dir else None
         entries.append(
@@ -490,6 +522,8 @@ def read_cards(
                 "verdict": verdict.group(2) if verdict else "",
                 "verdict_key": verdict.group(1) if verdict else "",
                 "industry": industry.group(1) if industry else "unknown",
+                "markets": markets,
+                "market": ",".join(markets),
                 "score": score,
                 "buffett": bucket_of(score),
                 "letter": letter,
@@ -502,6 +536,19 @@ def read_cards(
 def industry_labels(index_text: str) -> dict[str, str]:
     """行业键 → 中文名，直接取档案页筛选条上的标签，保证两页叫法一致。"""
     return {key: label.strip() for key, label in INDUSTRY_LABEL.findall(index_text)}
+
+
+def market_chips() -> str:
+    lines = [
+        '          <button type="button" class="filter-chip is-active" data-market-filter="all"'
+        ' aria-pressed="true">全部市场<span class="filter-count"></span></button>'
+    ]
+    for key in MARKET_ORDER:
+        lines.append(
+            f'          <button type="button" class="filter-chip" data-market-filter="{key}"'
+            f' aria-pressed="false">{MARKET_LABELS[key]}<span class="filter-count"></span></button>'
+        )
+    return "\n".join(lines) + "\n"
 
 
 def verdict_chips(entries: list[dict[str, object]]) -> str:
@@ -568,6 +615,7 @@ def render(index_text: str, reports_dir: Path | None = None) -> str:
         HEAD
         % (
             len(entries),
+            market_chips(),
             verdict_chips(entries),
             industry_chips(entries, labels),
             buffett_chips(entries),
@@ -603,7 +651,8 @@ def render(index_text: str, reports_dir: Path | None = None) -> str:
             )
         lines.append(
             f'        <li data-verdict="{entry["verdict_key"] or "unknown"}"'
-            f' data-industry="{entry["industry"]}" data-buffett="{entry["buffett"]}">'
+            f' data-industry="{entry["industry"]}" data-markets="{entry["market"]}"'
+            f' data-buffett="{entry["buffett"]}">'
             f'<a href="{entry["href"]}">{dot}'
             f'<span class="company-name">{entry["name"]}</span>{score}{code}</a></li>'
         )

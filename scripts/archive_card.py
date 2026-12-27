@@ -17,6 +17,8 @@ import re
 import sys
 from pathlib import Path
 
+from market_utils import market_value
+
 VERDICTS = {
     "worth": "值得研究",
     "watch": "观察中",
@@ -192,9 +194,11 @@ def row_shell(
 def build_card(card: dict) -> str:
     verdict = card["verdict"]
     moat = parse_moat(card["facts"])
+    markets = market_value(card.get("title", ""), card.get("tags", ""))
     attrs = (
         f' data-verdict="{verdict}" data-rule="{card["verdict_rule"]}"'
         f' data-industry="{card["industry"]}" data-moat="{moat}"'
+        f' data-markets="{markets}"'
     )
     meta = f'护城河 {MOATS[moat]} · {esc(card["date_line"])}'
     return row_shell(
