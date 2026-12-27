@@ -10,7 +10,9 @@
 - 悲观权益价值为负但正文声称“按 0 计/股权价值归零”，或缺少净负债解释；
 - 逐期折现明细首期现金流与末期现金流疑似单位错位，或权益桥接合计不一致。
 警告项（默认不阻断）：
-- 页面图表有概率加权权益价值，但正文未列出可解析的三情景概率，无法复核加权值。
+- 页面图表有概率加权权益价值，但正文未列出可解析的三情景概率，无法复核加权值；
+- 历史报告出现证据不足的增减持绝对否定结论（新报告同类问题为 ERROR），
+  或增减持结论完全没有来源锚点。
 """
 
 from __future__ import annotations
@@ -28,6 +30,56 @@ SCENARIOS = ("悲观", "基准", "乐观")
 KEY_BY_LABEL = {"悲观": "bear", "基准": "base", "乐观": "bull"}
 CHART_LABEL_BY_LABEL = {"悲观": "悲观权益价值", "基准": "基准权益价值", "乐观": "乐观权益价值"}
 SCENARIO_COLORS = {"bear": "悲观", "base": "基准", "bull": "乐观"}
+
+# ---- 内部人增减持绝对否定结论门禁 -----------------------------------------
+# 2026-12-28 起的新报告：穷尽式「零减持/持股未变」结论若缺明确窗口、
+# 多源核验或逐笔台账，直接 ERROR；历史报告降级为 WARN，避免阻断旧站。
+INSIDER_ENFORCE_DATE = "20261228"
+
+INSIDER_CLAIM_RE = re.compile(
+    r"零减持|无减持|没有减持|未减持|未见减持|不存在减持|并无减持|"
+    r"零增持|无增持|没有增持|未增持|未见增持|"
+    r"零买卖|无买卖|没有买卖|未发生(?:减持|增持|买卖|交易)|零交易|无交易|"
+    r"持股(?:数)?(?:完全)?未变|持股不变|持股没有变化"
+)
+# 方法论/免责语境：这些句子是在说「不能直接下结论」，不是在下结论。
+INSIDER_META_RE = re.compile(
+    r"不能(?:据此|只|仅|直接)?|不据此|无法|难以|并不(?:能|足以|代表|等于)|"
+    r"不等于|不代表|不足以|不把[^。；]{0,10}(?:当成|作为|得出|视为)|"
+    r"避免|防止|禁止|不得|严禁|"
+    r"可能(?:漏|遗漏)|只(?:查|看|依赖|用)|仅(?:查|看|依赖|用)|"
+    r"未取得逐笔|未用[^。；]{0,16}(?:核验|核对|回查)|未回查|"
+    r"需(?:要)?(?:同时|单独|逐笔|双向|交叉|核对|检索)|"
+    r"必须(?:同时|单独|逐笔|双向|交叉|核对|检索)|"
+    r"接口(?:只|仅|不)|覆盖(?:范围|缺口|限制|口径)|非全量|不构成"
+)
+INSIDER_EXHAUSTIVE_RE = re.compile(
+    r"全量|双向|逐笔|历年|全年|报告期|区间|截至|以来|至今|"
+    r"近\s*[一二三四五六七八九十\d]+\s*年"
+)
+INSIDER_SUBJECT_RE = re.compile(
+    r"实际控制人|实控人|控股股东|大股东|重要股东|股东|董监高|高管|内部人|"
+    r"董事|监事|总裁|创始人|合伙人|三人|两人|数人|多名"
+)
+_INSIDER_DATE_PART = (
+    r"20\d{2}\s*(?:"
+    r"年(?:\s*\d{1,2}\s*月)?(?:\s*\d{1,2}\s*日)?"
+    r"|[-/.]\d{1,2}(?:[-/.]\d{1,2})?"
+    r")?"
+)
+INSIDER_RANGE_RE = re.compile(
+    _INSIDER_DATE_PART + r"\s*(?:至|到|~|～|—|–|-{1,2})\s*" + _INSIDER_DATE_PART
+)
+INSIDER_FULL_PERIOD_RE = re.compile(
+    r"20\d{2}\s*年\s*(?:全年|年度)|"
+    r"20\d{2}\s*[-年/.]\s*0?1\s*[-月/.]\s*0?1\s*日?[^。；]{0,16}"
+    r"(?:至|到|~|～|—|–)\s*20\d{2}\s*[-年/.]\s*12\s*[-月/.]\s*31\s*日?"
+)
+INSIDER_RECENT_N_RE = re.compile(r"(?:最近|近)\s*[一二三四五六七八九十\d]+\s*年")
+INSIDER_PERIOD_HOLDINGS_RE = re.compile(
+    r"期初[^。；]{0,40}?[\d,]+(?:\.\d+)?\s*万?股[\s\S]{0,120}?"
+    r"期末[^。；]{0,40}?[\d,]+(?:\.\d+)?\s*万?股"
+)
 
 
 @dataclass
@@ -699,12 +751,148 @@ def _check_details(
                 )
 
 
-def audit_html(name: str, doc: str) -> tuple[bool, list[Issue]]:
-    chart = extract_chart(doc)
-    if not chart or "基准权益价值" not in chart:
-        return False, []
+def _insider_text_blocks(doc: str) -> list[str]:
+    """按段落/列表项/表格行切分文本块，窗口与结论应在同一块内可核对。"""
+    blocks: list[str] = []
+    for match in re.finditer(
+        r"<(?:p|li|tr|h[1-6])\b[^>]*>(.*?)</(?:p|li|tr|h[1-6])>",
+        doc,
+        flags=re.S | re.I,
+    ):
+        text = text_content(match.group(1))
+        if text:
+            blocks.append(text)
+    return blocks
+
+
+def _insider_source_families(doc: str, plain_text: str) -> set[str]:
+    """识别增减持三源：巨潮公告、同花顺、东财/交易所接口。"""
+    raw_lower = doc.lower()
+    families: set[str] = set()
+    if "cninfo.com.cn" in raw_lower or "巨潮" in plain_text:
+        families.add("cninfo")
+    if "10jqka.com.cn" in raw_lower or "同花顺" in plain_text:
+        families.add("ths")
+    if (
+        "eastmoney.com" in raw_lower
+        or "rpt_share_holder_increase" in raw_lower
+        or "rpt_executive_hold_details" in raw_lower
+        or "东方财富" in plain_text
+    ):
+        families.add("eastmoney")
+    if (
+        "szse.cn" in raw_lower
+        or "sse.com.cn" in raw_lower
+        or "深交所" in plain_text
+        or "上交所" in plain_text
+        or "证券交易所" in plain_text
+    ):
+        families.add("exchange")
+    return families
+
+
+def _has_insider_ledger(doc: str, plain_text: str) -> bool:
+    """逐笔台账：含日期与股数的增减持明细表、证据索引台账，或期初期末持股数。"""
+    if re.search(r'id="ev-F-F-INS-LEDGER"', doc, flags=re.I):
+        return True
+    for table_html in re.findall(r"<table[^>]*>.*?</table>", doc, flags=re.S | re.I):
+        table_text = text_content(table_html)
+        if (
+            ("减持" in table_text or "增持" in table_text)
+            and (
+                "股数" in table_text
+                or "万股" in table_text
+                or "持股数量" in table_text
+                or "变动股数" in table_text
+            )
+            and re.search(r"20\d{2}\s*[-年/.]\s*\d{1,2}", table_text)
+        ):
+            return True
+    if INSIDER_PERIOD_HOLDINGS_RE.search(plain_text):
+        return True
+    return False
+
+
+def _insider_window_ok(block: str) -> bool:
+    if INSIDER_RANGE_RE.search(block):
+        return True
+    if INSIDER_FULL_PERIOD_RE.search(block):
+        return True
+    if INSIDER_RECENT_N_RE.search(block):
+        return True
+    # 只有「2021 年以来/含历年」而无截止日，属于无界窗口，不通过。
+    return False
+
+
+def _report_date_from_name(name: str) -> str:
+    match = re.search(r"(20\d{6})", name)
+    return match.group(1) if match else ""
+
+
+def audit_insider_claims(name: str, doc: str) -> list[Issue]:
+    """拦截无窗口、无多源、无台账的「零减持/持股未变」绝对否定结论。
+
+    新报告（文件名日期 >= INSIDER_ENFORCE_DATE）的穷尽式断言缺证据时为 ERROR；
+    历史报告与无日期文件降级为 WARN。完全没有来源锚点的裸断言始终 WARN。
+    """
+    plain_text = text_content(doc)
+    families = _insider_source_families(doc, plain_text)
+    has_ledger = _has_insider_ledger(doc, plain_text)
+    enforce = _report_date_from_name(name) >= INSIDER_ENFORCE_DATE
+
+    exhaustive_hits: list[str] = []
+    bare_hits: list[str] = []
+    for block in _insider_text_blocks(doc):
+        for sentence in re.split(r"[。；;]", block):
+            sentence = sentence.strip()
+            if not sentence or not INSIDER_CLAIM_RE.search(sentence):
+                continue
+            if INSIDER_META_RE.search(sentence):
+                continue
+            if not INSIDER_SUBJECT_RE.search(sentence):
+                continue
+            snippet = sentence[:120]
+            if INSIDER_EXHAUSTIVE_RE.search(sentence):
+                missing: list[str] = []
+                if not _insider_window_ok(sentence):
+                    missing.append("明确起止窗口（禁用「以来/历年」无界措辞）")
+                if "cninfo" not in families:
+                    missing.append("巨潮公告双向检索来源")
+                if not (families - {"cninfo"}):
+                    missing.append("同花顺/东财/交易所等第二来源")
+                if not has_ledger:
+                    missing.append("逐笔台账或期初期末持股数")
+                if missing:
+                    exhaustive_hits.append(f"{'；'.join(missing)}｜原句：{snippet}")
+            elif not families:
+                bare_hits.append(snippet)
 
     issues: list[Issue] = []
+    for detail in exhaustive_hits[:5]:
+        issues.append(
+            Issue(
+                "error" if enforce else "warning",
+                "INSIDER_ABSOLUTE_CLAIM",
+                "增减持绝对否定结论证据不足，缺少：" + detail,
+            )
+        )
+    for snippet in bare_hits[:5]:
+        issues.append(
+            Issue(
+                "warning",
+                "INSIDER_CLAIM_UNSOURCED",
+                f"增减持结论未识别到巨潮/同花顺/东财/交易所来源锚点：{snippet}",
+            )
+        )
+    return issues
+
+
+def audit_html(name: str, doc: str) -> tuple[bool, list[Issue]]:
+    issues: list[Issue] = audit_insider_claims(name, doc)
+    chart = extract_chart(doc)
+    if not chart or "基准权益价值" not in chart:
+        return False, issues
+
     base_equity = chart.get("基准权益价值")
     ceiling = chart.get("最高观察市值")
     weighted = chart.get("概率加权权益价值")
@@ -818,12 +1006,17 @@ def audit_site(site_dir: Path, strict: bool = False) -> dict:
         raise FileNotFoundError(f"报告目录不存在：{reports_dir}")
     results = []
     skipped = []
+    scanned = 0
+    valuation_checked = 0
     for path in sorted(reports_dir.glob("*.html")):
-        checked, issues = audit_report(path)
-        if not checked:
+        scanned += 1
+        valuation_ok, issues = audit_report(path)
+        if valuation_ok:
+            valuation_checked += 1
+        else:
             skipped.append(path.name)
-            continue
-        results.append((path.name, issues))
+        if issues:
+            results.append((path.name, issues))
 
     errors = [
         (name, issue)
@@ -839,7 +1032,8 @@ def audit_site(site_dir: Path, strict: bool = False) -> dict:
     ]
     failed = bool(errors) or (strict and bool(warnings))
     return {
-        "checked": len(results),
+        "checked": valuation_checked,
+        "scanned": scanned,
         "skipped": skipped,
         "errors": errors,
         "warnings": warnings,
@@ -862,10 +1056,13 @@ def main(argv: list[str] | None = None) -> int:
     for name, issue in summary["warnings"]:
         print(f"WARN  {name} [{issue.code}] {issue.message}")
     skipped = summary["skipped"]
-    skip_note = f"，跳过 {len(skipped)} 份无估值图表/旧版报告" if skipped else ""
+    skip_note = (
+        f"，{len(skipped)} 份无估值图表/旧版报告仅做增减持断言扫描" if skipped else ""
+    )
     status = "未通过" if summary["failed"] else "通过"
     print(
-        f"发布门禁{status}：检查 {summary['checked']} 份，"
+        f"发布门禁{status}：估值检查 {summary['checked']} 份，"
+        f"增减持断言扫描 {summary['scanned']} 份，"
         f"错误 {len(summary['errors'])} 条，警告 {len(summary['warnings'])} 条{skip_note}。"
     )
     return 1 if summary["failed"] else 0

@@ -318,5 +318,97 @@ class SiteAuditTests(unittest.TestCase):
         self.assertEqual(summary["errors"], [])
 
 
+class InsiderClaimGateTests(unittest.TestCase):
+    """增减持绝对否定结论门禁：窗口、多源、台账三要素与免责句排除。"""
+
+    def _audit_named(self, html: str, name: str = "sample-300726-20261228.html"):
+        _, issues = site_audit.audit_html(name, html)
+        return issues
+
+    def test_window_regex_accepts_chinese_year_month(self) -> None:
+        self.assertTrue(
+            site_audit._insider_window_ok("2022 年 1 月至 2026 年 12 月窗口内无记录")
+        )
+        self.assertTrue(
+            site_audit._insider_window_ok("2021-12-27 至 2026-12-27 期间无减持")
+        )
+        self.assertTrue(site_audit._insider_window_ok("2026 年全年零减持"))
+        self.assertTrue(site_audit._insider_window_ok("近五年没有增持"))
+        # 无截止日的「以来」不构成有界窗口。
+        self.assertFalse(site_audit._insider_window_ok("2021 年以来控股股东未减持"))
+
+    def test_exhaustive_claim_without_evidence_is_error_for_new_report(self) -> None:
+        html = build_report(
+            extra_body="<p>公告全量双向核对显示实际控制人零减持、零增持。</p>"
+        )
+        issues = self._audit_named(html)
+        insider = [i for i in issues if i.code == "INSIDER_ABSOLUTE_CLAIM"]
+        self.assertEqual(len(insider), 1)
+        self.assertEqual(insider[0].severity, "error")
+        self.assertIn("起止窗口", insider[0].message)
+        self.assertIn("巨潮", insider[0].message)
+        self.assertIn("台账", insider[0].message)
+
+    def test_same_gap_is_warning_for_historical_report(self) -> None:
+        html = build_report(
+            extra_body="<p>公告全量双向核对显示实际控制人零减持。</p>"
+        )
+        issues = self._audit_named(html, name="old-300726-20261210.html")
+        insider = [i for i in issues if i.code == "INSIDER_ABSOLUTE_CLAIM"]
+        self.assertEqual(len(insider), 1)
+        self.assertEqual(insider[0].severity, "warning")
+
+    def test_compliant_claim_with_window_sources_and_ledger_passes(self) -> None:
+        ledger_table = """
+        <table>
+        <thead><tr><th>日期</th><th>主体</th><th>方向</th><th>股数(万股)</th><th>均价(元)</th></tr></thead>
+        <tbody><tr><td>2021-07-09</td><td>曾继疆</td><td>减持</td><td>200</td><td>71.10</td></tr></tbody>
+        </table>
+        """
+        html = build_report(
+            extra_body=(
+                "<p>2021-12-27 至 2026-12-27 期间，经全量逐笔核对，"
+                "实际控制人没有减持、没有增持。</p>"
+                "<p>来源：巨潮资讯公告双向检索；东方财富重要股东与董监高持股变动接口。</p>"
+                + ledger_table
+            )
+        )
+        codes = [i.code for i in self._audit_named(html)]
+        self.assertNotIn("INSIDER_ABSOLUTE_CLAIM", codes)
+        self.assertNotIn("INSIDER_CLAIM_UNSOURCED", codes)
+
+    def test_disclaimer_sentence_is_excluded(self) -> None:
+        html = build_report(
+            extra_body=(
+                "<p>仅查高管持股接口不能据此断言实控人零减持，"
+                "需另行核对重要股东大宗交易与巨潮公告。</p>"
+            )
+        )
+        self.assertEqual(
+            [i.code for i in self._audit_named(html) if i.code.startswith("INSIDER")],
+            [],
+        )
+
+    def test_bare_unsourced_claim_is_warning(self) -> None:
+        html = build_report(extra_body="<p>实际控制人没有减持。</p>")
+        issues = [
+            i for i in self._audit_named(html, name="x-300726-20261228.html")
+            if i.code == "INSIDER_CLAIM_UNSOURCED"
+        ]
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0].severity, "warning")
+
+    def test_hongda_report_has_no_blocking_insider_issue(self) -> None:
+        report = ROOT / "site" / "reports" / "hongdadianzi-300726-20261227.html"
+        if not report.is_file():
+            self.skipTest("宏达报告不存在")
+        _, issues = site_audit.audit_report(report)
+        errors = [
+            i for i in issues
+            if i.severity == "error" and i.code.startswith("INSIDER")
+        ]
+        self.assertEqual(errors, [])
+
+
 if __name__ == "__main__":
     unittest.main()
