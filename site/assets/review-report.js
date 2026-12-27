@@ -23,6 +23,8 @@
 
   var STATUS_TEXT = { none: '未看', read: '已看', reviewed: '已复盘' };
   var STATUS_ORDER = ['none', 'read', 'reviewed'];
+  var VERDICT_TEXT = { watch: '值得观察', focus: '重点观察', unsure: '看不懂没想法', junk: '垃圾股' };
+  var VERDICT_ORDER = ['watch', 'focus', 'unsure', 'junk'];
   var MAX_COMMENT = 200;
 
   var code = reportCode();
@@ -116,6 +118,14 @@
     '.rm__state[aria-pressed="true"]{background:#16746b;border-color:#16746b;color:#fff;font-weight:600}',
     '.rm__state[aria-pressed="true"][data-status="read"]{background:#3f6b8a;border-color:#3f6b8a}',
     '.rm__state[aria-pressed="true"][data-status="none"]{background:#8a8f88;border-color:#8a8f88}',
+    '.rm__row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin-top:.45rem}',
+    '.rm__verdict{cursor:pointer;border:1px solid #cfd9d3;background:#fff;color:#425957;border-radius:999px;padding:.12rem .6rem;font:inherit;font-size:.82rem}',
+    '.rm__verdict:hover{border-color:#16746b;color:#075a59}',
+    '.rm__verdict[aria-pressed="true"]{color:#fff;font-weight:600}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="focus"]{background:#c2410c;border-color:#c2410c}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="watch"]{background:#16746b;border-color:#16746b}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="unsure"]{background:#7c848c;border-color:#7c848c}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="junk"]{background:#a3271f;border-color:#a3271f}',
     '.rm__stamp{margin-left:auto;color:#6b7c77;font-size:.78rem;font-variant-numeric:tabular-nums}',
     '.rm__note{margin:.5rem 0 0;color:#1f3b3a}',
     '.rm__note--empty{color:#8d9a95;font-style:normal}',
@@ -145,6 +155,12 @@
     '.rm__state[aria-pressed="true"]{background:#2f8b7d;border-color:#2f8b7d;color:#0d1210}',
     '.rm__state[aria-pressed="true"][data-status="read"]{background:#4b7fa4;border-color:#4b7fa4}',
     '.rm__state[aria-pressed="true"][data-status="none"]{background:#6c736d;border-color:#6c736d}',
+    '.rm__verdict{background:#1d211e;border-color:#3a413b;color:#c6d2cc}',
+    '.rm__verdict[aria-pressed="true"]{color:#0d1210}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="focus"]{background:#e07a3c;border-color:#e07a3c}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="watch"]{background:#2f8b7d;border-color:#2f8b7d}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="unsure"]{background:#8b949d;border-color:#8b949d}',
+    '.rm__verdict[aria-pressed="true"][data-verdict="junk"]{background:#c2483c;border-color:#c2483c}',
     '.rm__stamp{color:#8a9791}',
     '.rm__note{color:#d5e0da}',
     '.rm__note--empty{color:#78847e}',
@@ -206,6 +222,32 @@
     refs.stamp = stamp;
     refs.states = states;
     root.appendChild(main);
+
+    var verdictRow = document.createElement('div');
+    verdictRow.className = 'rm__row';
+    var verdictLabel = document.createElement('p');
+    verdictLabel.className = 'rm__label';
+    verdictLabel.textContent = '我的结论';
+    verdictRow.appendChild(verdictLabel);
+
+    var verdicts = document.createElement('div');
+    verdicts.className = 'rm__states';
+    verdicts.setAttribute('role', 'group');
+    verdicts.setAttribute('aria-label', '我的结论');
+    VERDICT_ORDER.forEach(function (key) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rm__verdict';
+      button.setAttribute('data-verdict', key);
+      button.setAttribute('aria-pressed', 'false');
+      button.title = '再点一次取消';
+      button.textContent = VERDICT_TEXT[key];
+      button.addEventListener('click', function () { setVerdict(key); });
+      verdicts.appendChild(button);
+    });
+    verdictRow.appendChild(verdicts);
+    root.appendChild(verdictRow);
+    refs.verdicts = verdicts;
 
     var note = document.createElement('p');
     note.className = 'rm__note';
@@ -342,6 +384,10 @@
     [].forEach.call(refs.states.children, function (button) {
       button.setAttribute('aria-pressed', button.getAttribute('data-status') === status ? 'true' : 'false');
     });
+    var verdict = (entry && entry.verdict) || '';
+    [].forEach.call(refs.verdicts.children, function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-verdict') === verdict ? 'true' : 'false');
+    });
     var comment = (entry && entry.comment) || '';
     if (comment) {
       refs.note.textContent = '';
@@ -454,6 +500,7 @@
       code: code,
       name: name,
       status: patch.status || previous.status || 'none',
+      verdict: patch.verdict !== undefined ? patch.verdict : (previous.verdict || ''),
       comment: patch.comment !== undefined ? patch.comment : (previous.comment || ''),
       updated_at: new Date().toISOString(),
       by: readLS(LS_USER) || ''
@@ -510,6 +557,7 @@
 
   function setBusy(busy) {
     [].forEach.call(refs.states.children, function (button) { button.disabled = busy; });
+    [].forEach.call(refs.verdicts.children, function (button) { button.disabled = busy; });
     refs.save.disabled = busy;
     refs.saveToken.disabled = busy;
   }
@@ -521,6 +569,17 @@
       return;
     }
     commit({ status: next }, 'review: ' + name + '（' + code + '）标记为' + STATUS_TEXT[next]);
+  }
+
+  function setVerdict(next) {
+    if (state.busy) return;
+    var entry = entryFor(state.data);
+    var current = (entry && entry.verdict) || '';
+    var value = current === next ? '' : next;
+    commit(
+      { verdict: value },
+      'review: ' + name + '（' + code + '）我的结论：' + (VERDICT_TEXT[value] || '清空')
+    );
   }
 
   function submitComment() {

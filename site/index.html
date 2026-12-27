@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="可追溯、可复算的上市公司基本面研究报告清单。事实、判断与假设分开标注。">
   <title>Deep Equity Research（深度股票研究）｜研究报告清单</title>
-  <link rel="stylesheet" href="styles.css?v=20261227a">
+  <link rel="stylesheet" href="styles.css?v=20261227b">
   <link rel="stylesheet" href="industry.css?v=20261223a">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261227a"></head>
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261227b"></head>
 <body>
   <header class="site-header">
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
@@ -62,6 +62,16 @@
             <button type="button" class="filter-chip" data-review-filter="reviewed" aria-pressed="false">已复盘<span class="filter-count"></span></button>
             <button type="button" class="filter-chip" data-review-filter="read" aria-pressed="false">已看<span class="filter-count"></span></button>
             <button type="button" class="filter-chip" data-review-filter="none" aria-pressed="false">未看<span class="filter-count"></span></button>
+          </div>
+        </div>
+        <div class="filter-bar__row" id="verdict-filter-row" hidden>
+          <p class="filter-bar__label" id="myverdict-filter-label" title="在报告页顶部标一句自己的结论：重点观察／值得观察／看不懂没想法／垃圾股">按我的结论筛选</p>
+          <div class="filter-chips" role="group" aria-labelledby="myverdict-filter-label">
+            <button type="button" class="filter-chip is-active" data-myverdict-filter="all" aria-pressed="true">全部<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-myverdict-filter="focus" aria-pressed="false">重点观察<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-myverdict-filter="watch" aria-pressed="false">值得观察<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-myverdict-filter="unsure" aria-pressed="false">看不懂没想法<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-myverdict-filter="junk" aria-pressed="false">垃圾股<span class="filter-count"></span></button>
           </div>
         </div>
         <div class="filter-bar__row">
@@ -9888,12 +9898,13 @@
   // 三个维度走同一套逻辑：行上的属性、筛选条的 data 属性、地址栏里的一字母键
   var groups = [
     { key: 'review', rowAttr: 'data-review', chipAttr: 'data-review-filter', hashKey: 'r' },
+    { key: 'myverdict', rowAttr: 'data-myverdict', chipAttr: 'data-myverdict-filter', hashKey: 'y' },
     { key: 'industry', rowAttr: 'data-industry', chipAttr: 'data-industry-filter', hashKey: 'i' },
     { key: 'moat', rowAttr: 'data-moat', chipAttr: 'data-moat-filter', hashKey: 'm' },
     { key: 'buffett', rowAttr: 'data-buffett', chipAttr: 'data-buffett-filter', hashKey: 'b' },
     { key: 'verdict', rowAttr: 'data-verdict', chipAttr: 'data-filter', hashKey: 'v' }
   ];
-  var state = { review: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+  var state = { review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
   var letterChips = [];
   var letterChipByKey = {};
 
@@ -10244,7 +10255,7 @@
   groups.forEach(function (group) { byHashKey[group.hashKey] = group; });
   // 地址栏是唯一真源：首次进入和之后改 hash（手输地址、前进后退、从别处点进来）走同一条解析
   function applyHash(raw) {
-    var next = { review: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+    var next = { review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
     var hash = (raw || '').replace('#', '');
     if (hash.indexOf('=') !== -1) {
       hash.split('&').forEach(function (pair) {
@@ -10266,6 +10277,7 @@
       next.verdict = hash;
     }
     state.review = next.review;
+    state.myverdict = next.myverdict;
     state.industry = next.industry;
     state.moat = next.moat;
     state.buffett = next.buffett;
@@ -10344,20 +10356,22 @@
   // 复盘数据由 assets/review-archive.js 取回后回填：行上的 data-review 变了，
   // 档位计数、深链和当前筛选都要按新数据重算一遍。
   window.DERReviewRefresh = function () {
-    var group = null;
-    groups.forEach(function (item) { if (item.key === 'review') group = item; });
-    if (!group) return;
-    group.global = {};
-    rows.forEach(function (row) {
-      var value = row.getAttribute('data-review') || 'unknown';
-      group.global[value] = (group.global[value] || 0) + 1;
+    ['review', 'myverdict'].forEach(function (key) {
+      var group = null;
+      groups.forEach(function (item) { if (item.key === key) group = item; });
+      if (!group) return;
+      group.global = {};
+      rows.forEach(function (row) {
+        var value = row.getAttribute(group.rowAttr) || 'unknown';
+        group.global[value] = (group.global[value] || 0) + 1;
+      });
     });
     applyHash(location.hash);
     apply(false);
   };
 })();
 </script>
-<script src="assets/review-archive.js?v=20261227a" defer></script>
+<script src="assets/review-archive.js?v=20261227b" defer></script>
 <!-- pages-rebuild-20261224 -->
 </body>
 </html>

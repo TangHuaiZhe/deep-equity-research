@@ -8,6 +8,7 @@
   'use strict';
 
   var DATA_URL = 'data/reviews.json';
+  var VERDICT_TEXT = { watch: '值得观察', focus: '重点观察', unsure: '看不懂没想法', junk: '垃圾股' };
 
   var rows = [].slice.call(document.querySelectorAll('.report-row'));
   if (!rows.length) return;
@@ -26,17 +27,25 @@
       row.__derCode = code;
       var entry = code ? companies[code] : null;
       var status = entry && entry.status && entry.status !== 'none' ? entry.status : 'none';
+      var verdict = (entry && entry.verdict) || '';
       row.setAttribute('data-review', status);
+      row.setAttribute('data-myverdict', verdict || 'none');
       counts[status] = (counts[status] || 0) + 1;
 
       var head = row.querySelector('h3');
       if (!head) return;
       var old = row.querySelector('.row-review');
       if (old) old.parentNode.removeChild(old);
-      if (status === 'none' && !(entry && entry.comment)) return;
+      if (status === 'none' && !verdict && !(entry && entry.comment)) return;
 
       var line = document.createElement('p');
       line.className = 'row-review';
+      if (verdict && VERDICT_TEXT[verdict]) {
+        var myVerdict = document.createElement('span');
+        myVerdict.className = 'review-verdict review-verdict--' + verdict;
+        myVerdict.textContent = VERDICT_TEXT[verdict];
+        line.appendChild(myVerdict);
+      }
       if (status !== 'none') {
         var pill = document.createElement('span');
         pill.className = 'review-pill review-pill--' + status;
@@ -52,13 +61,19 @@
       head.parentNode.insertBefore(line, head.nextSibling);
     });
 
-    var filterRow = document.getElementById('review-filter-row');
-    if (filterRow) filterRow.hidden = false;
+    ['review-filter-row', 'verdict-filter-row'].forEach(function (id) {
+      var row = document.getElementById(id);
+      if (row) row.hidden = false;
+    });
     if (typeof window.DERReviewRefresh === 'function') window.DERReviewRefresh();
     document.documentElement.setAttribute('data-review-ready', '1');
   }
 
-  rows.forEach(function (row) { row.__derCode = codeOf(row); row.setAttribute('data-review', 'none'); });
+  rows.forEach(function (row) {
+    row.__derCode = codeOf(row);
+    row.setAttribute('data-review', 'none');
+    row.setAttribute('data-myverdict', 'none');
+  });
   if (typeof window.DERReviewRefresh === 'function') window.DERReviewRefresh();
 
   fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' })

@@ -862,7 +862,7 @@ def _evidence_index(pack: dict) -> str:
 
 # 我的复盘标记：报告页顶部的「未看／已看／已复盘 + 一句话点评」，数据写回仓库
 # site/data/reviews.json（GitHub Contents API，令牌只存读者本机浏览器）。
-REVIEW_SCRIPT = '<script src="../assets/review-report.js?v=20261227a" defer></script>'
+REVIEW_SCRIPT = '<script src="../assets/review-report.js?v=20261227b" defer></script>'
 EVIDENCE_SCRIPT = """<script>
 (function () {
   function open(target) {
