@@ -14,7 +14,15 @@ from research_core import (
     AMOUNT_SCALES, RESEARCH_SCOPE, REQUIRED_TREND_METRICS,
     format_result, governance_screen, load_json, validate_report,
 )
-from valuation import SCENARIOS, VERDICTS, PriceAssessment, amount_scale, assess_price
+from valuation import (
+    SCENARIOS,
+    VERDICTS,
+    PriceAssessment,
+    amount_scale,
+    assess_price,
+    reverse_terminal_cash_flow,
+    sensitivity_grid,
+)
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 # 单篇报告常以单文件形式线下传阅，返回清单使用线上档案的绝对地址，保证离线打开时按钮仍可点。
@@ -548,6 +556,54 @@ def _valuation(assessment: PriceAssessment, pack: dict) -> str:
         f'<th scope="col">权益价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
         f'<p>安全边际采用{SCENARIOS[assessment.benchmark]}情景，要求折价 '
         f'{_percent(assessment.discount)}。{basis}</p>{market_table}{details}'
+    )
+
+
+def _sensitivity_table(pack: dict) -> str:
+    try:
+        grid = sensitivity_grid(pack)
+    except (ValueError, KeyError, TypeError) as error:
+        return f"<p>敏感性表无法由估值模型生成：{escape(str(error))}</p>"
+
+    unit = _billion_label(grid["currency"])
+    growth_headers = [
+        "不适用" if growth is None else _percent(growth)
+        for growth in grid["growths"]
+    ]
+    head = "".join(f"<th scope=\"col\">{escape(label)}</th>" for label in growth_headers)
+    body_rows = []
+    for rate, values in zip(grid["rates"], grid["values"]):
+        cells = "".join(f"<td>{_billions(value)}</td>" for value in values)
+        body_rows.append(
+            f"<tr><th scope=\"row\">折现率 {_percent(rate)}</th>{cells}</tr>"
+        )
+    return (
+        '<div class="table-scroll" tabindex="0"><table><thead><tr>'
+        f'<th scope="col">折现率＼永续增速</th>{head}</tr></thead>'
+        f'<tbody>{"".join(body_rows)}</tbody></table></div>'
+        f'<p class="chart-source">单位：{unit}；由 valuation 同一组现金流、终值参数和权益调整重算。</p>'
+    )
+
+
+def _reverse_dcf(pack: dict, assessment: PriceAssessment) -> str:
+    try:
+        result = reverse_terminal_cash_flow(pack, assessment)
+    except (ValueError, KeyError, TypeError) as error:
+        return f"<p>反向 DCF 暂无法由估值模型生成：{escape(str(error))}</p>"
+
+    unit = _billion_label(result["currency"])
+    target = _billions(result["target_equity"])
+    cash = result["required_next_cash_flow"]
+    if cash <= 0:
+        return (
+            f"<p>反向 DCF：目标权益价值 {target} {unit} 可由显性期现金流现值和权益调整覆盖，"
+            "不需要正的永续终值现金流。</p>"
+        )
+    return (
+        f"<p>反向 DCF：在折现率 {_percent(result['rate'])}、"
+        f"永续增速 {_percent(result['growth'])} 下，目标权益价值 {target} {unit} "
+        f"对应终值后首期自由现金流约 <strong>{_billions(cash)}</strong> {unit}。"
+        "该值由当前市值、显性期现金流和权益桥接反推，不应手工复制百万美元原数。</p>"
     )
 
 
@@ -1112,6 +1168,8 @@ def render_html(markdown: str, pack: dict) -> str:
         RESEARCH_SCOPE: lambda: _scope(pack, assessment),
         "{{financial_summary}}": lambda: _financials(pack),
         "{{valuation_summary}}": lambda: _valuation(assessment, pack),
+        "{{sensitivity_table}}": lambda: _sensitivity_table(pack),
+        "{{reverse_dcf}}": lambda: _reverse_dcf(pack, assessment),
         "{{governance_conclusion}}": lambda: _governance(pack),
         "{{price_conclusion}}": lambda: _price(pack, assessment),
     }

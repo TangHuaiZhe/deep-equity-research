@@ -6,9 +6,20 @@ import re
 import unittest
 
 from test_delivery_contract import delivery_draft, delivery_pack
-from render_report import _discount_details, render_html
+from render_report import (
+    _discount_details,
+    _reverse_dcf,
+    _sensitivity_table,
+    render_html,
+)
 from research_core import validate_fact_pack
-from valuation import DiscountedScenario, PriceAssessment, assess_price
+from valuation import (
+    DiscountedScenario,
+    PriceAssessment,
+    assess_price,
+    reverse_terminal_cash_flow,
+    sensitivity_grid,
+)
 
 PE_PATTERN = re.compile(r"PE（TTM）</dt><dd class=\"kpi-value\">([\d,.]+) 倍")
 
@@ -53,6 +64,31 @@ class ValuationUnitTests(unittest.TestCase):
         pack["valuation"].pop("unit")
         with self.assertRaisesRegex(ValueError, "量级不符"):
             assess_price(pack)
+
+    def test_sensitivity_grid_and_reverse_fcf_use_same_model(self) -> None:
+        pack = delivery_pack()
+        for scenario in pack["valuation"]["scenarios"].values():
+            scenario["terminal"] = {
+                "type": "perpetuity", "growth_rate": 0.02, "next_cash_flow": 88
+            }
+        assessment = assess_price(pack)
+        grid = sensitivity_grid(pack)
+        rate_index = grid["rates"].index(0.10)
+        growth_index = grid["growths"].index(0.02)
+        self.assertAlmostEqual(
+            grid["values"][rate_index][growth_index],
+            assessment.values["base"],
+            places=6,
+        )
+        table_html = _sensitivity_table(pack)
+        self.assertIn("<table>", table_html)
+        self.assertIn("折现率＼永续增速", table_html)
+
+        reverse = reverse_terminal_cash_flow(
+            pack, assessment, target_equity=3000.0, scenario_key="base"
+        )
+        self.assertAlmostEqual(reverse["required_next_cash_flow"], 176.0, places=6)
+        self.assertIn("反向 DCF", _reverse_dcf(pack, assessment))
 
     def test_currency_mismatched_unit_is_rejected(self) -> None:
         pack = _millions_pack()

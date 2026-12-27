@@ -75,6 +75,120 @@ class PriceAssessment:
         return self.values[scenario] / self.market_cap - 1
 
 
+DEFAULT_RATE_DELTAS = (-0.025, -0.01, 0.0, 0.015, 0.03)
+DEFAULT_GROWTH_DELTAS = (-0.01, -0.005, 0.0, 0.005, 0.01)
+
+
+def valuation_scale(pack: dict) -> tuple[dict, str, float]:
+    valuation = _record(pack.get("valuation"), "valuation")
+    currency = _currency(valuation, "估值")
+    return valuation, currency, amount_scale(valuation, currency)
+
+
+def sensitivity_grid(
+    pack: dict,
+    scenario_key: str = "base",
+    rates: list[float] | None = None,
+    growths: list[float] | None = None,
+) -> dict:
+    """用同一组现金流和权益调整重算折现率/永续增速敏感性。
+
+    返回金额已归一为币种基本单位；渲染层再除以 1e8 转成“亿”。
+    """
+    valuation, currency, scale = valuation_scale(pack)
+    scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
+    raw_scenario = _record(scenarios.get(scenario_key), f"valuation.scenarios.{scenario_key}")
+    base_rate = _number(raw_scenario.get("discount_rate"), f"{scenario_key}.discount_rate")
+    terminal = raw_scenario.get("terminal") if isinstance(raw_scenario.get("terminal"), dict) else {}
+    base_growth = terminal.get("growth_rate") if terminal.get("type") == "perpetuity" else None
+
+    rate_values = rates or [base_rate + delta for delta in DEFAULT_RATE_DELTAS]
+    growth_values = growths
+    if growth_values is None and base_growth is not None:
+        growth_values = [base_growth + delta for delta in DEFAULT_GROWTH_DELTAS]
+    if growth_values is None:
+        growth_values = [None]
+
+    rows: list[list[float]] = []
+    for rate in rate_values:
+        rate = _number(rate, "sensitivity.discount_rate")
+        if rate <= -1:
+            raise ValueError("敏感性折现率须高于 −100%")
+        row: list[float] = []
+        for growth in growth_values:
+            variant = dict(raw_scenario)
+            variant["discount_rate"] = rate
+            if growth is not None:
+                growth = _number(growth, "sensitivity.growth_rate")
+                if growth >= rate:
+                    raise ValueError("敏感性永续增速须低于折现率")
+                variant_terminal = dict(terminal)
+                variant_terminal["growth_rate"] = growth
+                variant["terminal"] = variant_terminal
+            result = _scenario_value(
+                variant, f"sensitivity.{scenario_key}", valuation.get("method", "fcff"), scale
+            )
+            row.append(result.equity_value)
+        rows.append(row)
+
+    return {
+        "currency": currency,
+        "unit": valuation.get("unit") or currency,
+        "rates": list(rate_values),
+        "growths": list(growth_values),
+        "values": rows,
+    }
+
+
+def reverse_terminal_cash_flow(
+    pack: dict,
+    assessment: "PriceAssessment | None" = None,
+    *,
+    target_equity: float | None = None,
+    scenario_key: str | None = None,
+) -> dict:
+    """反推目标权益价值对应的终值后首期 FCFF（永续模型）。"""
+    valuation, currency, scale = valuation_scale(pack)
+    if assessment is None:
+        assessment = assess_price(pack)
+    key = scenario_key or assessment.benchmark or "base"
+    if key not in assessment.scenarios:
+        raise ValueError(f"反向 DCF 缺少情景：{key}")
+
+    raw_scenario = _record(
+        _record(valuation.get("scenarios"), "valuation.scenarios").get(key),
+        f"valuation.scenarios.{key}",
+    )
+    terminal = raw_scenario.get("terminal")
+    if not isinstance(terminal, dict) or terminal.get("type") != "perpetuity":
+        raise ValueError("反向终值现金流仅支持永续增长模型")
+
+    rate = _number(raw_scenario.get("discount_rate"), f"{key}.discount_rate")
+    growth = _number(terminal.get("growth_rate"), f"{key}.terminal.growth_rate")
+    result = assessment.scenarios[key]
+    target = assessment.market_cap if target_equity is None else target_equity
+    target = _number(target, "target_equity")
+
+    adjustments_sum = result.equity_value - result.operating_present_value
+    explicit_present_value = result.operating_present_value - result.terminal_present_value
+    required_terminal_pv = target - explicit_present_value - adjustments_sum
+    if result.terminal_value <= 0 or result.terminal_present_value <= 0:
+        raise ValueError("原模型终值为非正，无法反推折现因子")
+    discount_factor = result.terminal_present_value / result.terminal_value
+    required_terminal_value = required_terminal_pv / discount_factor
+    required_next_cash_flow = required_terminal_value * (rate - growth)
+
+    return {
+        "currency": currency,
+        "unit": valuation.get("unit") or currency,
+        "scenario": key,
+        "target_equity": target,
+        "required_next_cash_flow": required_next_cash_flow,
+        "rate": rate,
+        "growth": growth,
+    }
+
+
 def finite_number(value: Any) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
