@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="可追溯、可复算的上市公司基本面研究报告清单。事实、判断与假设分开标注。">
   <title>Deep Equity Research（深度股票研究）｜研究报告清单</title>
-  <link rel="stylesheet" href="styles.css?v=20261227b">
+  <link rel="stylesheet" href="styles.css?v=20261227-owner">
   <link rel="stylesheet" href="industry.css?v=20261223a">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261227b"></head>
 <body>
@@ -51,6 +51,15 @@
           </div>
           <button type="button" class="filter-clear" id="report-search-clear" hidden>清空搜索</button>
         </div>
+        <div class="filter-bar__row" id="market-filter-row">
+          <p class="filter-bar__label" id="market-filter-label">按市场筛选</p>
+          <div class="filter-chips filter-chips--market" role="group" aria-labelledby="market-filter-label">
+            <button type="button" class="filter-chip is-active" data-market-filter="all" aria-pressed="true">全部市场<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-market-filter="a" aria-pressed="false">A 股<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-market-filter="hk" aria-pressed="false">港股<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-market-filter="us" aria-pressed="false">美股<span class="filter-count"></span></button>
+          </div>
+        </div>
         <div class="filter-bar__row" id="letter-filter-row" hidden>
           <p class="filter-bar__label" id="letter-filter-label">按首字母筛选</p>
           <div class="filter-chips filter-chips--letter" id="letter-filter" role="group" aria-labelledby="letter-filter-label"></div>
@@ -74,6 +83,13 @@
             <button type="button" class="filter-chip" data-myverdict-filter="junk" aria-pressed="false">垃圾股<span class="filter-count"></span></button>
           </div>
         </div>
+        <form class="filter-bar__row review-auth-row" id="review-auth-row" hidden>
+          <p class="filter-bar__label" id="review-auth-label">个人筛选解锁</p>
+          <input class="review-auth-input" id="review-token-input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴所有者 GitHub token" aria-labelledby="review-auth-label">
+          <button class="filter-chip is-active" id="review-token-save" type="submit">验证并解锁</button>
+          <button class="filter-clear" id="review-token-cancel" type="button" hidden>取消</button>
+          <p class="filter-status review-auth-msg" id="review-auth-msg" role="status" aria-live="polite"></p>
+        </form>
         <div class="filter-bar__row">
           <p class="filter-bar__label" id="industry-filter-label">按行业筛选</p>
           <div class="filter-chips filter-chips--industry" role="group" aria-labelledby="industry-filter-label">
@@ -129,14 +145,58 @@
         <details class="filter-explainer">
           <summary>搜索与结论口径说明</summary>
           <p class="filter-hint">支持中文名、证券代码（600519／600519.SH）、拼音全拼（maotai）与首字母（gzmt）；按 / 键直接跳到搜索框。</p>
-          <p class="filter-note">行业、护城河、巴菲特体检、结论四个筛选条各自独立，可以叠加：先选行业，再按护城河档位与巴菲特五维分数缩小范围，最后用结论看价。行业按公司主营归类；护城河取报告第二章的定档结论（没有／比较窄／中等／宽阔），是按定价权与资本成本对超额回报实算出来的档位，不是毛利率或品牌这类形容词；巴菲特体检分数取报告第七章的五维总分（100 分制），分成 80 以上／70–79／55–69／55 以下与「无体检」几档，卡片末尾标出具体分数；分数只用于横向比较，不替代四关闸门和投资结论——价格关不过的高分公司仍可能写成「不考虑」或「好公司，等价格」；结论先过三检：生意质量初筛（五年平均 ROIC 对资本成本、五年累计自由现金流率、净现比与一美元检验）→ 价格（基准情景权益价值、按安全边际门槛算出的最高观察市值）→ 治理（近五年已执行的内部人主动交易）。现价低于最高观察市值＝值得研究；低于基准价值但未到门槛＝观察中（等待更好价格）；高于基准价值＝不考虑（缺乏吸引力）；已核实的内部人主动交易只有减持、无增持＝不考虑（治理否决，与价格无关）。每张卡片的「结论依据」写出三检结果、起决定作用的那一条与对应数字。</p>
+          <p class="filter-note">行业、护城河、巴菲特体检、结论四个筛选条各自独立，可以叠加：先选行业，再按护城河档位与巴菲特五维分数缩小范围，最后用结论看价。行业按公司主营归类；护城河取报告第二章的定档结论（没有／比较窄／中等／宽阔），是按定价权与资本成本对超额回报实算出来的档位，不是毛利率或品牌这类形容词；巴菲特体检分数取报告第七章的五维总分（100 分制），分成 80 以上／70–79／55–69／55 以下与「无体检」几档，卡片末尾标出具体分数；分数只用于横向比较，不替代四关闸门和投资结论——价格关不过的高分公司仍可能写成「不考虑」或「好公司，等价格」；结论先过三检：生意质量初筛（五年平均 ROIC 对资本成本、五年累计自由现金流率、净现比与一美元检验）→ 价格（基准情景权益价值、按安全边际门槛算出的最高观察市值）→ 治理（近五年已执行的内部人主动交易）。现价低于最高观察市值＝值得研究；低于基准价值但未到门槛＝观察中（等待更好价格）；高于基准价值＝不考虑（缺乏吸引力）；已核实的内部人主动交易只有减持、无增持＝不考虑（治理否决，与价格无关）。每张卡片的「结论依据」写出三检结果、起决定作用的那一条与对应数字。A+H 两地上市公司会同时出现在 A 股和港股筛选结果中。</p>
         </details>
       </div>
 
     <section aria-labelledby="reports-title">
       <h2 id="reports-title" class="visually-hidden">研究报告清单</h2>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="36">
+        <div class="row-main">
+          <p class="row-tags">A股 · 军工电子 · 时间频率 · 原子钟 · 晶体器件 · 北斗 · 星网卫星互联网</p>
+          <h3><a href="reports/tianao-dianzi-002935-20261227.html">天奥电子（002935）深度研究</a></h3>
+          <p class="row-meta">护城河 比较窄 · 研究日 2026-12-27 · 财报截至 2026-09-30 · 币种人民币（CNY）· 行情 2026-12-25 收盘 · 第 225 期</p>
+          <p class="row-summary basis-result"><span class="basis-tag">价格溢价</span>不考虑（价格溢价 + 董监高仅减持）：概率加权权益价值 14.90 亿元、基准 13.73 亿元，均远低于当前总市值 61.04 亿元，期望回报 −75.6%，30% 安全边际要求的最高观察市值只有 9.61 亿元。生意本身不差——国内主要原子钟批量生产企业、军用晶体器件与时间同步产品主要供应商，主持参与铯原子钟与驯服时频国标国军标，无有息负债、无商誉、经营干净；但定价机制决定了它赚不到超额利润：五年毛利率从 29.4% 降到 22.3%，ROIC 5.8% 低于资本成本，增量资本回报 −38.6%。现金流是更硬的证据：2026 前三季营收 −8.88%、归母净利 −27.69%、经营现金流 −1.18 亿元，应收账款 9.51 亿元加存货 9.26 亿元合计占总资产 68.4%，相当于近两年收入。估值上，现价对应 TTM 市盈率 100.7 倍，隐含稳态自由现金流 4.17 亿元、对应收入 52.9 亿元，是当前规模的 5.9 倍；星网与资产注入是真实的期权，但期权不该按已实现定价。治理侧同向：控股股东兼最大客户、董监高只有减持。两条独立证据指向同一结论。</p>
+        </div>
+        <div class="row-side">
+          <span class="verdict verdict--avoid">不考虑</span>
+          <a class="row-link" href="reports/tianao-dianzi-002935-20261227.html">报告全文 <span aria-hidden="true">→</span></a>
+        </div>
+        <details class="row-detail">
+          <summary>结论依据与关键数据</summary>
+          <div class="row-basis" data-rule="price-premium">
+            <p class="basis-price">FCFF 五年显式期（2027–2031）+ 永续：悲观（30%）2027 年收入 −8%、2028 年持平、其后 +3%，营业利润率 5.5%、WACC 10.5%、永续 2.0% → 权益 7.81 亿元；基准（45%）收入 +5%/+8%/+8%/+7%/+6%、营业利润率升至 8.5%、WACC 9.5%、永续 2.5% → 13.73 亿元（每股 3.26 元）；乐观（25%）+15%/+15%/+12%/+10%/+8%、营业利润率 12.5% → 25.51 亿元（每股 6.05 元）。概率加权 14.90 亿元，较总市值 61.04 亿元低 75.6%，期望回报 −75.6%；30% 安全边际下的最高观察市值 9.61 亿元（约每股 2.28 元）。反向求解：现价要求稳态自由现金流 4.17 亿元、对应收入约 52.9 亿元（当前 9 亿元的 5.9 倍，五年复合 42.5%）。敏感性：WACC 8.5%→15.61 亿元、10.5%→12.32 亿元；永续 1.5%→12.64 亿元、3.5%→15.19 亿元；营运资本占增量收入 20%→13.27 亿元；资本开支占收入 3.5%→11.68 亿元。owner earnings：2026E 约 2,900 万元（净利 2,500 + 折旧摊销 2,400 − 资本开支 2,000），按 9.5% 折现、2.5% 永续 → 4.25 亿元。折现率以美国 10 年期国债 5.04%（2026-12）与中国 10 年期国债 1.8% 取高者为机会成本下限，再加股权风险与小盘/治理溢价。</p>
+            <p class="basis-aux"><span class="basis-tag">生意质量</span>护城河「比较窄」：机制门过一条半——军工资质与型号准入构成转换成本（通过），但军品审价按成本加成核定、客户可转向 203 所与 13 所等兄弟单位（不通过），定价权缺失。定价权检验：提价 10% 在军品审价下不成立，民品北斗手表仅 0.16 亿元收入、无品牌溢价。资本回报：ROIC 2021–2025 年 11.8%/15.8%/7.9%/5.8%/5.8%，五年均值 9.4%，低于 9.5% 的资本成本；增量口径 ΔNOPAT −5,230 万元 ÷ Δ投入资本 1.35 亿元 = −38.6%，越投越不赚钱。业务结构：频率系列 5.95 亿元（60.7%，毛利率 26.8%）、时间同步 3.70 亿元（37.7%，毛利率仅 15.1%）、北斗应用 0.16 亿元（1.6%）；毛利率由 2021 年 29.4% 降至 2025 年 22.3%。<span class="basis-tag">治理筛选</span>【国有控股】中国电子科技集团公司第十研究所持股 40.70%、中电科投资控股 1.61%，合计 42.31%，向上穿透至中国电子科技集团有限公司（中央企业，国务院国资委履行出资人职责）。控股股东同时是最大客户：2025 年对中国电科销售 5.75 亿元、占营业收入 58.71%，前五名客户合计 73.62%，关联采购占 11.08%——关联交易定价机制未披露，涉及真实盈利能力的结论暂停。董事会 9 人，董事长赵晓虎、总经理刘江、董秘冯乐；审计机构天健，2025 年报与内控均标准无保留。分红：2025 年每 10 股派 0.50 元、合计 2,109 万元、派息率 32.5%、股息率约 0.35%；2021–2024 年连续转增，股本由 2.08 亿股增至 4.27 亿股。内部人双向全量核验（2021-01 至 2026-12）：全部为卖出，无任何增持；副总经理刘类骥 2026 年 6–8 月连续五笔合计 55.53 万股（另 2022-11 一笔 5,000 股），陈静、叶静、尹湘艳、陈斌 2021–2022 年小额减持。</p>
+          </div>
+
+          <dl class="row-facts">
+            <div>
+              <dt>历史行情坐标</dt>
+              <dd>收盘价 14.47 元（2026-12-25，−3.34%）· 总市值 61.04 亿元（4.218 亿股）· 护城河：比较窄（方向：持平偏降，受军品审价与集团内结算压制）· PE(TTM) 100.7 · PB 3.8 · ROE 4.0%（2025）· 毛利率 22.3%（2025）/20.9%（2026 前三季）· 资产负债率 46.9%（2025）/41.3%（2026-09-30）· 52 周 27.70–11.81 元 · 股息率约 0.35% · 有息负债 0、商誉 0 · 【国有控股：国务院国资委 → 中国电子科技集团有限公司 → 第十研究所 40.70% + 中电科投资 1.61%】</dd>
+            </div>
+          </dl>
+
+          <p class="row-judgment"><strong>判断：</strong>2021–2025 营业收入 10.43/12.11/11.09/9.64/9.80 亿元；毛利率 29.4%/28.2%/27.5%/23.8%/22.3%；营业利润 1.25/1.17/0.93/0.68/0.71 亿元；归母净利 1.18/1.13/0.87/0.64/0.65 亿元；经营现金流 1.09/2.21/−2.33/0.99/0.59 亿元；资本开支 0.86/0.27/0.58/0.23/0.17 亿元；ROE 8.4%/7.5%/5.6%/4.0%/4.0%；资产负债率 29.4%/41.7%/39.5%/44.6%/46.9%。2026 前三季：营收 4.88 亿元（−8.88%）、Q3 单季 1.86 亿元（−14.87%）、归母净利 1,101 万元（−27.69%）、Q3 单季 176 万元（−74.52%）、扣非 974 万元（+6.01%）、经营现金流 −1.18 亿元、加权 ROE 0.68%、EPS 0.0261 元。2026-09-30：货币资金 3.16 亿元、应收 9.51 亿元、存货 9.26 亿元、总资产 27.44 亿元、总负债 11.33 亿元、归母权益 16.11 亿元。2025 年主营：频率系列 5.95 亿元（60.7%，毛利率 26.8%）、时间同步 3.70 亿元（37.7%，15.1%）、北斗应用 0.16 亿元（1.6%，20.5%）。研发费用 6,363 万元（占收入 6.5%）、研发人员 280 人（50.27%）、员工 557 人。</p>
+
+          <div class="row-assumption">
+            <p><strong>估值假设：</strong>FCFF 五年显式期（2027–2031，基准日 2026-12-27）+ 永续：2026E 收入 9.00 亿元、税率 12%、D&amp;A 占收入 2.6%、资本开支 2.2%、增量营运资本占增量收入 15%；净现金 3.16 亿元（有息负债 0）；股本 4.218 亿股。悲观（30%）权益 7.81 亿元、基准（45%）13.73 亿元、乐观（25%）25.51 亿元，加权 14.90 亿元（期望回报 −75.6%），30% 安全边际下最高观察市值 9.61 亿元（每股 2.28 元）。终值占基准企业价值 77.3%。反向：现价要求稳态自由现金流 4.17 亿元或收入 52.9 亿元。</p>
+            <ul class="scenarios">
+              <li>悲观（30%）：军品审价下调叠加星网订单落空，2027 年收入 −8%、2028 年持平、其后 +3%，营业利润率 5.5%，WACC 10.5%、永续 2.0%，权益 7.81 亿元（较市值 −87.2%）</li>
+              <li>基准（45%）：收入 +5%/+8%/+8%/+7%/+6%，营业利润率由 5.5% 升至 8.5%，WACC 9.5%、永续 2.5%，权益 13.73 亿元（−77.5%）</li>
+              <li>乐观（25%）：星网配套放量 + 弹载电源批产，收入 +15%/+15%/+12%/+10%/+8%、营业利润率 12.5%，权益 25.51 亿元（−58.2%）</li>
+              <li>反向求解：现价要求稳态自由现金流 4.17 亿元、对应收入 52.9 亿元，为当前规模的 5.9 倍（五年复合 42.5%）</li>
+            </ul>
+          </div>
+
+          <div class="row-checks">
+            <p><strong>证伪条件（摘）：</strong>2026 年报应收账款继续上升且经营现金流仍为负；星网配套收入始终未在定期报告单列；军品审价下调导致频率系列毛利率跌破 20%；时间同步业务毛利率长期低于 15% 且收入占比上升；控股股东减持计划实施；连续两年 ROIC 低于 6% 而无重组动作；研发人员继续流失（280 人以下）。</p>
+            <p><strong>未核验项（摘）：</strong>对中国电科 58.71% 关联销售的定价机制未披露，真实盈利能力与毛利率是否被集团内部结算影响无法外部验证，相关判断暂停。星网（低轨卫星互联网）配套的订单规模、单价与确认节奏未单列，2025 年仅描述“射频组件配套星网低轨卫星”“中标星网地面系统铯原子钟”，无法量化。军品审价调整方向不可预测。2021–2025 年扣非净利润未在结构化接口逐年给出，本报告以归母净利润登记并注明缺口。A 股卖方一致预期在本环境无可核验聚合源，机构预测按缺口登记，估值只用公司披露与自建模型。</p>
+          </div>
+        </details>
+      </article>
+
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="us" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">美股 · 电子与通信 · 国防电子 · 海军电力推进 · 反无人机与短程防空 · AI 任务软件</p>
           <h3><a href="reports/leonardo-drs-drs-20261227.html">Leonardo DRS（DRS）深度研究</a></h3>
@@ -180,7 +240,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="us" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">美股 · 电子与通信 · 公共安全专网通信 · P25 数字对讲机 · 微型价值股</p>
           <h3><a href="reports/bk-technologies-bkti-20261227.html">BK Technologies（BKTI.A）深度研究</a></h3>
@@ -224,7 +284,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="41">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-markets="us" data-buffett="low" data-buffett-score="41">
         <div class="row-main">
           <p class="row-tags">美股 · 医药与医疗 · 补体 C1q 通路 · 吉兰-巴雷综合征 · 地图样萎缩 · 罕见病生物科技</p>
           <h3><a href="reports/annexon-annx-20261227.html">Annexon（ANNX.O）深度研究</a></h3>
@@ -268,7 +328,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="56">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="56">
         <div class="row-main">
           <p class="row-tags">A 股 · 电子元器件 · 军工电子 · 钽电容 · 家族控股</p>
           <h3><a href="reports/hongdadianzi-300726-20261227.html">宏达电子（300726.SZ）深度研究</a></h3>
@@ -312,7 +372,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="41">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="us" data-buffett="low" data-buffett-score="41">
         <div class="row-main">
           <p class="row-tags">美股 · 互联网与软件 · CDN 与边缘计算 · 零信任安全 · AI 推理 · SASE</p>
           <h3><a href="reports/cloudflare-net-20261227.html">Cloudflare（NET.N）深度研究</a></h3>
@@ -356,7 +416,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="43">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="43">
         <div class="row-main">
           <p class="row-tags">A 股 · 物流与运输 · 内贸集装箱班轮 · 港口航运 · 浙江国资</p>
           <h3><a href="reports/ningboyuanyang-601022-20261227.html">宁波远洋（601022.SH）深度研究</a></h3>
@@ -400,7 +460,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-markets="us" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">美股 · 医药与医疗 · 脊柱植入物 · 手术机器人 · 脊髓电刺激 · 骨科器械</p>
           <h3><a href="reports/globus-medical-gmed-20261227.html">环球医疗 Globus Medical（GMED.N）深度研究</a></h3>
@@ -444,7 +504,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="35">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="35">
         <div class="row-main">
           <p class="row-tags">A股 · 能源与材料 · 改性塑料 · 磷酸铁锂储能 · 钠离子电池 · 车用材料</p>
           <h3><a href="reports/pulite-002324-20261227.html">普利特（002324.SZ）深度研究</a></h3>
@@ -488,7 +548,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="medium" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="medium" data-markets="us" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">美股 · 电子与通信 · 光纤光缆 · AI 数据中心 · 显示玻璃 · 特殊材料</p>
           <h3><a href="reports/corning-glw-20261227.html">康宁 Corning（GLW.N）深度研究</a></h3>
@@ -532,7 +592,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="us" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">美股 · 医药与医疗 · 生物科技 · 神经科学 · 罕见病 · 补体抑制剂</p>
           <h3><a href="reports/biogen-biib-20261227.html">渤健 Biogen（BIIB.O）深度研究</a></h3>
@@ -576,7 +636,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="41">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="41">
         <div class="row-main">
           <p class="row-tags">A 股 · 电力与公用事业 · 区域配电网 · 综合能源 · 水电</p>
           <h3><a href="reports/sanxiasuili-600116-20261227.html">三峡水利（600116.SH）深度研究</a></h3>
@@ -620,7 +680,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 汽车零部件 · 汽车内外饰 · 油气射孔装备</p>
           <h3><a href="reports/hangtianzhizao-300446-20261227.html">航天智造（300446.SZ）深度研究</a></h3>
@@ -664,7 +724,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="33">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="33">
         <div class="row-main">
           <p class="row-tags">A 股 · 铜加工 · 锂电铜箔 · AI 铜基材料</p>
           <h3><a href="reports/hailliangcailiao-002203-20261227.html">海亮材料（002203.SZ）深度研究</a></h3>
@@ -708,7 +768,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 通用设备 · 数控机床与工业母机 · 周期成长</p>
           <h3><a href="reports/haitianjinggong-601882-20261226.html">海天精工（601882.SH）深度研究</a></h3>
@@ -753,7 +813,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="medium" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="medium" data-markets="a" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">A 股 · 机械设备 · 建筑陶瓷机械＋非洲建材＋锂电材料 · 一带一路</p>
           <h3><a href="reports/kedazhizao-600499-20261226.html">科达制造（600499.SH）深度研究</a></h3>
@@ -799,7 +859,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 光模块 · 通信设备 · 外资控制</p>
           <h3><a href="reports/jianqiao-keji-603083-20261226.html">剑桥科技（603083.SH）深度研究</a></h3>
@@ -844,7 +904,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 航运 · 特种船 · 国有控股</p>
           <h3><a href="reports/zhongyuanhaite-600428-20261223.html">中远海特（600428.SH）深度研究</a></h3>
@@ -889,7 +949,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 血液制品 · 生物制品 · 国有控股</p>
           <h3><a href="reports/tiantan-shengwu-600161-20261226.html">天坛生物（600161.SH）深度研究</a></h3>
@@ -934,7 +994,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="47">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="47">
         <div class="row-main">
           <p class="row-tags">A 股 · 生物制品 · 重组蛋白试剂 · 生命科学上游</p>
           <h3><a href="reports/baipusaisi-301080-20261226.html">百普赛斯（301080.SZ）深度研究</a></h3>
@@ -979,7 +1039,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-buffett="fair" data-buffett-score="64">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="64">
         <div class="row-main">
           <p class="row-tags">A 股 · 医药生物 · 麻醉与精神类药品 · CNS</p>
           <h3><a href="reports/enhuayaoye-002262-20261226.html">恩华药业（002262.SZ）深度研究</a></h3>
@@ -1024,7 +1084,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="49">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="49">
         <div class="row-main">
           <p class="row-tags">A 股 · 科创板 · 医学影像设备 · 国产替代 · 高端医疗装备</p>
           <h3><a href="reports/united-imaging-688271-20261227.html">联影医疗（688271.SH）深度研究</a></h3>
@@ -1069,7 +1129,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-buffett="good" data-buffett-score="71">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="good" data-buffett-score="71">
         <div class="row-main">
           <p class="row-tags">A 股 · 科创板 · 创新药 · 长效干扰素 · 乙肝临床治愈 · 生物制品</p>
           <h3><a href="reports/tebao-bio-688278-20261227.html">特宝生物（688278.SH）深度研究</a></h3>
@@ -1114,7 +1174,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="48">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="48">
         <div class="row-main">
           <p class="row-tags">A 股 · 深市主板 · 血液制品 · 流感疫苗 · 集采与增值税重塑</p>
           <h3><a href="reports/hualan-bio-002007-20261227.html">华兰生物（002007.SZ）深度研究</a></h3>
@@ -1159,7 +1219,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 调味品 · 酱油 · 餐饮渠道</p>
           <h3><a href="reports/haitian-603288-20261221.html">海天味业（603288.SH）深度研究</a></h3>
@@ -1197,7 +1257,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="59">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="59">
         <div class="row-main">
           <p class="row-tags">A 股 · 磷复肥 · 磷化工一体化 · 新型复合肥</p>
           <h3><a href="reports/xinyangfeng-000902-20261227.html">新洋丰（000902.SZ）深度研究</a></h3>
@@ -1241,7 +1301,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="42">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="42">
         <div class="row-main">
           <p class="row-tags">A 股 · 玻璃纤维 · AI 电子布 · 风电叶片</p>
           <h3><a href="reports/zhongcaikeji-002080-20261227.html">中材科技（002080.SZ）深度研究</a></h3>
@@ -1285,7 +1345,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="49">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="49">
         <div class="row-main">
           <p class="row-tags">A 股 · 配电网设备 · 国家电网 · 一二次融合</p>
           <h3><a href="reports/haochuang-ruitong-301668-20261226.html">昊创瑞通（301668.SZ）深度研究</a></h3>
@@ -1330,7 +1390,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 轨交装备 · 车辆内装 · 周期制造</p>
           <h3><a href="reports/jinchuang-603680-20261227.html">今创集团（603680.SH）深度研究</a></h3>
@@ -1375,7 +1435,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 粉末冶金 · 折叠屏铰链 · 软磁材料</p>
           <h3><a href="reports/dongmu-600114-20261226.html">东睦股份（600114.SH）深度研究</a></h3>
@@ -1420,7 +1480,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">A 股 · 发电设备 · 核电 · 煤电 · 燃气轮机</p>
           <h3><a href="reports/dongfang-electric-600875-20261227.html">东方电气（600875.SH）深度研究</a></h3>
@@ -1465,7 +1525,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="manufacturing" data-moat="medium" data-buffett="fair" data-buffett-score="59">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="manufacturing" data-moat="medium" data-markets="a,hk" data-buffett="fair" data-buffett-score="59">
         <div class="row-main">
           <p class="row-tags">A+H · 轨交装备 · 功率半导体 · 央企</p>
           <h3><a href="reports/shidai-dianqi-688187-20261226.html">时代电气（688187.SH / 3898.HK）深度研究</a></h3>
@@ -1510,7 +1570,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="47">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="47">
         <div class="row-main">
           <p class="row-tags">A 股 · 稀土永磁 · 钕铁硼 · 人形机器人 · 汽车零部件</p>
           <h3><a href="reports/zhenghai-magnet-300224-20261227.html">正海磁材（300224.SZ）深度研究</a></h3>
@@ -1555,7 +1615,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 港口航运 · 集装箱码头 · 资产重组</p>
           <h3><a href="reports/xiamen-port-000905-20261227.html">厦门港务（000905.SZ）深度研究</a></h3>
@@ -1600,7 +1660,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 基础化工 · 维生素与蛋氨酸 · 周期成长</p>
           <h3><a href="reports/xinhecheng-002001-20261226.html">新和成（002001.SZ）深度研究</a></h3>
@@ -1645,7 +1705,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-buffett="low" data-buffett-score="34">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="34">
         <div class="row-main">
           <p class="row-tags">A 股 · 新能源与电池 · 锂电正极 · 三元与铁锂 · 国务院国资委</p>
           <h3><a href="reports/minmetals-newenergy-688779-20261226.html">五矿新能（688779.SH）深度研究</a></h3>
@@ -1692,7 +1752,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="61">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="61">
         <div class="row-main">
           <p class="row-tags">A 股 · 食品饮料 · 酵母与 YE · 全球第二 · 宜昌市国资委</p>
           <h3><a href="reports/angelyeast-600298-20261226.html">安琪酵母（600298.SH）深度研究</a></h3>
@@ -1739,7 +1799,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="47">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="47">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体 · 功率器件 · 8 英寸 IDM · 民营家族</p>
           <h3><a href="reports/jiejie-micro-300623-20261226.html">捷捷微电（300623.SZ）深度研究</a></h3>
@@ -1786,7 +1846,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="55">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="55">
         <div class="row-main">
           <p class="row-tags">A 股 · 基础化工 · 煤化工 · 央国企</p>
           <h3><a href="reports/luxi-chemical-000830-20261226.html">鲁西化工（000830.SZ）深度研究</a></h3>
@@ -1833,7 +1893,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="63">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="63">
         <div class="row-main">
           <p class="row-tags">A 股 · 广告传媒 · 并购重组</p>
           <h3><a href="reports/focus-media-002027-20261226.html">分众传媒（002027.SZ）深度研究</a></h3>
@@ -1878,7 +1938,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="none" data-buffett="low" data-buffett-score="38">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="38">
         <div class="row-main">
           <p class="row-tags">A 股 · 品牌医药运营 · 补钙（迪巧） · 泌特断约 · 创新药械转型</p>
           <h3><a href="reports/baiyang-pharma-301015-20261226.html">百洋制药（301015.SZ）深度研究</a></h3>
@@ -1923,7 +1983,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="none" data-buffett="low" data-buffett-score="31">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="31">
         <div class="row-main">
           <p class="row-tags">A 股 · 输配电设备 · 特高压 · 电网设备 · 国有控股</p>
           <h3><a href="reports/baobian-electric-600550-20261226.html">保变电气（600550.SH）深度研究</a></h3>
@@ -1968,7 +2028,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="64">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="64">
         <div class="row-main">
           <p class="row-tags">A 股 · 食品饮料 · 啤酒</p>
           <h3><a href="reports/yanjing-000729-20261226.html">燕京啤酒（000729.SZ）深度研究</a></h3>
@@ -2013,7 +2073,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-buffett="low" data-buffett-score="36">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="36">
         <div class="row-main">
           <p class="row-tags">A 股 · 电子与通信 · 电视与交互显示 ODM</p>
           <h3><a href="reports/kangguan-001308-20261226.html">康冠科技（001308.SZ）深度研究</a></h3>
@@ -2058,7 +2118,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="49">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="49">
         <div class="row-main">
           <p class="row-tags">A 股 · 通用设备 · 注塑机与压铸机</p>
           <h3><a href="reports/yizhimi-300415-20261226.html">伊之密（300415.SZ）深度研究</a></h3>
@@ -2103,7 +2163,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 压缩机 · 真空泵 · 台资家族控股</p>
           <h3><a href="reports/hanzhongjingji-002158-20261226.html">汉钟精机（002158.SZ）深度研究</a></h3>
@@ -2149,7 +2209,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 汽车零部件 · 机器人零部件 · 家族控股</p>
           <h3><a href="reports/zhongdigufen-000887-20261226.html">中鼎股份（000887.SZ）深度研究</a></h3>
@@ -2195,7 +2255,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 碳纤维 · 军工新材料 · 民营控股</p>
           <h3><a href="reports/guangweifucai-300699-20261226.html">光威复材（300699.SZ）深度研究</a></h3>
@@ -2241,7 +2301,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-buffett="low" data-buffett-score="34">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="34">
         <div class="row-main">
           <p class="row-tags">A 股 · IT 分销 · 算力服务器 · 民营控股</p>
           <h3><a href="reports/shenzhoushuma-000034-20261226.html">神州数码（000034.SZ）深度研究</a></h3>
@@ -2285,7 +2345,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="46">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="46">
         <div class="row-main">
           <p class="row-tags">A 股 · 白酒 · 次高端 · 国有控股</p>
           <h3><a href="reports/yanghegufen-002304-20261225.html">洋河股份（002304.SZ）深度研究</a></h3>
@@ -2329,7 +2389,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 油服工程 · 海洋油气 · 央企控股 · 关联交易</p>
           <h3><a href="reports/haiyoufazhan-600968-20261225.html">海油发展（600968.SH）深度研究</a></h3>
@@ -2373,7 +2433,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · 高端装备 · 石化后处理 · 工业服务 · 电石机器人</p>
           <h3><a href="reports/boshi-gufen-002698-20261225.html">博实股份（002698.SZ）深度研究</a></h3>
@@ -2418,7 +2478,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="56">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="56">
         <div class="row-main">
           <p class="row-tags">A 股 · 继电器 · 电子元件 · 民营控股</p>
           <h3><a href="reports/hongfa-gufen-600885-20261225.html">宏发股份（600885.SH）深度研究</a></h3>
@@ -2462,7 +2522,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 玻璃玻纤 · 电子布 · 央企</p>
           <h3><a href="reports/zhongguo-jushi-600176-20261225.html">中国巨石（600176.SH）深度研究</a></h3>
@@ -2506,7 +2566,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 煤化工 · 尿素 · 醋酸 · 国有控股</p>
           <h3><a href="reports/hualu-hengsheng-600426-20261225.html">华鲁恒升（600426.SH）深度研究</a></h3>
@@ -2550,7 +2610,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="38">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="38">
         <div class="row-main">
           <p class="row-tags">A 股 · 电力与公用事业 · 火电水电 · 央企</p>
           <h3><a href="reports/guodian-dianli-600795-20261225.html">国电电力（600795.SH）深度研究</a></h3>
@@ -2588,7 +2648,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="64">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="64">
         <div class="row-main">
           <p class="row-tags">A 股 · 高端服饰 · 高尔夫风格 · 多品牌</p>
           <h3><a href="reports/biyinlefen-002832-20261225.html">比音勒芬（002832.SZ）深度研究</a></h3>
@@ -2631,7 +2691,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="54">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="54">
         <div class="row-main">
           <p class="row-tags">A 股 · 网络安全 · 云计算 · 超融合</p>
           <h3><a href="reports/sangfor-300454-20261225.html">深信服（300454.SZ）深度研究</a></h3>
@@ -2674,7 +2734,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="40">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="40">
         <div class="row-main">
           <p class="row-tags">A 股 · 稀土永磁 · 配额制 · 轻稀土龙头 · 国有控股</p>
           <h3><a href="reports/beifang-xitu-600111-20261225.html">北方稀土（600111.SH）深度研究</a></h3>
@@ -2718,7 +2778,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="46">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="46">
         <div class="row-main">
           <p class="row-tags">A 股 · 民爆 · 新疆煤化工 · 国企整合</p>
           <h3><a href="reports/xuefeng-keji-603227-20261225.html">雪峰科技（603227.SH）深度研究</a></h3>
@@ -2762,7 +2822,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="28">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="28">
         <div class="row-main">
           <p class="row-tags">A 股 · 工业气体 · 电子特气 · 炼厂尾气</p>
           <h3><a href="reports/kai-mei-te-qi-002549-20261225.html">凯美特气（002549.SZ）深度研究</a></h3>
@@ -2807,7 +2867,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 煤电铝 · 电解铝 · 央企</p>
           <h3><a href="reports/dian-tou-neng-yuan-002128-20261225.html">电投能源（002128.SZ）深度研究</a></h3>
@@ -2853,7 +2913,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="36">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="36">
         <div class="row-main">
           <p class="row-tags">A 股 · 特高压 · 电网设备 · 央企</p>
           <h3><a href="reports/china-xd-601179-20261225.html">中国西电（601179.SH）深度研究</a></h3>
@@ -2899,7 +2959,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="43">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="43">
         <div class="row-main">
           <p class="row-tags">A 股 · 深交所主板 · 钾肥 · 老挝资源</p>
           <h3><a href="reports/yajia-guoji-000893-20261225.html">亚钾国际（000893.SZ）深度研究</a></h3>
@@ -2943,7 +3003,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="35">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="35">
         <div class="row-main">
           <p class="row-tags">A 股 · 算力租赁 · 智算中心 · 服务器 ODM</p>
           <h3><a href="reports/zhiwei-001339-20261225.html">智微智能（001339.SZ）深度研究</a></h3>
@@ -2987,7 +3047,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · 吸附分离材料 · 生命科学 · 盐湖提锂</p>
           <h3><a href="reports/lanxiao-300487-20261225.html">蓝晓科技（300487.SZ）深度研究</a></h3>
@@ -3031,7 +3091,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="internet" data-moat="narrow" data-buffett="fair" data-buffett-score="66">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="66">
         <div class="row-main">
           <p class="row-tags">A 股 · 游戏 · 手游 · 出海</p>
           <h3><a href="reports/jibite-603444-20261225.html">吉比特（603444.SH）深度研究</a></h3>
@@ -3075,7 +3135,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 科创板 · 电生理 · 血管介入 · 国产替代</p>
           <h3><a href="reports/huitai-medical-688617-20261224.html">惠泰医疗（688617.SH）深度研究</a></h3>
@@ -3121,7 +3181,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="66">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a,hk" data-buffett="fair" data-buffett-score="66">
         <div class="row-main">
           <p class="row-tags">A 股 · 港股 · 消费电子 · 跨境电商 · 储能</p>
           <h3><a href="reports/an-ke-chuang-xin-300866-20261224.html">安克创新（300866.SZ / 00668.HK）深度研究</a></h3>
@@ -3159,7 +3219,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="53">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="53">
         <div class="row-main">
           <p class="row-tags">A 股 · 中药 OTC · 医药工业 · 国资改革</p>
           <h3><a href="reports/kang-en-bei-600572-20261224.html">康恩贝（600572.SH）深度研究</a></h3>
@@ -3203,7 +3263,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">A 股 · 科创板 · 半导体设备零部件 · 国产替代</p>
           <h3><a href="reports/xianfeng-jingke-688605-20261224.html">先锋精科（688605.SH）深度研究</a></h3>
@@ -3247,7 +3307,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="38">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="38">
         <div class="row-main">
           <p class="row-tags">A 股 · 新能源发电 · 风电光伏 · 央企</p>
           <h3><a href="reports/sanxia-nengyuan-600905-20261224.html">三峡能源（600905.SH）深度研究</a></h3>
@@ -3294,7 +3354,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="54">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="54">
         <div class="row-main">
           <p class="row-tags">A 股 · 游戏 · 单品爆款 · AI+游戏</p>
           <h3><a href="reports/juren-wangluo-002558-20261224.html">巨人网络（002558.SZ）深度研究</a></h3>
@@ -3341,7 +3401,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 纺织服装出口 · 电解液 · 国企改革</p>
           <h3><a href="reports/jiangsu-guotai-002091-20261224.html">江苏国泰（002091.SZ）深度研究</a></h3>
@@ -3384,7 +3444,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 工业气体 · 空分设备 · 国有控股</p>
           <h3><a href="reports/hangyang-gufen-002430-20261224.html">杭氧股份（002430.SZ）深度研究</a></h3>
@@ -3428,7 +3488,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · 出版发行 · 教材教辅 · 国有控股</p>
           <h3><a href="reports/wanxin-chuanmei-601801-20261224.html">皖新传媒（601801.SH）深度研究</a></h3>
@@ -3473,7 +3533,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-buffett="low" data-buffett-score="48">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="48">
         <div class="row-main">
           <p class="row-tags">A 股 · 汽车零部件 · 曲轴 · 数据中心备电</p>
           <h3><a href="reports/tianrun-gongye-002283-20261224.html">天润工业（002283.SZ）深度研究</a></h3>
@@ -3517,7 +3577,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 电力数字化 · 国网系 · 系统集成</p>
           <h3><a href="reports/guowangxintong-600131-20261224.html">国网信通（600131.SH）深度研究</a></h3>
@@ -3561,7 +3621,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体设备 · 国产替代 · 国有控股</p>
           <h3><a href="reports/beifanghuachuang-002371-20261224.html">北方华创（002371.SZ）深度研究</a></h3>
@@ -3606,7 +3666,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">A 股 · 功能性护肤 · 医用敷料 · 高分红</p>
           <h3><a href="reports/fuerjia-301371-20261224.html">敷尔佳（301371.SZ）深度研究</a></h3>
@@ -3651,7 +3711,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="none" data-buffett="low" data-buffett-score="27">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="27">
         <div class="row-main">
           <p class="row-tags">A 股 · 锂电材料 · 铜钴资源 · 固态电池</p>
           <h3><a href="reports/daoshi-jishu-300409-20261224.html">道氏技术（300409.SZ）深度研究</a></h3>
@@ -3696,7 +3756,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">A 股 · 输配电设备 · 特高压 · 电网设备 · 国有控股</p>
           <h3><a href="reports/pinggao-electric-600312-20261224.html">平高电气（600312.SH）深度研究</a></h3>
@@ -3740,7 +3800,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 水务 · 公用事业 · 高股息</p>
           <h3><a href="reports/chongqing-water-601158-20261224.html">重庆水务（601158.SH）深度研究</a></h3>
@@ -3778,7 +3838,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="none" data-buffett="low" data-buffett-score="24">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="24">
         <div class="row-main">
           <p class="row-tags">A 股 · 软件与信息服务 · 华为算力 · 开源鸿蒙</p>
           <h3><a href="reports/talkweb-002261-20261224.html">拓维信息（002261.SZ）深度研究</a></h3>
@@ -3823,7 +3883,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 模拟芯片 · 音频功放 · 并购整合</p>
           <h3><a href="reports/awinic-688798-20261224.html">艾为电子（688798.SH）深度研究</a></h3>
@@ -3867,7 +3927,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="none" data-buffett="low" data-buffett-score="21">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="21">
         <div class="row-main">
           <p class="row-tags">A 股 · 智能驾驶 · 整车 · 吉利系</p>
           <h3><a href="reports/qianli-technology-601777-20261224.html">千里科技（601777.SH）深度研究</a></h3>
@@ -3911,7 +3971,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="48">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="48">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体 · 端侧 AI · 智能电视 SoC · 家族控制</p>
           <h3><a href="reports/jingchen-688099-20261224.html">晶晨股份（688099.SH）深度研究</a></h3>
@@ -3956,7 +4016,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">A 股 · 快递物流 · 反内卷 · 航空货运</p>
           <h3><a href="reports/yuantong-600233-20261224.html">圆通速递（600233.SH）深度研究</a></h3>
@@ -4000,7 +4060,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="none" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="none" data-markets="a,hk" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · H 股 · 火电 · 公用事业 · 央企</p>
           <h3><a href="reports/datang-power-601991-20261224.html">大唐发电（601991.SH / 00991.HK）深度研究</a></h3>
@@ -4044,7 +4104,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="auto" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="auto" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 轮胎 · 汽车零部件 · 全球化产能 · 重资产</p>
           <h3><a href="reports/sailun-tire-601058-20261224.html">赛轮轮胎（601058.SH）深度研究</a></h3>
@@ -4089,7 +4149,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="hk" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">港股 · 生物药 CRDMO · ADC · 全球化</p>
           <h3><a href="reports/wuxi-biologics-02269-20261224.html">药明生物（02269.HK）深度研究</a></h3>
@@ -4132,7 +4192,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="34">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="logistics" data-moat="narrow" data-markets="a,hk" data-buffett="low" data-buffett-score="34">
         <div class="row-main">
           <p class="row-tags">A+H · 航空运输 · 北京枢纽 · 国有控股</p>
           <h3><a href="reports/air-china-601111-20261223.html">中国国航（601111.SH / 00753.HK）深度研究</a></h3>
@@ -4179,7 +4239,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="auto" data-moat="narrow" data-buffett="good" data-buffett-score="71">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="auto" data-moat="narrow" data-markets="hk" data-buffett="good" data-buffett-score="71">
         <div class="row-main">
           <p class="row-tags">港股 · 乘用车 · 新能源出海 · 极氪</p>
           <h3><a href="reports/geely-auto-00175-20261223.html">吉利汽车（00175.HK）深度研究</a></h3>
@@ -4224,7 +4284,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="electronics" data-moat="narrow" data-markets="a,hk" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">A+H · 电信运营 · 算力网络 · 高股息</p>
           <h3><a href="reports/china-mobile-600941-20261223.html">中国移动（600941.SH / 0941.HK）深度研究</a></h3>
@@ -4267,7 +4327,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="46">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="materials" data-moat="narrow" data-markets="a,hk" data-buffett="low" data-buffett-score="46">
         <div class="row-main">
           <p class="row-tags">A+H · 动力煤 · 煤电一体化 · 高股息 · 央企</p>
           <h3><a href="reports/china-shenhua-601088-20261223.html">中国神华（601088.SH / 01088.HK）深度研究</a></h3>
@@ -4314,7 +4374,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="none" data-buffett="low" data-buffett-score="30">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="30">
         <div class="row-main">
           <p class="row-tags">A 股 · 功率半导体 · IGBT/SiC · 民营外资控股</p>
           <h3><a href="reports/sida-603290-20261223.html">斯达半导（603290.SH）深度研究</a></h3>
@@ -4358,7 +4418,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · 钾肥/碳酸锂 · 盐湖资源 · 地方国资</p>
           <h3><a href="reports/zangge-000408-20261223.html">藏格矿业（000408.SZ）深度研究</a></h3>
@@ -4402,7 +4462,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="42">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="42">
         <div class="row-main">
           <p class="row-tags">A 股 · 核电 · 公用事业 · 国有控股</p>
           <h3><a href="reports/chinanuclear-601985-20261223.html">中国核电（601985.SH）深度研究</a></h3>
@@ -4446,7 +4506,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="63">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="63">
         <div class="row-main">
           <p class="row-tags">A 股 · 煤炭 · 能源 · 国有控股</p>
           <h3><a href="reports/shanmei-601225-20261223.html">陕西煤业（601225.SH）深度研究</a></h3>
@@ -4490,7 +4550,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="fair" data-buffett-score="56">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="56">
         <div class="row-main">
           <p class="row-tags">A 股 · 中药 · 品牌消费 · 国有控股</p>
           <h3><a href="reports/pianzaihuang-600436-20261223.html">片仔癀（600436.SH）深度研究</a></h3>
@@ -4534,7 +4594,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="64">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="64">
         <div class="row-main">
           <p class="row-tags">A 股 · 高空作业平台 · 全球份额 · 出口制造</p>
           <h3><a href="reports/zhejiang-dingli-603338-20261223.html">浙江鼎力（603338.SH）深度研究</a></h3>
@@ -4580,7 +4640,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="60">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="60">
         <div class="row-main">
           <p class="row-tags">A 股 · 工业车辆 · 叉车 · 电动化 · 全球化</p>
           <h3><a href="reports/anhui-heli-600761-20261223.html">安徽合力（600761.SH）深度研究</a></h3>
@@ -4618,7 +4678,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 工程机械 · 全球化 · 矿山机械</p>
           <h3><a href="reports/xugong-jixie-000425-20261223.html">徐工机械（000425.SZ）深度研究</a></h3>
@@ -4663,7 +4723,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="63">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="hk" data-buffett="fair" data-buffett-score="63">
         <div class="row-main">
           <p class="row-tags">港股 · 啤酒 · 高端化 · 白酒 · 国企改革</p>
           <h3><a href="reports/huarunpijiu-00291-20261223.html">华润啤酒（00291.HK）深度研究</a></h3>
@@ -4707,7 +4767,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="hk" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">港股 · 婴幼儿配方奶粉 · 母婴消费 · 高分红</p>
           <h3><a href="reports/feihe-06186-20261223.html">中国飞鹤（06186.HK）：现金很厚，生意在缩</a></h3>
@@ -4751,7 +4811,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · 深交所主板 · 塑料管道 · 消费建材</p>
           <h3><a href="reports/weixing-xincai-002372-20261223.html">伟星新材（002372.SZ）：好生意，但没有好价格</a></h3>
@@ -4794,7 +4854,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="fair" data-buffett-score="57">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="57">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体材料 · CMP 抛光液 · 国产替代</p>
           <h3><a href="reports/anji-keji-688019-20261223.html">安集科技（688019.SH）深度研究</a></h3>
@@ -4832,7 +4892,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 隧道装备 · 盾构机/TBM · 央企制造</p>
           <h3><a href="reports/tiejianzhonggong-688425-20261223.html">铁建重工（688425.SH）深度研究</a></h3>
@@ -4870,7 +4930,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 工程机械 · 出海 · 电动化</p>
           <h3><a href="reports/liugong-000528-20261223.html">柳工（000528.SZ）深度研究</a></h3>
@@ -4914,7 +4974,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="newenergy" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="newenergy" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 锂电隔膜 · 并购重组 · 5μm</p>
           <h3><a href="reports/fosu-keji-000973-20261223.html">佛塑科技（000973.SZ）深度研究</a></h3>
@@ -4957,7 +5017,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="39">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="39">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体设备零部件 · 先进陶瓷 · 国产替代 · 停牌并购</p>
           <h3><a href="reports/kema-technology-301611-20261223.html">珂玛科技（301611.SZ）深度研究</a></h3>
@@ -5001,7 +5061,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-buffett="low" data-buffett-score="28">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="28">
         <div class="row-main">
           <p class="row-tags">A 股 · 锂矿/锂盐 · 四川 · 民营控股</p>
           <h3><a href="reports/shengxin-lithium-002240-20261223.html">盛新锂能（002240.SZ）深度研究</a></h3>
@@ -5048,7 +5108,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 水电 · 云南 · 国有控股</p>
           <h3><a href="reports/huaneng-shuidian-600025-20261223.html">华能水电（600025.SH）深度研究</a></h3>
@@ -5095,7 +5155,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体 · NOR Flash · 存储周期</p>
           <h3><a href="reports/puran-688766-20261223.html">普冉股份（688766.SH）深度研究</a></h3>
@@ -5142,7 +5202,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="70">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="good" data-buffett-score="70">
         <div class="row-main">
           <p class="row-tags">A 股 · 肉制品 · 屠宰 · 高股息 · 大众消费</p>
           <h3><a href="reports/shuanghui-000895-20261222.html">双汇发展（000895.SZ）深度研究</a></h3>
@@ -5186,7 +5246,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-buffett="fair" data-buffett-score="67">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="67">
         <div class="row-main">
           <p class="row-tags">A 股 · 工具五金 · 全球化制造 · 自有品牌 · AI 基建电力工具</p>
           <h3><a href="reports/juxing-002444-20261222.html">巨星科技（002444.SZ）深度研究</a></h3>
@@ -5230,7 +5290,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 白羽肉鸡 · 农业 · 种源自主</p>
           <h3><a href="reports/shengnong-002299-20261222.html">圣农发展（002299.SZ）深度研究</a></h3>
@@ -5270,7 +5330,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="35">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="35">
         <div class="row-main">
           <p class="row-tags">A 股 · 电子化学品 · 半导体材料 · 屏幕显示材料</p>
           <h3><a href="reports/feikai-300398-20261222.html">飞凯材料（300398.SZ）深度研究</a></h3>
@@ -5308,7 +5368,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="fair" data-buffett-score="55">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="55">
         <div class="row-main">
           <p class="row-tags">A 股 · 金融信息服务 · 证券 App · AI 金融</p>
           <h3><a href="reports/tonghuashun-300033-20261222.html">同花顺（300033.SZ）深度研究</a></h3>
@@ -5346,7 +5406,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="packaging" data-moat="narrow" data-buffett="low" data-buffett-score="42">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="packaging" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="42">
         <div class="row-main">
           <p class="row-tags">A 股 · 特种纸 · 浆纸一体化 · 包装与轻工</p>
           <h3><a href="reports/xianhe-603733-20261222.html">仙鹤股份（603733.SH）深度研究</a></h3>
@@ -5390,7 +5450,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 建筑软件 · 工程造价 · BIM · 高分红</p>
           <h3><a href="reports/guanglada-002410-20261222.html">广联达（002410.SZ）深度研究</a></h3>
@@ -5436,7 +5496,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="30">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="30">
         <div class="row-main">
           <p class="row-tags">A 股 · 企业软件 · ERP · AI-ERP · 云订阅</p>
           <h3><a href="reports/yonyou-600588-20261222.html">用友网络（600588.SH）深度研究</a></h3>
@@ -5480,7 +5540,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="56">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="56">
         <div class="row-main">
           <p class="row-tags">A 股 · PCB · 封装基板 · AI 算力 · 央企</p>
           <h3><a href="reports/shennan-002916-20261222.html">深南电路（002916.SZ）深度研究</a></h3>
@@ -5524,7 +5584,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 免税零售 · 海南自贸港 · 消费回流 · 国有控股（国务院国资委）</p>
           <h3><a href="reports/cdf-601888-20261222.html">中国中免（601888.SH）深度研究</a></h3>
@@ -5569,7 +5629,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 金融IT · 信创 · AI+金融 · 无实际控制人</p>
           <h3><a href="reports/hundsun-600570-20261222.html">恒生电子（600570.SH）深度研究</a></h3>
@@ -5614,7 +5674,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 啤酒 · 嘉士伯中国 · 高股息 · 外资控股</p>
           <h3><a href="reports/chongqing-brewery-600132-20261222.html">重庆啤酒（600132.SH）深度研究</a></h3>
@@ -5659,7 +5719,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="72">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="good" data-buffett-score="72">
         <div class="row-main">
           <p class="row-tags">A 股 · 白色家电 · 全球白电 · 卡萨帝 · 集体所有制</p>
           <h3><a href="reports/haier-smart-home-600690-20261222.html">海尔智家（600690.SH）深度研究</a></h3>
@@ -5704,7 +5764,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="low" data-buffett-score="46">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="46">
         <div class="row-main">
           <p class="row-tags">A 股 · 机场基础设施 · 国际枢纽 · 免税 · 国有控股</p>
           <h3><a href="reports/shanghai-airport-600009-20261222.html">上海机场（600009.SH）深度研究</a></h3>
@@ -5748,7 +5808,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-buffett="good" data-buffett-score="74">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="logistics" data-moat="narrow" data-markets="a" data-buffett="good" data-buffett-score="74">
         <div class="row-main">
           <p class="row-tags">A 股 · 高铁基础设施 · 铁路运输 · 国资控股</p>
           <h3><a href="reports/jinghu-hsr-601816-20261222.html">京沪高铁（601816.SH）深度研究</a></h3>
@@ -5792,7 +5852,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="wide" data-buffett="good" data-buffett-score="76">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="internet" data-moat="wide" data-markets="hk" data-buffett="good" data-buffett-score="76">
         <div class="row-main">
           <p class="row-tags">港股 · 交易所 · 金融基础设施 · 南向资金</p>
           <h3><a href="reports/hkex-00388-20261222.html">香港交易所（00388.HK）深度研究</a></h3>
@@ -5836,7 +5896,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="75">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-markets="hk" data-buffett="good" data-buffett-score="75">
         <div class="row-main">
           <p class="row-tags">港股 · 运动服饰 · 多品牌 · 户外经济</p>
           <h3><a href="reports/anta-sports-02020-20261222.html">安踏体育（02020.HK）深度研究</a></h3>
@@ -5880,7 +5940,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="packaging" data-moat="narrow" data-buffett="fair" data-buffett-score="55">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="packaging" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="55">
         <div class="row-main">
           <p class="row-tags">A 股 · 软包装 · 加工费模型 · 集体控股 · 高分红</p>
           <h3><a href="reports/yongxin-002014-20261222.html">永新股份（002014.SZ）深度研究</a></h3>
@@ -5924,7 +5984,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="52">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="52">
         <div class="row-main">
           <p class="row-tags">A 股 · 医药 · 麻醉药 · 央企控股 · ST</p>
           <h3><a href="reports/renfu-pharma-600079-20261222.html">ST 人福（600079.SH）深度研究</a></h3>
@@ -5969,7 +6029,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="66">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-markets="hk" data-buffett="fair" data-buffett-score="66">
         <div class="row-main">
           <p class="row-tags">港股 · 智能手机 · 智能电动车 · AIoT</p>
           <h3><a href="reports/xiaomi-01810-20261222.html">小米集团（01810.HK）深度研究</a></h3>
@@ -6014,7 +6074,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="73">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-markets="a,hk" data-buffett="good" data-buffett-score="73">
         <div class="row-main">
           <p class="row-tags">A+H · 能量饮料 · 电解质水 · 渠道下沉</p>
           <h3><a href="reports/dongpeng-beverage-605499-20261221.html">东鹏饮料（605499.SH / 09980.HK）深度研究</a></h3>
@@ -6061,7 +6121,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="75">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="hk" data-buffett="good" data-buffett-score="75">
         <div class="row-main">
           <p class="row-tags">港股 · 包装水 · 无糖茶 · 消费龙头</p>
           <h3><a href="reports/nongfu-spring-09633-20261221.html">农夫山泉（09633.HK）深度研究</a></h3>
@@ -6106,7 +6166,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="newenergy" data-moat="narrow" data-buffett="fair" data-buffett-score="68">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="newenergy" data-moat="narrow" data-markets="a" data-buffett="fair" data-buffett-score="68">
         <div class="row-main">
           <p class="row-tags">A 股 · 储能系统 · 光伏逆变器 · 全球集成</p>
           <h3><a href="reports/sungrow-300274-20261221.html">阳光电源（300274.SZ）深度研究</a></h3>
@@ -6145,7 +6205,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-markets="a,hk" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A+H · 新能源汽车 · 垂直整合 · 出海</p>
           <h3><a href="reports/byd-002594-20261221.html">比亚迪（002594.SZ / 01211.HK）深度研究</a></h3>
@@ -6190,7 +6250,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-buffett="fair" data-buffett-score="62">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="electronics" data-moat="narrow" data-markets="a,hk" data-buffett="fair" data-buffett-score="62">
         <div class="row-main">
           <p class="row-tags">A 股 · H 股 · 消费电子 · AI 互连 · 汽车线束</p>
           <h3><a href="reports/luxshare-002475-20261221.html">立讯精密（002475.SZ / 2475.HK）深度研究</a></h3>
@@ -6235,7 +6295,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-buffett="low" data-buffett-score="36">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="36">
         <div class="row-main">
           <p class="row-tags">白酒 · 国有控股 · 会计重述 · 资本配置红旗</p>
           <h3><a href="reports/wuliangye-000858-20261215.html">五粮液（000858.SZ）：把两年的需求压进一年报表，再用一年报表证明自己在复苏</a></h3>
@@ -6279,7 +6339,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="narrow" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 消费锂电 · 钢壳电池 · 民营增持</p>
           <h3><a href="reports/zhuhaiguanyu-688772-20261220.html">珠海冠宇（688772.SH）深度研究</a></h3>
@@ -6324,7 +6384,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="53">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="53">
         <div class="row-main">
           <p class="row-tags">A 股 · 木质活性炭 · 多孔碳 · 民营增持</p>
           <h3><a href="reports/yuanli-300174-20261220.html">元力股份（300174.SZ）深度研究</a></h3>
@@ -6369,7 +6429,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="fair" data-buffett-score="59">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a,hk" data-buffett="fair" data-buffett-score="59">
         <div class="row-main">
           <p class="row-tags">A 股 · 镍资源 · HPAL · 民营增持</p>
           <h3><a href="reports/liqinziyuan-001246-20261220.html">力勤资源（001246.SZ / 2245.HK）深度研究</a></h3>
@@ -6414,7 +6474,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="33">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="33">
         <div class="row-main">
           <p class="row-tags">A 股 · 绿电 · 绿氢 · 央企增持</p>
           <h3><a href="reports/diantoulvneng-000875-20261220.html">电投绿能（000875.SZ）深度研究</a></h3>
@@ -6459,7 +6519,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="medium" data-buffett="fair" data-buffett-score="63">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="manufacturing" data-moat="medium" data-markets="a" data-buffett="fair" data-buffett-score="63">
         <div class="row-main">
           <p class="row-tags">A 股 · 检测服务 · 特高压 · 央企增持</p>
           <h3><a href="reports/xigaoyuan-688334-20261218.html">西高院（688334.SH）深度研究</a></h3>
@@ -6504,7 +6564,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-buffett="good" data-buffett-score="74">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="consumer" data-moat="narrow" data-markets="a" data-buffett="good" data-buffett-score="74">
         <div class="row-main">
           <p class="row-tags">A 股 · 白电 · 空调龙头 · 高股息 · 无实际控制人</p>
           <h3><a href="reports/gree-000651-20261220.html">格力电器（000651.SZ）深度研究</a></h3>
@@ -6549,7 +6609,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 黄金采选 · 央企金矿 · 铜钼伴生 · 国有控股</p>
           <h3><a href="reports/zjhj-600489-20261219.html">中金黄金（600489.SH）深度研究</a></h3>
@@ -6594,7 +6654,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="27">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="27">
         <div class="row-main">
           <p class="row-tags">A 股 · 机器视觉 · 具身智能域控 · 半导体量检测</p>
           <h3><a href="reports/tianzhun-keji-688003-20261218.html">天准科技（688003.SH）深度研究</a></h3>
@@ -6639,7 +6699,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="electronics" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="electronics" data-moat="narrow" data-markets="hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">港股 · 覆铜板 · AI 算力 · 纵向一体化 · 民营家族控股</p>
           <h3><a href="reports/jiantao-jituan-00148-20261218.html">建滔集团（00148.HK）：把覆铜板周期高点当成常态，是这只股票当前唯一的多头逻辑</a></h3>
@@ -6684,7 +6744,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="us" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">美股 · 生物科技 · mRNA 疫苗 · 肿瘤新抗原</p>
           <h3><a href="reports/moderna-mrna-20261218.html">莫德纳（MRNA.O）：一款 COVID 疫苗养着一座肿瘤平台，价格已经把 2035 年的乐观情景提前兑现</a></h3>
@@ -6728,7 +6788,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 油气装备 · AIDC 燃气发电 · 民营个人控股</p>
           <h3><a href="reports/jiere-002353-20261218.html">杰瑞股份（002353.SZ）深度研究</a></h3>
@@ -6773,7 +6833,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="electronics" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · AI 服务器 ODM · 高速交换机 · 鸿海系 · 无实际控制人</p>
           <h3><a href="reports/fii-601138-20261218.html">工业富联（601138.SH）深度研究</a></h3>
@@ -6818,7 +6878,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="33">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="hk" data-buffett="low" data-buffett-score="33">
         <div class="row-main">
           <p class="row-tags">港股 · 智慧停车 · AI 停车 · 停车场运营 · 民营个人控股</p>
           <h3><a href="reports/ketuo-gufen-02272-20261217.html">科拓股份（02272.HK）：8 亿元收入的公司，被 356 亿元市值要求吃掉整个停车行业</a></h3>
@@ -6862,7 +6922,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 医疗器械 · 康复设备 · 磁刺激</p>
           <h3><a href="reports/weisi-yiliao-688580-20261217.html">伟思医疗（688580.SH）：34 亿市值的康复设备小厂，便宜但不够好</a></h3>
@@ -6906,7 +6966,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="25">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="25">
         <div class="row-main">
           <p class="row-tags">A 股 · 军工新材料 · 超导 · 国有控股</p>
           <h3><a href="reports/xibu-chaodao-688122-20261217.html">西部超导（688122.SH）：军工钛合金与超导龙头，利润被审价和周期压住</a></h3>
@@ -6950,7 +7010,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">A 股 · 光学元件 · 微棱镜 · 消费电子</p>
           <h3><a href="reports/lante-guangxue-688127-20261217.html">蓝特光学（688127.SH）：微棱镜周期里的高增长，价格已经走在业绩前面</a></h3>
@@ -6994,7 +7054,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-buffett="low" data-buffett-score="37">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="auto" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="37">
         <div class="row-main">
           <p class="row-tags">A 股 · 汽车零部件 · 通用航空 · 低空经济</p>
           <h3><a href="reports/wanfeng-aowei-002085-20261217.html">万丰奥威（002085.SZ）：低空经济的翅膀，还挂在汽车轮毂上</a></h3>
@@ -7038,7 +7098,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="newenergy" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 储能 · 数据中心 · 电源设备</p>
           <h3><a href="reports/kehua-shuju-002335-20261217.html">科华数据（002335.SZ）：AI 电源与储能的故事，还没写进利润表</a></h3>
@@ -7082,7 +7142,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-buffett="low" data-buffett-score="34">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="34">
         <div class="row-main">
           <p class="row-tags">A 股 · 生物制造 · 合成生物 · 长链二元酸</p>
           <h3><a href="reports/kaisai-shengwu-688065-20261217.html">凯赛生物（688065.SH）：生物制造龙头，账上 86 亿现金还没变成回报</a></h3>
@@ -7126,7 +7186,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="35">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="35">
         <div class="row-main">
           <p class="row-tags">A 股 · 船舶与海工 · 锚链 · 系泊链</p>
           <h3><a href="reports/yaxing-maolian-601890-20261217.html">亚星锚链（601890.SH）：造船周期里的锚链龙头，利润还没走出成本曲线</a></h3>
@@ -7170,7 +7230,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="50">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="50">
         <div class="row-main">
           <p class="row-tags">A 股 · 电力设备 · 海缆 · 海上风电</p>
           <h3><a href="reports/dongfang-dianlan-603606-20261217.html">东方电缆（603606.SH）：海风回暖收入先走，利润率还没跟上</a></h3>
@@ -7214,7 +7274,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="48">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="48">
         <div class="row-main">
           <p class="row-tags">A 股 · 轮胎模具 · 高端制造 · 民营控股 · 资本开支周期</p>
           <h3><a href="reports/haomai-002595-20261217.html">豪迈科技（002595.SZ）：全球轮胎模具冠军的三成份额，与还没变成现金的利润</a></h3>
@@ -7259,7 +7319,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="medium" data-industry="consumer" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="medium" data-industry="consumer" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 白酒 · 国有控股 · 高端消费</p>
           <h3><a href="reports/guizhou-maotai-600519-20261217.html">贵州茅台（600519.SH）：一门资本回报 120% 的生意，和一个只打了 2% 折扣的价格</a></h3>
@@ -7305,7 +7365,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-industry="materials" data-moat="narrow" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · MDI 聚氨酯 · 周期反转 · 国有控股</p>
           <h3><a href="reports/wanhua-huaxue-600309-20261217.html">万华化学（600309.SH）深度研究</a></h3>
@@ -7350,7 +7410,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="22">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="22">
         <div class="row-main">
           <p class="row-tags">A 股 · 量子科技 · 量子通信 · 量子计算 · 国有控股</p>
           <h3><a href="reports/guodun-liangzi-688027-20261217.html">国盾量子（688027.SH）：量子科技唯一纯正标的，收入 1.6 亿元、市值 369 亿元</a></h3>
@@ -7394,7 +7454,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="25">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="25">
         <div class="row-main">
           <p class="row-tags">A 股 · 金属增材制造 · 商业航天 · 3D 打印 · 民营控股</p>
           <h3><a href="reports/bolite-688333-20261217.html">铂力特（688333.SH）：金属 3D 打印的龙头，利润薄得像一层粉</a></h3>
@@ -7438,7 +7498,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="healthcare" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 创新药 · BD 出海 · 抗肿瘤 · 民营控股</p>
           <h3><a href="reports/hengrui-yiyao-600276-20261217.html">恒瑞医药（600276.SH）：创新药龙头是真的，432 亿净现金也是真的，但 35.9 倍市盈率已经不便宜</a></h3>
@@ -7482,7 +7542,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-buffett="low" data-buffett-score="45">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="internet" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="45">
         <div class="row-main">
           <p class="row-tags">A 股 · 办公软件 · AI 办公 · 订阅 SaaS · 民营控股</p>
           <h3><a href="reports/jinshan-bangong-688111-20261217.html">金山办公（688111.SH）：订阅收入稳、AI 讲得响，但 26 亿净利里一半是基金浮盈</a></h3>
@@ -7526,7 +7586,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 可穿戴 SoC · AI 眼镜 · 芯片设计 · 民营控股</p>
           <h3><a href="reports/hengxuan-keji-688608-20261217.html">恒玄科技（688608.SH）：可穿戴 SoC 的份额还在，利润被存储涨价和需求疲软一起打掉</a></h3>
@@ -7570,7 +7630,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 存储芯片 · NOR Flash · 利基 DRAM · 无实际控制人</p>
           <h3><a href="reports/zhaoyi-chuangxin-603986-20261217.html">兆易创新（603986.SH）：存储超级周期里的 66% 毛利率，是周期给的，不是护城河给的</a></h3>
@@ -7614,7 +7674,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-buffett="low" data-buffett-score="41">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="manufacturing" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="41">
         <div class="row-main">
           <p class="row-tags">A 股 · 精密齿轮 · 机器人减速器 · 民营控股</p>
           <h3><a href="reports/shuanghuan-chuandong-002472-20261217.html">双环传动（002472.SZ）：齿轮龙头吃到了新能源红利，机器人减速器还没到收钱的时候</a></h3>
@@ -7658,7 +7718,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="43">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="43">
         <div class="row-main">
           <p class="row-tags">A 股 · 电网设备 · 特高压换流阀 · 智能电表 · 国有控股</p>
           <h3><a href="reports/xuji-electric-000400-20261217.html">许继电气（000400.SZ）：换流阀份额前二，利润却被配用电降价打回原形</a></h3>
@@ -7702,7 +7762,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-industry="healthcare" data-moat="narrow" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · H 股 · CRDMO · 小分子 CDMO · TIDES</p>
           <h3><a href="reports/wuxi-apptec-603259-20261216.html">药明康德（603259.SH / 2359.HK）深度研究</a></h3>
@@ -7749,7 +7809,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="newenergy" data-moat="narrow" data-buffett="good" data-buffett-score="70">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-industry="newenergy" data-moat="narrow" data-markets="a,hk" data-buffett="good" data-buffett-score="70">
         <div class="row-main">
           <p class="row-tags">A 股 · H 股 · 动力电池 · 储能 · 新能源</p>
           <h3><a href="reports/catl-300750-20261216.html">宁德时代（300750.SZ / 3750.HK）深度研究：全球份额还在涨，市场却在按“失去的三年”定价</a></h3>
@@ -7795,7 +7855,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="22">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="22">
         <div class="row-main">
           <p class="row-tags">A 股 · 半导体封测设备 · 民营控股 · 实控人拟减持</p>
           <h3><a href="reports/shenkeda-688328-20261216.html">深科达（688328.SH）：面板设备老兵的半导体转型，利润刚回正，估值已跑在前面</a></h3>
@@ -7839,7 +7899,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="31">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="31">
         <div class="row-main">
           <p class="row-tags">A 股 · 划片机 · 半导体设备 · 民营控股</p>
           <h3><a href="reports/guangli-keji-300480-20261216.html">光力科技（300480.SZ）：划片机国产替代跑通了收入，利润刚过盈亏线，估值按“半导体纯正标的”定价</a></h3>
@@ -7883,7 +7943,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="51">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="51">
         <div class="row-main">
           <p class="row-tags">A 股 · 测试测量仪器 · 自主品牌 · 境外实控人</p>
           <h3><a href="reports/youlide-688628-20261216.html">优利德（688628.SH）：测试测量仪器的品牌生意，12 亿元收入撑 66 亿元报价</a></h3>
@@ -7927,7 +7987,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="47">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="47">
         <div class="row-main">
           <p class="row-tags">A 股 · 高端示波器 · 电子测量仪器 · 民营控股</p>
           <h3><a href="reports/dingyang-keji-688112-20261216.html">鼎阳科技（688112.SH）：国产高端示波器的稀缺标的，63% 毛利率换不来安全边际</a></h3>
@@ -7971,7 +8031,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="30">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="30">
         <div class="row-main">
           <p class="row-tags">A 股 · 工业相机 · 机器视觉 · 民营控股</p>
           <h3><a href="reports/aike-guangdian-688610-20261216.html">埃科光电（688610.SH）：工业相机的国产替代者，74% 收入增速对的是一条 3 倍价值的报价</a></h3>
@@ -8015,7 +8075,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 北交所 · 自动化设备 · 苹果产业链</p>
           <h3><a href="reports/hongshida-920125-20261216.html">鸿仕达（920125.BJ）：苹果链的自动化设备商，上市八个月报表刚补到四年</a></h3>
@@ -8059,7 +8119,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-buffett="low" data-buffett-score="34">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="34">
         <div class="row-main">
           <p class="row-tags">A 股 · 塑封设备 · 封测设备 · 无控股股东</p>
           <h3><a href="reports/naike-zhuangbei-688419-20261216.html">耐科装备（688419.SH）：塑封设备的国产替代者，无控股股东、实控人刚在 57 元减持</a></h3>
@@ -8103,7 +8163,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="35">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="35">
         <div class="row-main">
           <p class="row-tags">A 股 · 特高压 · 绝缘子 · 电网投资</p>
           <h3><a href="reports/dalian-dianci-002606-20261216.html">大连电瓷（002606.SZ）：特高压绝缘子的周期股，报价仍在基准价值之上</a></h3>
@@ -8147,7 +8207,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="none" data-buffett="low" data-buffett-score="22">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="materials" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="22">
         <div class="row-main">
           <p class="row-tags">A 股 · 北交所 · 金刚石微粉 · 超硬材料</p>
           <h3><a href="reports/huifeng-zuanshi-920725-20261216.html">惠丰钻石（920725.BJ）：从 4.96 亿元收入跌到 1.70 亿元，8.3 倍 PB 买的是「金刚石散热」故事</a></h3>
@@ -8191,7 +8251,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 连接器 · 汽车电子 · 新能源</p>
           <h3><a href="reports/weifeng-dianzi-301328-20261216.html">维峰电子（301328.SZ）：工控与汽车连接器的稳健增长者，实控人一致行动人年内减持 3.2%</a></h3>
@@ -8235,7 +8295,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="none" data-buffett="low" data-buffett-score="26">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="semiconductor" data-moat="none" data-markets="a" data-buffett="low" data-buffett-score="26">
         <div class="row-main">
           <p class="row-tags">A 股 · 模拟芯片 · 电源管理 · 民营控股</p>
           <h3><a href="reports/biyiwei-688045-20261216.html">必易微（688045.SH）：模拟芯片的周期性修复，前五客户只占 19.8%，却对应 38 倍 PE</a></h3>
@@ -8279,7 +8339,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-buffett="low" data-buffett-score="46">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="electronics" data-moat="none" data-markets="a,hk" data-buffett="low" data-buffett-score="46">
         <div class="row-main">
           <p class="row-tags">A 股 · H 股 · 消费电子 · AI 服务器 · ODM</p>
           <h3><a href="reports/huaqin-603296-20261216.html">华勤技术（603296.SH / 3296.HK）：把 95 元材料做成 100 元收入，再赌超节点把自己变成另一门生意</a></h3>
@@ -8323,7 +8383,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="semiconductor" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="semiconductor" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 硅光芯片 · AI 算力 · 科创板</p>
           <h3><a href="reports/xihe-tech-688815-20261216.html">羲禾科技（688815.SH）深度研究</a></h3>
@@ -8370,7 +8430,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="semiconductor" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="semiconductor" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A+H 股 · 半导体 · 内存接口芯片 · 无实际控制人</p>
           <h3><a href="reports/lanqi-keji-688008-20261216.html">澜起科技（688008.SH / 6809.HK）深度研究：DDR5 护城河的宽度，与 2027 年服务器资本开支的对账单</a></h3>
@@ -8417,7 +8477,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-buffett="low" data-buffett-score="44">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-industry="power" data-moat="narrow" data-markets="a" data-buffett="low" data-buffett-score="44">
         <div class="row-main">
           <p class="row-tags">A 股 · 水电 · 雅砻江 · 国有控股 · 参股平台</p>
           <h3><a href="reports/chuantou-nengyuan-600674-20261216.html">川投能源（600674.SH）深度研究：一座雅砻江，半个川投的现金流</a></h3>
@@ -8462,7 +8522,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="logistics" data-buffett="low" data-buffett-score="49">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="logistics" data-markets="a,hk" data-buffett="low" data-buffett-score="49">
         <div class="row-main">
           <p class="row-tags">A+H 股 · 快递物流 · 直营网络 · 民营个人控股 · 提价纠偏</p>
           <h3><a href="reports/sf-holding-002352-20261216.html">顺丰控股（002352.SZ / 6936.HK）深度研究：3,082 亿元收入只留下 3.6% 净利率</a></h3>
@@ -8508,7 +8568,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="wide" data-industry="internet" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="wide" data-industry="internet" data-markets="hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">H 股 · 社交与游戏 · 广告 · 金融科技 · AI 算力</p>
           <h3><a href="reports/tencent-00700-20261210.html">腾讯控股（00700.HK）深度研究</a></h3>
@@ -8553,7 +8613,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="electronics" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="electronics" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 安防智能物联 · 国资控股 · 成熟制造</p>
           <h3><a href="reports/hikvision-002415-20261216.html">海康威视（002415.SZ）深度研究</a></h3>
@@ -8601,7 +8661,7 @@
 
 
       
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="consumer" data-buffett="low" data-buffett-score="54">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="consumer" data-markets="a" data-buffett="low" data-buffett-score="54">
         <div class="row-main">
           <p class="row-tags">A 股 · 乳制品 · 必需消费 · 复检修订 · 无实际控制人 · 原奶周期</p>
           <h3><a href="reports/yili-600887-20261216.html">伊利股份（600887.SH）复检：一杯常温奶的份额账，与一笔 46 亿元商誉学费</a></h3>
@@ -8647,7 +8707,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-buffett="fair" data-buffett-score="58">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-markets="a" data-buffett="fair" data-buffett-score="58">
         <div class="row-main">
           <p class="row-tags">A 股 · 白酒 · 清香型 · 山西省国资委控股 · 渠道出清</p>
           <h3><a href="reports/shanxi-fenjiu-600809-20261216.html">山西汾酒（600809.SH）深度研究</a></h3>
@@ -8693,7 +8753,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="auto" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 + H 股 · 制冷空调与汽车热管理零部件 · 机器人执行器 · 家族控股</p>
           <h3><a href="reports/sanhua-002050-20261214.html">三花智控（002050.SZ / 02050.HK）深度研究</a></h3>
@@ -8742,7 +8802,7 @@
 
       
 
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="internet" data-buffett="none">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="internet" data-markets="us" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">美股 · 电商平台 · 中概股 · 跨境</p>
           <h3><a href="reports/pdd-holdings-pdd-20261214.html">拼多多（PDD.US）深度研究</a></h3>
@@ -8788,7 +8848,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="power" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="power" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 水电 · 雅砻江 · 电价市场化 · 国有控股</p>
           <h3><a href="reports/guotou-power-600886-20261214.html">国投电力（600886.SH）深度研究</a></h3>
@@ -8834,7 +8894,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="electronics" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="electronics" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 港股 · 光模块 · AI 算力链 · 精密制造</p>
           <h3><a href="reports/zhongji-xuchuang-300308-20261214.html">中际旭创（300308.SZ / 3308.HK）深度研究</a></h3>
@@ -8881,7 +8941,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="electronics" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="electronics" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · PCB · AI 服务器 · 高速网络</p>
           <h3><a href="reports/wus-pcb-002463-20261212.html">沪电股份（002463.SZ）深度研究</a></h3>
@@ -8920,7 +8980,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 家电 · 全球化 · ToB 第二曲线</p>
           <h3><a href="reports/midea-000333-20261210.html">美的集团（000333.SZ）深度研究</a></h3>
@@ -8959,7 +9019,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="materials" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="materials" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 水泥 · 周期 · 成本领先</p>
           <h3><a href="reports/conch-cement-600585-20261210.html">海螺水泥（600585.SH）深度研究</a></h3>
@@ -8998,7 +9058,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="power" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="power" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 水电 · 公用事业 · 高股息 · 国有控股</p>
           <h3><a href="reports/changjiang-dianli-600900-20261213.html">长江电力（600900.SH）深度研究</a></h3>
@@ -9037,7 +9097,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="auto" data-buffett="low" data-buffett-score="32">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="auto" data-markets="a" data-buffett="low" data-buffett-score="32">
         <div class="row-main">
           <p class="row-tags">A 股 · 轮胎 · 汽车零部件 · 全球化产能</p>
           <h3><a href="reports/linglong-tire-601966-20261212.html">玲珑轮胎（601966.SH）深度研究</a></h3>
@@ -9070,7 +9130,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 工控自动化 · 伺服 · 新能源电驱 · 机器人</p>
           <h3><a href="reports/huichuan-300124-20261209.html">汇川技术（300124.SZ）深度研究</a></h3>
@@ -9103,7 +9163,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="auto" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 汽车内外饰模具 · 电池箱体 · 植保机器人</p>
           <h3><a href="reports/chaoda-301186-20261209.html">超达装备（301186.SZ）深度研究</a></h3>
@@ -9136,7 +9196,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="materials" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="materials" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 制冷剂 · 氟化工 · 配额制 · 含氟聚合物</p>
           <h3><a href="reports/juhua-600160-20261209.html">巨化股份（600160.SH）深度研究</a></h3>
@@ -9169,7 +9229,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="materials" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="materials" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 制冷剂 · 电极箔 · 积层箔 · 智算中心</p>
           <h3><a href="reports/dongyangguang-600673-20261209.html">东阳光（600673.SH）深度研究</a></h3>
@@ -9202,7 +9262,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 谐波减速器 · 机器人关节 · 精密传动</p>
           <h3><a href="reports/leaderdrive-688017-20261210.html">绿的谐波（688017.SH）深度研究</a></h3>
@@ -9236,7 +9296,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="packaging" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="packaging" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 彩盒包装 · 化妆品客户 · 小市值</p>
           <h3><a href="reports/xianggang-603499-20261209.html">翔港科技（603499.SH）深度研究</a></h3>
@@ -9269,7 +9329,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="semiconductor" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="semiconductor" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · CMOS 图像传感器 · 车规 · 手机 · 新兴市场</p>
           <h3><a href="reports/omni-603501-20261209.html">豪威集团（603501.SH）深度研究</a></h3>
@@ -9302,7 +9362,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="none" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="none" data-industry="auto" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">北交所 · 汽车塑料件 · 行李架 · 吉利与比亚迪供应链</p>
           <h3><a href="reports/qiaoluming-920079-20261209.html">乔路铭（920079.BJ）深度研究</a></h3>
@@ -9335,7 +9395,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="electronics" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="electronics" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 电容薄膜 · 超薄膜 · 电子材料</p>
           <h3><a href="reports/tongfeng-600237-20261209.html">铜峰电子（600237.SH）深度研究</a></h3>
@@ -9368,7 +9428,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="auto" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 + H 股 · 汽车玻璃 · 全球供应链 · 高附加值产品</p>
           <h3><a href="reports/fuyao-600660-20261208.html">福耀玻璃（600660.SH / 3606.HK）深度研究</a></h3>
@@ -9403,7 +9463,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="semiconductor" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="semiconductor" data-markets="a,hk" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 + H 股 · 晶圆代工 · 成熟制程 · 先进节点</p>
           <h3><a href="reports/smic-688981-20261212.html">中芯国际（688981.SH / 00981.HK）深度研究</a></h3>
@@ -9436,7 +9496,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="internet" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="internet" data-markets="other" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">德国 DAX · 企业软件 · 云 ERP · 商业 AI</p>
           <h3><a href="reports/sap-se-20261211.html">SAP SE（SAP.DE）深度研究</a></h3>
@@ -9471,7 +9531,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="auto" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">创业板 · 锻造铝合金轮毂 · 泰国基地 · 出口</p>
           <h3><a href="reports/hongxin-tech-301539-20261210.html">宏鑫科技（301539.SZ）深度研究</a></h3>
@@ -9504,7 +9564,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="healthcare" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="healthcare" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">创业板 · 角膜塑形镜 · 眼视光终端 · 医疗服务</p>
           <h3><a href="reports/oupu-kangshi-300595-20261211.html">欧普康视（300595.SZ）深度研究</a></h3>
@@ -9537,7 +9597,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="worth" data-rule="price-pass" data-moat="narrow" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 电梯整机 · 安装维保 · 轨交电扶梯</p>
           <h3><a href="reports/kangli-elevator-002367-20261211.html">康力电梯（002367.SZ）深度研究</a></h3>
@@ -9570,7 +9630,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">创业板 · 农机 · 航空结构件 · 军工配套</p>
           <h3><a href="reports/xinyan-300159-20261211.html">新研股份（300159.SZ）深度研究</a></h3>
@@ -9603,7 +9663,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="power" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="power" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 成套开关设备 · 配电自动化 · 股权投资</p>
           <h3><a href="reports/zhezhong-002346-20261211.html">柘中股份（002346.SZ）深度研究</a></h3>
@@ -9636,7 +9696,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-buffett="none">
+      <article class="report-row" data-verdict="watch" data-rule="price-gap" data-moat="narrow" data-industry="consumer" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 浓香白酒 · 国窖 1573 · 渠道改革</p>
           <h3><a href="reports/luzhou-laojiao-000568-20261211.html">泸州老窖（000568.SZ）深度研究</a></h3>
@@ -9670,7 +9730,7 @@
           </div>
         </details>
       </article>
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="materials" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="materials" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 炼焦煤 · 煤焦化电一体化 · 强周期</p>
           <h3><a href="reports/huaibei-mining-600985-20261211.html">淮北矿业（600985.SH）深度研究</a></h3>
@@ -9704,7 +9764,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="governance" data-moat="narrow" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股 · 液压油缸与泵阀 · 线性驱动 · 机器人丝杠</p>
           <h3><a href="reports/hengli-hydraulic-601100-20261209.html">恒立液压（601100.SH）深度研究</a></h3>
@@ -9739,7 +9799,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="semiconductor" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="none" data-industry="semiconductor" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">A 股主板 · 半导体封测（OSAT）</p>
           <h3><a href="reports/changdian-tech-600584-20261210.html">长电科技（600584.SH）深度研究</a></h3>
@@ -9785,7 +9845,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="no-valuation" data-moat="none" data-industry="auto" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="no-valuation" data-moat="none" data-industry="auto" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">科创板 · 汽车测试设备与服务</p>
           <h3><a href="reports/huayi-technology-688071-20261212.html">华依科技（688071.SH）深度研究</a></h3>
@@ -9830,7 +9890,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="healthcare" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="narrow" data-industry="healthcare" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">创业板 · 医疗器械</p>
           <h3><a href="reports/mindray-medical-300760-20261212.html">迈瑞医疗（300760.SZ）深度研究</a></h3>
@@ -9876,7 +9936,7 @@
         </details>
       </article>
 
-      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="medium" data-industry="manufacturing" data-buffett="none">
+      <article class="report-row" data-verdict="avoid" data-rule="price-premium" data-moat="medium" data-industry="manufacturing" data-markets="a" data-buffett="none">
         <div class="row-main">
           <p class="row-tags">科创板 · 工业自动化（控制软件 · 智能焊接）</p>
           <h3><a href="reports/bochu-electronic-688188-20261212.html">柏楚电子（688188.SH）深度研究</a></h3>
@@ -9941,6 +10001,7 @@
   var LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
   // 三个维度走同一套逻辑：行上的属性、筛选条的 data 属性、地址栏里的一字母键
   var groups = [
+    { key: 'market', rowAttr: 'data-markets', chipAttr: 'data-market-filter', hashKey: 'mk', multi: true },
     { key: 'review', rowAttr: 'data-review', chipAttr: 'data-review-filter', hashKey: 'r' },
     { key: 'myverdict', rowAttr: 'data-myverdict', chipAttr: 'data-myverdict-filter', hashKey: 'y' },
     { key: 'industry', rowAttr: 'data-industry', chipAttr: 'data-industry-filter', hashKey: 'i' },
@@ -9948,7 +10009,7 @@
     { key: 'buffett', rowAttr: 'data-buffett', chipAttr: 'data-buffett-filter', hashKey: 'b' },
     { key: 'verdict', rowAttr: 'data-verdict', chipAttr: 'data-filter', hashKey: 'v' }
   ];
-  var state = { review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+  var state = { market: 'all', review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
   var letterChips = [];
   var letterChipByKey = {};
 
@@ -9957,8 +10018,11 @@
     group.global = {};
     group.keys = { all: true };
     rows.forEach(function (row) {
-      var value = row.getAttribute(group.rowAttr) || 'unknown';
-      group.global[value] = (group.global[value] || 0) + 1;
+      var rawValue = row.getAttribute(group.rowAttr) || 'unknown';
+      var values = group.multi ? rawValue.split(',') : [rawValue];
+      values.forEach(function (value) {
+        group.global[value] = (group.global[value] || 0) + 1;
+      });
     });
     group.chips.forEach(function (chip) {
       group.keys[chip.getAttribute(group.chipAttr)] = true;
@@ -10025,8 +10089,9 @@
     return { py: py, pyi: pyi, letters: lettersOf(chars[0]) };
   }
 
+  var industryGroup = groups.filter(function (group) { return group.key === 'industry'; })[0];
   var industryLabels = {};
-  groups[0].chips.forEach(function (chip) {
+  (industryGroup ? industryGroup.chips : []).forEach(function (chip) {
     industryLabels[chip.getAttribute('data-industry-filter')] = (chip.firstChild && chip.firstChild.nodeValue || '').trim();
   });
 
@@ -10093,7 +10158,11 @@
     for (var i = 0; i < groups.length; i += 1) {
       var group = groups[i];
       var want = overrides && overrides[group.key] !== undefined ? overrides[group.key] : state[group.key];
-      if (want !== 'all' && valueOf(row, group) !== want) return false;
+      if (want !== 'all') {
+        var rawValue = valueOf(row, group);
+        var values = group.multi ? rawValue.split(',') : [rawValue];
+        if (values.indexOf(want) === -1) return false;
+      }
     }
     var letter = overrides && overrides.letter !== undefined ? overrides.letter : state.letter;
     if (letter !== 'all') {
@@ -10240,7 +10309,7 @@
     if (visible === 0) {
       empty.textContent = state.q
         ? '没有匹配「' + state.query + '」的报告：换个公司名、证券代码或拼音首字母试试，或把首字母切回「全部」。'
-        : '这个组合下还没有报告：把行业、护城河、巴菲特体检分数或结论里的一项切回「全部」再看看。';
+        : '这个组合下还没有报告：把市场、行业、护城河、巴菲特体检分数或结论里的一项切回「全部」再看看。';
     }
     if (clearButton) clearButton.hidden = !state.q;
     if (state.q !== appliedQuery) {
@@ -10299,7 +10368,7 @@
   groups.forEach(function (group) { byHashKey[group.hashKey] = group; });
   // 地址栏是唯一真源：首次进入和之后改 hash（手输地址、前进后退、从别处点进来）走同一条解析
   function applyHash(raw) {
-    var next = { review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+    var next = { market: 'all', review: 'all', myverdict: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
     var hash = (raw || '').replace('#', '');
     if (hash.indexOf('=') !== -1) {
       hash.split('&').forEach(function (pair) {
@@ -10320,6 +10389,7 @@
     } else if (byHashKey.v.keys[hash]) {
       next.verdict = hash;
     }
+    state.market = next.market;
     state.review = next.review;
     state.myverdict = next.myverdict;
     state.industry = next.industry;
@@ -10415,7 +10485,8 @@
   };
 })();
 </script>
-<script src="assets/review-archive.js?v=20261227b" defer></script>
+<script src="assets/review-auth.js?v=20261227-owner" defer></script>
+<script src="assets/review-archive.js?v=20261227-owner" defer></script>
 <!-- pages-rebuild-20261224 -->
 </body>
 </html>
