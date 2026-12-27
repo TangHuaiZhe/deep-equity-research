@@ -1,0 +1,680 @@
+#!/usr/bin/env python3
+"""发布门禁：全站估值图表、结论正文与折现明细一致性审计。
+
+只依赖 Python 标准库，适用于 GitHub Actions 部署前检查。
+阻断项（退出码 1）：
+- 基准权益价值/最高观察市值/概率加权权益价值非正；
+- 最高观察市值 != 基准权益价值 × (1 - 安全边际要求)；
+- 三情景概率可解析时，概率加权权益价值 != Σ(概率 × 情景权益价值)；
+- 结论速览中的基准/加权/最高观察市值与图表不一致；
+- 悲观权益价值为负但正文声称“按 0 计/股权价值归零”，或缺少净负债解释；
+- 逐期折现明细首期现金流与末期现金流疑似单位错位，或权益桥接合计不一致。
+警告项（默认不阻断）：
+- 页面图表有概率加权权益价值，但正文未列出可解析的三情景概率，无法复核加权值。
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import itertools
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+
+SCENARIOS = ("悲观", "基准", "乐观")
+KEY_BY_LABEL = {"悲观": "bear", "基准": "base", "乐观": "bull"}
+CHART_LABEL_BY_LABEL = {"悲观": "悲观权益价值", "基准": "基准权益价值", "乐观": "乐观权益价值"}
+SCENARIO_COLORS = {"bear": "悲观", "base": "基准", "bull": "乐观"}
+
+
+@dataclass
+class Issue:
+    severity: str
+    code: str
+    message: str
+
+
+def parse_number(raw: str) -> float:
+    text = html.unescape(raw).strip()
+    text = text.replace(",", "").replace("−", "-").replace("–", "-").replace("—", "-")
+    text = text.replace("+", "").replace("%", "").strip()
+    return float(text)
+
+
+def text_content(fragment: str) -> str:
+    fragment = re.sub(r"<(script|style)\b.*?</\1>", " ", fragment, flags=re.S | re.I)
+    fragment = re.sub(r"<[^>]+>", " ", fragment)
+    return re.sub(r"\s+", " ", html.unescape(fragment)).strip()
+
+
+def extract_chart(doc: str) -> dict[str, float] | None:
+    figure = re.search(
+        r'<figure[^>]*class="data-chart"[^>]*>.*?<strong>公司市值与内在价值</strong>.*?</figure>',
+        doc,
+        re.S,
+    )
+    if not figure:
+        return None
+    values: dict[str, float] = {}
+    for label, raw in re.findall(
+        r'<li><span>([^<]+)</span>.*?<span class="chart-value">([^<]+)</span></li>',
+        figure.group(0),
+        re.S,
+    ):
+        try:
+            values[html.unescape(label).strip()] = parse_number(raw)
+        except ValueError:
+            continue
+    return values
+
+
+def extract_section(doc: str, title: str) -> str:
+    match = re.search(
+        r"<h2[^>]*>\s*" + re.escape(title) + r"\s*</h2>(.*?)(?=<h2\b|$)",
+        doc,
+        re.S,
+    )
+    return text_content(match.group(1)) if match else ""
+
+
+def parse_table_rows(table_html: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for row_match in re.finditer(r"<tr[^>]*>(.*?)</tr>", table_html, re.S):
+        cells = [
+            text_content(cell)
+            for cell in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row_match.group(1), re.S)
+        ]
+        if cells:
+            rows.append(cells)
+    return rows
+
+
+def extract_probability_tables(doc: str) -> tuple[dict[str, float] | None, str | None]:
+    """从估值概率表读取三情景概率，兼容纵向表和转置表。"""
+    candidates: list[dict[str, float]] = []
+    for table_html in re.findall(r"<table[^>]*>.*?</table>", doc, re.S):
+        rows = parse_table_rows(table_html)
+        if len(rows) < 2:
+            continue
+
+        # 纵向表：表头含“概率”列，行首为 悲观/基准/乐观。
+        for hi, header in enumerate(rows):
+            prob_cols = [i for i, cell in enumerate(header) if "概率" in cell]
+            if not prob_cols:
+                continue
+            prob_col = prob_cols[0]
+            mapping: dict[str, float] = {}
+            for row in rows[hi + 1:]:
+                label = next(
+                    (item for item in SCENARIOS if any(cell.startswith(item) for cell in row)),
+                    None,
+                )
+                if not label or len(row) <= prob_col:
+                    continue
+                match = re.fullmatch(r"\s*(\d{1,3}(?:\.\d+)?)\s*%?\s*", row[prob_col])
+                if match:
+                    mapping[label] = float(match.group(1))
+            if len(mapping) == 3:
+                candidates.append(mapping)
+
+        # 转置表：某一行首列为“概率”，上方表头列名是 悲观/基准/乐观。
+        for ri, row in enumerate(rows):
+            if not row or not any(cell.strip().startswith("概率") for cell in row):
+                continue
+            for hi in range(ri - 1, -1, -1):
+                header = rows[hi]
+                colmap = {
+                    cell.strip(): ci
+                    for ci, cell in enumerate(header)
+                    if cell.strip() in SCENARIOS
+                }
+                if len(colmap) != 3:
+                    continue
+                mapping = {}
+                for label, ci in colmap.items():
+                    if ci >= len(row):
+                        continue
+                    match = re.search(r"(\d{1,3}(?:\.\d+)?)\s*%", row[ci])
+                    if match:
+                        mapping[label] = float(match.group(1))
+                if len(mapping) == 3:
+                    candidates.append(mapping)
+                break
+
+    # 兼容少数旧报告里未被渲染成 <table> 的 Markdown 管道表。
+    for block in re.findall(r"<p[^>]*>\s*\|.*?</p>", doc, re.S):
+        lines = [line.strip() for line in text_content(block).split("|")]
+        # 上面的 text_content 会打散换行；直接从原始块按行解析。
+        raw = html.unescape(re.sub(r"<[^>]+>", "", block))
+        rows = []
+        for line in raw.splitlines():
+            parts = [part.strip() for part in line.strip().strip("|").split("|")]
+            if parts and any(parts):
+                rows.append(parts)
+        if len(rows) < 2:
+            continue
+        header = rows[0]
+        prob_cols = [i for i, cell in enumerate(header) if "概率" in cell]
+        if not prob_cols:
+            continue
+        prob_col = prob_cols[0]
+        mapping = {}
+        for row in rows[1:]:
+            if prob_col >= len(row):
+                continue
+            label = next((cell for cell in row if cell in SCENARIOS), None)
+            match = re.fullmatch(r"\s*(\d{1,3}(?:\.\d+)?)\s*%\s*", row[prob_col])
+            if label and match:
+                mapping[label] = float(match.group(1))
+        if len(mapping) == 3:
+            candidates.append(mapping)
+
+    if not candidates:
+        return None, None
+    for mapping in candidates:
+        if abs(sum(mapping.values()) - 100.0) <= 0.5:
+            return mapping, "table"
+    return candidates[0], "table"
+
+
+def _mapping_from_context(
+    triple: tuple[float, float, float], context: str
+) -> tuple[int, dict[str, float] | None]:
+    """把文本里的三个百分比映射到 悲观/基准/乐观，返回 (可靠度, 映射)。"""
+    a, b, c = triple
+    if abs(a + b + c - 100.0) > 0.2 or any(v <= 0 for v in triple):
+        return 0, None
+
+    # 数字前紧跟情景名：悲观 30%、基准 50%、乐观 20%。
+    inline: dict[str, float] = {}
+    for match in re.finditer(
+        r"(悲观|基准|乐观)[^%0-9]{0,4}(\d{1,3}(?:\.\d+)?)\s*%", context
+    ):
+        label = match.group(1)
+        if label not in inline:
+            inline[label] = float(match.group(2))
+    if len(inline) == 3 and set(inline.values()) == set(triple):
+        return 100, {label: inline[label] for label in SCENARIOS}
+
+    # 明确的标签顺序：悲观/基准/乐观概率 30%/50%/20%，或句中三个情景名首次出现顺序。
+    order_match = re.search(
+        r"(悲观|基准|乐观)\s*[/／、,，]\s*(悲观|基准|乐观)\s*[/／、,，]\s*(悲观|基准|乐观)",
+        context,
+    )
+    if order_match and len(set(order_match.groups())) == 3:
+        return 100, dict(zip(order_match.groups(), triple))
+
+    labels: list[str] = []
+    for match in re.finditer(r"悲观|基准|乐观", context):
+        label = match.group(0)
+        if label not in labels:
+            labels.append(label)
+    if len(labels) == 3:
+        return 90, dict(zip(labels, triple))
+
+    # 默认按“悲观/基准/乐观”顺序。
+    return 50, dict(zip(SCENARIOS, triple))
+
+
+def _triple_matches_weighted(mapping: dict[str, float], chart: dict[str, float]) -> bool:
+    if not all(label in chart for label in CHART_LABEL_BY_LABEL.values()):
+        return False
+    expected = sum(
+        mapping[label] / 100.0 * chart[CHART_LABEL_BY_LABEL[label]] for label in SCENARIOS
+    )
+    weighted = chart.get("概率加权权益价值")
+    return weighted is not None and abs(expected - weighted) <= max(0.05, abs(expected) * 0.01)
+
+
+def extract_text_probabilities(
+    text: str, chart: dict[str, float] | None = None
+) -> dict[str, float] | None:
+    """从正文中的概率赋权句提取三情景概率。
+
+    只接受明确的概率赋值句（“三情景概率 30%/50%/20%”“主观概率 悲观 35%…”等），
+    避免把“悲观 -46%、基准 +3%、乐观 +59%”或敏感性测试里的百分比错误当成概率。
+    """
+    candidates: list[tuple[int, int, int, dict[str, float]]] = []
+    order_idx = 0
+    for sentence in re.split(r"[。；;]", text):
+        sentence = sentence.strip()
+        if not sentence or not re.search(r"概率|赋权|主观", sentence):
+            continue
+        keyword_spans = [
+            (m.start(), m.end())
+            for m in re.finditer(r"概率|赋权|主观", sentence)
+        ]
+
+        def keyword_distance(start: int, end: int) -> int:
+            distances = []
+            for kw_start, kw_end in keyword_spans:
+                if kw_end <= start:
+                    distances.append(start - kw_end)
+                elif kw_start >= end:
+                    distances.append(kw_start - end)
+                else:
+                    distances.append(0)
+            return min(distances) if distances else 999
+
+        def add_candidate(
+            triple: tuple[float, float, float], context: str, span: tuple[int, int]
+        ) -> None:
+            nonlocal order_idx
+            score, mapping = _mapping_from_context(triple, context)
+            if mapping is not None:
+                candidates.append(
+                    (keyword_distance(*span), -score, order_idx, mapping)
+                )
+                order_idx += 1
+
+        # 斜杠分隔的 30%/50%/20% 或 30/50/20。
+        for match in re.finditer(
+            r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*%?\s*[/／]\s*(\d{1,3}(?:\.\d+)?)\s*%?\s*[/／]\s*(\d{1,3}(?:\.\d+)?)\s*%?",
+            sentence,
+        ):
+            triple = tuple(float(x) for x in match.groups())
+            context = sentence[max(0, match.start() - 35):match.end() + 10]
+            add_candidate(triple, context, (match.start(), match.end()))
+
+        # 三个百分比连续出现：悲观 30%、基准 50%、乐观 20%。
+        percents = [
+            (m.start(), m.end(), float(m.group(1)))
+            for m in re.finditer(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*%", sentence)
+        ]
+        for i in range(len(percents) - 2):
+            for j in range(i + 1, len(percents) - 1):
+                if percents[j][0] - percents[i][1] > 80:
+                    break
+                for k in range(j + 1, len(percents)):
+                    a, b, c = percents[i], percents[j], percents[k]
+                    if c[0] - b[1] > 80:
+                        break
+                    triple = (a[2], b[2], c[2])
+                    if abs(sum(triple) - 100.0) > 0.2:
+                        continue
+                    context = sentence[max(0, a[0] - 35):c[1] + 10]
+                    add_candidate(triple, context, (a[0], c[1]))
+
+    if candidates:
+        ordered = sorted(candidates)
+        if chart is not None:
+            for _, _, _, mapping in ordered:
+                if _triple_matches_weighted(mapping, chart):
+                    return mapping
+        return ordered[0][3]
+
+    # 两情景概率 + 第三情景由合计 100% 推断；仅在结果能复算图表加权值时采用，
+    # 避免把“悲观收益率 -46% / 乐观 +59%”之类的文本误当概率。
+    label_values: dict[str, set[float]] = {label: set() for label in SCENARIOS}
+    for match in re.finditer(
+        r"(悲观|基准|乐观)[^。；]{0,25}?[（(]\s*(\d{1,3}(?:\.\d+)?)\s*%\s*(?:概率|权重)?\s*[）)]",
+        text,
+    ):
+        value = float(match.group(2))
+        if 0 < value < 100:
+            label_values[match.group(1)].add(value)
+
+    nonempty = {label: sorted(values) for label, values in label_values.items() if values}
+    if 2 <= len(nonempty) <= 3:
+        labels = list(nonempty)
+        options = [nonempty[label] for label in labels]
+        for combo in itertools.product(*options):
+            if len(set(combo)) != len(combo):
+                continue
+            if len(labels) == 2:
+                missing = next(label for label in SCENARIOS if label not in nonempty)
+                remaining = 100.0 - sum(combo)
+                if remaining <= 0:
+                    continue
+                mapping = dict(zip(labels, combo))
+                mapping[missing] = remaining
+            else:
+                if abs(sum(combo) - 100.0) > 0.2:
+                    continue
+                mapping = dict(zip(labels, combo))
+            if chart is None or _triple_matches_weighted(mapping, chart):
+                return mapping
+    return None
+
+
+def extract_margin(text: str) -> float | None:
+    for pattern in (
+        r"安全边际采用(?:悲观|基准|乐观)情景[，,]\s*要求折价\s*([\d.]+)\s*%",
+        r"要求折价\s*([\d.]+)\s*%",
+    ):
+        match = re.search(pattern, text)
+        if match:
+            return float(match.group(1)) / 100.0
+    return None
+
+
+def _check_conclusion_lines(
+    conclusion: str, chart: dict[str, float], issues: list[Issue]
+) -> None:
+    patterns = {
+        "基准权益价值": r"基准(?:情景)?(?:权益价值|权益|价值)\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
+        "概率加权权益价值": r"概率加权(?:权益价值|权益|价值)?\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
+        "最高观察市值": r"(?:最高观察市值|最高观察价值|观察上限|观察市值上限)\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
+    }
+    for label, pattern in patterns.items():
+        if label not in chart:
+            continue
+        for raw in re.findall(pattern, conclusion):
+            try:
+                text_value = parse_number(raw)
+            except ValueError:
+                continue
+            chart_value = chart[label]
+            tolerance = max(0.2, abs(chart_value) * 0.02)
+            if abs(text_value - chart_value) > tolerance:
+                issues.append(
+                    Issue(
+                        "error",
+                        "TEXT_CHART_MISMATCH",
+                        f"结论速览中的{label} {text_value:g} 亿元与图表 {chart_value:g} 亿元不一致",
+                    )
+                )
+
+
+def _check_negative_bear(doc: str, chart: dict[str, float], issues: list[Issue]) -> None:
+    if chart.get("悲观权益价值", 0.0) >= 0:
+        return
+    full_text = text_content(doc)
+    forbidden = re.search(
+        r"按\s*0\s*计|悲观[^。；]{0,25}[（(]\s*(?:股权价值归零|股权归零|股东权益归零|权益价值归零)\s*[)）]|悲观[^。；]{0,10}权益[^。；]{0,6}(?:归零|为\s*0)",
+        full_text,
+    )
+    if forbidden:
+        issues.append(
+            Issue(
+                "error",
+                "NEG_BEAR_WORDING",
+                f"图表悲观权益为负值 {chart['悲观权益价值']:g} 亿元，但正文写有“{forbidden.group(0)}”",
+            )
+        )
+    if not re.search(
+        r"净负债|净债务|资不抵债|不足以覆盖|低于净负债|净负债高于|股东权益为负|权益价值为负|权益为负",
+        full_text,
+    ):
+        issues.append(
+            Issue(
+                "error",
+                "NEG_BEAR_EXPLANATION",
+                "悲观权益为负值，但正文未说明经营价值低于净负债/股东权益为负",
+            )
+        )
+
+
+def _check_details(
+    doc: str, chart: dict[str, float], issues: list[Issue]
+) -> None:
+    details = {
+        label: body
+        for label, body in re.findall(
+            r"<details[^>]*><summary>\s*(悲观|基准|乐观)情景逐期折现和权益桥接\s*</summary>(.*?)</details>",
+            doc,
+            re.S,
+        )
+    }
+    for label in SCENARIOS:
+        if label not in details:
+            issues.append(
+                Issue("error", "DETAIL_MISSING", f"缺少{label}情景逐期折现和权益桥接明细")
+            )
+            continue
+        body = details[label]
+        detail_text = text_content(body)
+        tables = re.findall(r"<table[^>]*>.*?</table>", body, re.S)
+
+        next_cash_flow = None
+        match = re.search(r"首期现金流\s*([−\-]?[\d,]+(?:\.\d+)?)\s*亿元", detail_text)
+        if match:
+            next_cash_flow = parse_number(match.group(1))
+
+        if len(tables) < 2:
+            issues.append(
+                Issue("error", "DETAIL_PARSE", f"{label}情景明细表结构不完整")
+            )
+            continue
+
+        cash_rows = parse_table_rows(tables[0])
+        last_cash_flow = None
+        if len(cash_rows) >= 2 and len(cash_rows[-1]) >= 2:
+            try:
+                last_cash_flow = parse_number(cash_rows[-1][1])
+            except ValueError:
+                last_cash_flow = None
+        if next_cash_flow is not None and last_cash_flow and last_cash_flow > 0:
+            ratio = next_cash_flow / last_cash_flow
+            if ratio < 0.02 or ratio > 50:
+                issues.append(
+                    Issue(
+                        "error",
+                        "DETAIL_TERMINAL_SCALE",
+                        f"{label}情景首期现金流 {next_cash_flow:g} 亿元与末期现金流 "
+                        f"{last_cash_flow:g} 亿元相差 {ratio:.4g} 倍，疑似单位未换算",
+                    )
+                )
+
+        bridge_rows = parse_table_rows(tables[1])
+        operating_pv = equity_value = None
+        adjustments: list[float] = []
+        in_bridge = False
+        for row in bridge_rows:
+            if len(row) < 2:
+                continue
+            key, raw_value = row[0], row[1]
+            if "现金流合计现值" in key:
+                try:
+                    operating_pv = parse_number(raw_value)
+                except ValueError:
+                    operating_pv = None
+                in_bridge = True
+            elif "普通股权益价值" in key:
+                try:
+                    equity_value = parse_number(raw_value)
+                except ValueError:
+                    equity_value = None
+                in_bridge = False
+            elif in_bridge and "%" not in raw_value:
+                try:
+                    adjustments.append(parse_number(raw_value))
+                except ValueError:
+                    continue
+
+        if operating_pv is None or equity_value is None:
+            issues.append(
+                Issue("error", "DETAIL_PARSE", f"{label}情景权益桥接行缺失或无法解析")
+            )
+            continue
+        bridge_sum = operating_pv + sum(adjustments)
+        if abs(bridge_sum - equity_value) > max(0.05, abs(equity_value) * 0.005):
+            issues.append(
+                Issue(
+                    "error",
+                    "DETAIL_BRIDGE_MISMATCH",
+                    f"{label}情景权益桥接合计 {bridge_sum:g} 亿元 != 普通股权益价值 {equity_value:g} 亿元，"
+                    "疑似调整项单位未展示",
+                )
+            )
+        chart_value = chart.get(CHART_LABEL_BY_LABEL[label])
+        if chart_value is not None:
+            if abs(equity_value - chart_value) > max(0.05, abs(chart_value) * 0.01):
+                issues.append(
+                    Issue(
+                        "error",
+                        "DETAIL_CHART_MISMATCH",
+                        f"{label}情景明细权益 {equity_value:g} 亿元与图表 {chart_value:g} 亿元不一致",
+                    )
+                )
+
+
+def audit_report(path: Path) -> tuple[bool, list[Issue]]:
+    doc = path.read_text(encoding="utf-8")
+    chart = extract_chart(doc)
+    if not chart or "基准权益价值" not in chart:
+        return False, []
+
+    issues: list[Issue] = []
+    base_equity = chart.get("基准权益价值")
+    ceiling = chart.get("最高观察市值")
+    weighted = chart.get("概率加权权益价值")
+
+    if base_equity is None or base_equity <= 0:
+        issues.append(
+            Issue("error", "VAL_BASE_NONPOSITIVE", f"基准权益价值非正：{base_equity}")
+        )
+    if ceiling is None or ceiling <= 0:
+        issues.append(
+            Issue("error", "VAL_CEILING_NONPOSITIVE", f"最高观察市值非正：{ceiling}")
+        )
+    if weighted is not None and weighted <= 0:
+        issues.append(
+            Issue("error", "VAL_WEIGHTED_NONPOSITIVE", f"概率加权权益价值非正：{weighted}")
+        )
+
+    # 三情景排序。
+    for left, right in (("悲观权益价值", "基准权益价值"), ("基准权益价值", "乐观权益价值")):
+        if left in chart and right in chart and chart[left] > chart[right] + 0.01:
+            issues.append(
+                Issue(
+                    "error",
+                    "VAL_SCENARIO_ORDER",
+                    f"{left} {chart[left]:g} 高于 {right} {chart[right]:g}",
+                )
+            )
+
+    full_text = text_content(doc)
+    margin = extract_margin(full_text)
+    if margin is None:
+        issues.append(
+            Issue("error", "VAL_MARGIN_MISSING", "未找到安全边际要求折价比例")
+        )
+    elif not 0.05 <= margin <= 0.60:
+        issues.append(
+            Issue("error", "VAL_MARGIN_ABNORMAL", f"安全边际要求折价比例异常：{margin:.0%}")
+        )
+    elif base_equity is not None and base_equity > 0 and ceiling is not None:
+        expected_ceiling = base_equity * (1.0 - margin)
+        if abs(expected_ceiling - ceiling) > max(0.05, abs(expected_ceiling) * 0.005):
+            issues.append(
+                Issue(
+                    "error",
+                    "VAL_CEILING_FORMULA",
+                    f"最高观察市值 {ceiling:g} 亿元 != 基准权益价值 {base_equity:g} × "
+                    f"(1 − {margin:.0%}) = {expected_ceiling:.2f} 亿元",
+                )
+            )
+
+    table_probs, _ = extract_probability_tables(doc)
+    text_probs = extract_text_probabilities(full_text, chart)
+    if weighted is not None:
+        probs = table_probs or text_probs
+        if probs is None:
+            issues.append(
+                Issue(
+                    "warning",
+                    "VAL_WEIGHTED_UNVERIFIED",
+                    f"未找到可解析的三情景概率，无法复核概率加权权益价值 {weighted:g} 亿元",
+                )
+            )
+        else:
+            total_prob = sum(probs.values())
+            if abs(total_prob - 100.0) > 0.2:
+                issues.append(
+                    Issue(
+                        "error",
+                        "VAL_PROBABILITY_SUM",
+                        f"三情景概率合计 {total_prob:g}%，不等于 100%",
+                    )
+                )
+            elif all(label in chart for label in CHART_LABEL_BY_LABEL.values()):
+                expected_weighted = sum(
+                    probs[label] / 100.0 * chart[CHART_LABEL_BY_LABEL[label]]
+                    for label in SCENARIOS
+                )
+                if abs(expected_weighted - weighted) > max(
+                    0.05, abs(expected_weighted) * 0.01
+                ):
+                    issues.append(
+                        Issue(
+                            "error",
+                            "VAL_WEIGHTED_MISMATCH",
+                            f"概率加权权益价值 {weighted:g} 亿元 != Σ(概率 × 情景权益) = "
+                            f"{expected_weighted:.2f} 亿元（概率 {probs}）",
+                        )
+                    )
+
+    conclusion = extract_section(doc, "结论速览")
+    if conclusion:
+        _check_conclusion_lines(conclusion, chart, issues)
+
+    _check_negative_bear(doc, chart, issues)
+    _check_details(doc, chart, issues)
+    return True, issues
+
+
+def audit_site(site_dir: Path, strict: bool = False) -> dict:
+    reports_dir = site_dir / "reports"
+    if not reports_dir.is_dir():
+        raise FileNotFoundError(f"报告目录不存在：{reports_dir}")
+    results = []
+    skipped = []
+    for path in sorted(reports_dir.glob("*.html")):
+        checked, issues = audit_report(path)
+        if not checked:
+            skipped.append(path.name)
+            continue
+        results.append((path.name, issues))
+
+    errors = [
+        (name, issue)
+        for name, issues in results
+        for issue in issues
+        if issue.severity == "error"
+    ]
+    warnings = [
+        (name, issue)
+        for name, issues in results
+        for issue in issues
+        if issue.severity == "warning"
+    ]
+    failed = bool(errors) or (strict and bool(warnings))
+    return {
+        "checked": len(results),
+        "skipped": skipped,
+        "errors": errors,
+        "warnings": warnings,
+        "failed": failed,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="全站估值数据发布门禁")
+    parser.add_argument("site_dir", nargs="?", default="site", help="站点目录（默认 site）")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="把警告也视为失败（例如未披露三情景概率）",
+    )
+    args = parser.parse_args(argv)
+    summary = audit_site(Path(args.site_dir), strict=args.strict)
+    for name, issue in summary["errors"]:
+        print(f"ERROR {name} [{issue.code}] {issue.message}")
+    for name, issue in summary["warnings"]:
+        print(f"WARN  {name} [{issue.code}] {issue.message}")
+    skipped = summary["skipped"]
+    skip_note = f"，跳过 {len(skipped)} 份无估值图表/旧版报告" if skipped else ""
+    status = "未通过" if summary["failed"] else "通过"
+    print(
+        f"发布门禁{status}：检查 {summary['checked']} 份，"
+        f"错误 {len(summary['errors'])} 条，警告 {len(summary['warnings'])} 条{skip_note}。"
+    )
+    return 1 if summary["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

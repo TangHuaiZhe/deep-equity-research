@@ -1,0 +1,270 @@
+"""发布门禁 site_audit.py 的回归测试：覆盖估值口径、正文/图表一致性、负权益措辞与 CLI 退出码。"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import site_audit  # noqa: E402
+
+
+DEFAULT_CHART = {
+    "当前总市值": 120.0,
+    "悲观权益价值": 50.0,
+    "基准权益价值": 100.0,
+    "乐观权益价值": 150.0,
+    "概率加权权益价值": 95.0,
+    "最高观察市值": 80.0,
+}
+
+DEFAULT_PROB_TABLE = """<table>
+<thead><tr><th>情景</th><th>权益价值（亿元）</th><th>概率</th></tr></thead>
+<tbody>
+<tr><td>悲观</td><td>50</td><td>30%</td></tr>
+<tr><td>基准</td><td>100</td><td>50%</td></tr>
+<tr><td>乐观</td><td>150</td><td>20%</td></tr>
+</tbody></table>"""
+
+
+def _details(label: str, equity: float, pv: float, adjustment: float = 10.0,
+             next_cf: float = 10.0, last_cf: float = 10.5) -> str:
+    return f"""<details open><summary>{label}情景逐期折现和权益桥接</summary>
+<p>首期现金流 {next_cf} 亿元</p>
+<table><tr><td>年度</td><td>现金流（亿元）</td></tr>
+<tr><td>2027</td><td>{next_cf}</td></tr>
+<tr><td>2028</td><td>{last_cf}</td></tr></table>
+<table><tr><td>项目</td><td>金额（亿元）</td></tr>
+<tr><td>现金流合计现值</td><td>{pv}</td></tr>
+<tr><td>加：净现金</td><td>{adjustment}</td></tr>
+<tr><td>普通股权益价值</td><td>{equity}</td></tr></table>
+</details>"""
+
+
+def build_report(
+    chart: dict[str, float] | None = None,
+    *,
+    margin: str = "20%",
+    conclusion: str = "基准情景权益价值 100 亿元；概率加权权益价值 95 亿元；最高观察市值 80 亿元。",
+    probability_table: str = DEFAULT_PROB_TABLE,
+    extra_body: str = "",
+    details: dict[str, str] | None = None,
+) -> str:
+    values = dict(DEFAULT_CHART if chart is None else chart)
+    chart_items = "".join(
+        f'<li><span>{label}</span><span class="chart-value">{value}</span></li>'
+        for label, value in values.items()
+    )
+    if details is None:
+        details = {
+            "悲观": _details("悲观", values["悲观权益价值"], values["悲观权益价值"] - 10.0),
+            "基准": _details("基准", values["基准权益价值"], values["基准权益价值"] - 10.0),
+            "乐观": _details("乐观", values["乐观权益价值"], values["乐观权益价值"] - 10.0),
+        }
+    details_html = "".join(details[label] for label in ("悲观", "基准", "乐观") if label in details)
+    return f"""<!doctype html><html><body>
+<figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong></figcaption><ul>{chart_items}</ul></figure>
+<p>安全边际采用基准情景，要求折价 {margin}。</p>
+<h2>结论速览</h2><p>{conclusion}</p>
+<h2>估值</h2>{probability_table}{extra_body}
+{details_html}
+</body></html>"""
+
+
+class SiteAuditTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.site = Path(self.tmp.name) / "site"
+        (self.site / "reports").mkdir(parents=True)
+
+    def _audit(self, html: str) -> list[str]:
+        path = self.site / "reports" / "sample.html"
+        path.write_text(html, encoding="utf-8")
+        checked, issues = site_audit.audit_report(path)
+        self.assertTrue(checked)
+        return [issue.code for issue in issues]
+
+    def _main(self, *args: str) -> tuple[int, str]:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            code = site_audit.main(list(args))
+        return code, stdout.getvalue()
+
+    def test_valid_report_passes(self) -> None:
+        self.assertEqual(self._audit(build_report()), [])
+
+    def test_ceiling_formula_mismatch(self) -> None:
+        chart = dict(DEFAULT_CHART, 最高观察市值=90.0)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 95 亿元；最高观察市值 90 亿元。",
+        )
+        self.assertIn("VAL_CEILING_FORMULA", self._audit(html))
+
+    def test_weighted_value_mismatch(self) -> None:
+        chart = dict(DEFAULT_CHART, 概率加权权益价值=100.0)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 100 亿元；最高观察市值 80 亿元。",
+        )
+        self.assertIn("VAL_WEIGHTED_MISMATCH", self._audit(html))
+
+    def test_base_and_weighted_nonpositive(self) -> None:
+        chart = dict(DEFAULT_CHART, 基准权益价值=-10.0, 概率加权权益价值=-5.0)
+        self.assertIn("VAL_BASE_NONPOSITIVE", self._audit(build_report(chart)))
+        self.assertIn("VAL_WEIGHTED_NONPOSITIVE", self._audit(build_report(chart)))
+
+    def test_conclusion_text_chart_mismatch(self) -> None:
+        html = build_report(
+            conclusion="基准情景权益价值 130 亿元；概率加权权益价值 95 亿元；最高观察市值 80 亿元。",
+        )
+        self.assertIn("TEXT_CHART_MISMATCH", self._audit(html))
+
+    def test_negative_bear_wording_and_explanation(self) -> None:
+        chart = dict(DEFAULT_CHART, 悲观权益价值=-5.0, 概率加权权益价值=78.5)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 78.5 亿元；最高观察市值 80 亿元。",
+            extra_body="<p>悲观 -5 亿元（股权归零）。</p>",
+        )
+        codes = self._audit(html)
+        self.assertIn("NEG_BEAR_WORDING", codes)
+        self.assertIn("NEG_BEAR_EXPLANATION", codes)
+
+    def test_negative_bear_zero_wording_is_blocked(self) -> None:
+        chart = dict(DEFAULT_CHART, 悲观权益价值=-5.0, 概率加权权益价值=78.5)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 78.5 亿元；最高观察市值 80 亿元。",
+            extra_body="<p>悲观情景权益按 0 计，企业价值低于净负债。</p>",
+        )
+        codes = self._audit(html)
+        self.assertIn("NEG_BEAR_WORDING", codes)
+        self.assertNotIn("NEG_BEAR_EXPLANATION", codes)
+
+    def test_negative_bear_with_net_debt_explanation_passes(self) -> None:
+        chart = dict(DEFAULT_CHART, 悲观权益价值=-5.0, 概率加权权益价值=78.5)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 78.5 亿元；最高观察市值 80 亿元。",
+            extra_body="<p>悲观情景股东权益为负：企业价值不足以覆盖净负债。</p>",
+        )
+        self.assertEqual(self._audit(html), [])
+
+    def test_details_terminal_scale(self) -> None:
+        details = {
+            "悲观": _details("悲观", 50.0, 40.0),
+            "基准": _details("基准", 100.0, 90.0, next_cf=0.01, last_cf=10.5),
+            "乐观": _details("乐观", 150.0, 140.0),
+        }
+        self.assertIn("DETAIL_TERMINAL_SCALE", self._audit(build_report(details=details)))
+
+    def test_details_bridge_mismatch(self) -> None:
+        details = {
+            "悲观": _details("悲观", 50.0, 40.0),
+            "基准": _details("基准", 100.0, 90.0, adjustment=1.0),
+            "乐观": _details("乐观", 150.0, 140.0),
+        }
+        self.assertIn("DETAIL_BRIDGE_MISMATCH", self._audit(build_report(details=details)))
+
+    def test_details_missing(self) -> None:
+        details = {"悲观": _details("悲观", 50.0, 40.0), "基准": _details("基准", 100.0, 90.0)}
+        self.assertIn("DETAIL_MISSING", self._audit(build_report(details=details)))
+
+    def test_transposed_probability_table(self) -> None:
+        table = """<table>
+<tr><th>假设</th><th>基准</th><th>悲观</th><th>乐观</th></tr>
+<tr><td>概率</td><td>50%</td><td>30%</td><td>20%</td></tr>
+</table>"""
+        html = build_report(probability_table=table)
+        doc_path = self.site / "reports" / "transposed.html"
+        doc_path.write_text(html, encoding="utf-8")
+        probs, source = site_audit.extract_probability_tables(html)
+        self.assertEqual(source, "table")
+        self.assertEqual(probs, {"悲观": 30.0, "基准": 50.0, "乐观": 20.0})
+        self.assertEqual(self._audit(html), [])
+
+    def test_probability_table_tolerates_evidence_superscript(self) -> None:
+        table = """<table>
+<thead><tr><th>情景</th><th>权益价值（亿元）</th><th>概率</th></tr></thead>
+<tbody>
+<tr><td>悲观 <sup class="ev-mark">F</sup></td><td>50</td><td>30%</td></tr>
+<tr><td>基准 <sup class="ev-mark">F</sup></td><td>100</td><td>50%</td></tr>
+<tr><td>乐观 <sup class="ev-mark">F</sup></td><td>150</td><td>20%</td></tr>
+</tbody></table>"""
+        probs, _ = site_audit.extract_probability_tables(build_report(probability_table=table))
+        self.assertEqual(probs, {"悲观": 30.0, "基准": 50.0, "乐观": 20.0})
+
+    def test_pipe_probability_table_fallback(self) -> None:
+        table = """<p>
+| 情景 | 权益价值（亿元） | 概率 |
+| 悲观 | 50 | 30% |
+| 基准 | 100 | 50% |
+| 乐观 | 150 | 20% |
+</p>"""
+        probs, _ = site_audit.extract_probability_tables(build_report(probability_table=table))
+        self.assertEqual(probs, {"悲观": 30.0, "基准": 50.0, "乐观": 20.0})
+
+    def test_text_probabilities_prefer_candidate_matching_chart(self) -> None:
+        chart = {
+            "悲观权益价值": 9.08,
+            "基准权益价值": 36.77,
+            "乐观权益价值": 321.36,
+            "概率加权权益价值": 99.61,
+        }
+        text = (
+            "概率设悲观 30%、基准 45%、乐观 25%。"
+            "±10 个百分点情景概率的敏感性为：悲观 20%/基准 50%/乐观 30%，对应概率加权权益价值 116.6 亿元。"
+        )
+        probs = site_audit.extract_text_probabilities(text, chart)
+        self.assertEqual(probs, {"悲观": 30.0, "基准": 45.0, "乐观": 25.0})
+
+    def test_sensitivity_only_text_still_reports_mismatch(self) -> None:
+        chart = dict(DEFAULT_CHART, 概率加权权益价值=99.61)
+        html = build_report(
+            chart,
+            conclusion="基准情景权益价值 100 亿元；概率加权权益价值 99.61 亿元；最高观察市值 80 亿元。",
+            probability_table="",
+            extra_body="<p>情景概率的敏感性为：悲观 20%/基准 50%/乐观 30%。</p>",
+        )
+        self.assertIn("VAL_WEIGHTED_MISMATCH", self._audit(html))
+
+    def test_cli_exit_codes(self) -> None:
+        good = build_report()
+        bad = build_report(conclusion="基准情景权益价值 999 亿元；概率加权权益价值 95 亿元；最高观察市值 80 亿元。")
+        report_path = self.site / "reports" / "sample.html"
+        report_path.write_text(good, encoding="utf-8")
+        code, output = self._main(str(self.site))
+        self.assertEqual(code, 0, output)
+        self.assertIn("发布门禁通过", output)
+
+        report_path.write_text(bad, encoding="utf-8")
+        code, output = self._main(str(self.site))
+        self.assertEqual(code, 1, output)
+        self.assertIn("TEXT_CHART_MISMATCH", output)
+
+        warning_only = build_report(probability_table="")
+        report_path.write_text(warning_only, encoding="utf-8")
+        code, _ = self._main(str(self.site))
+        self.assertEqual(code, 0)
+        code, _ = self._main("--strict", str(self.site))
+        self.assertEqual(code, 1)
+
+    def test_real_site_has_no_blocking_errors(self) -> None:
+        if not (ROOT / "site" / "reports").is_dir():
+            self.skipTest("站点报告目录不存在")
+        summary = site_audit.audit_site(ROOT / "site")
+        self.assertGreater(summary["checked"], 100)
+        self.assertFalse(summary["failed"], summary["errors"])
+        self.assertEqual(summary["errors"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
