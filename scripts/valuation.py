@@ -137,6 +137,11 @@ def _scenario_value(scenario: dict, label: str, method: str,
                          f"{period}.amount")
         if years <= previous_time:
             raise ValueError(f"{label} 的现金流折现时点须为正数且递增")
+        if years > 30:
+            raise ValueError(
+                f"{period}.years 为 {years:g}，超过 30 年：折现年数须填相对估值基准日的年数"
+                "（如 0.5、1.5），不是日历年"
+            )
         try:
             discounted = _number(amount * math.exp(-years * log_rate), f"{period} 的现值")
         except OverflowError as error:

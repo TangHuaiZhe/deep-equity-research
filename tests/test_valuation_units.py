@@ -60,6 +60,15 @@ class ValuationUnitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "valuation.unit"):
             assess_price(pack)
 
+    def test_calendar_year_discount_is_rejected(self) -> None:
+        """折现年数写成日历年会让现值归零，须报错而不是静默产出负权益价值。"""
+        pack = delivery_pack()
+        for scenario in pack["valuation"]["scenarios"].values():
+            for i, row in enumerate(scenario["cash_flows"], start=1):
+                row["years"] = 2026 + i
+        with self.assertRaisesRegex(ValueError, "不是日历年"):
+            assess_price(pack)
+
 
 def _amount_review_errors(pack: dict) -> list[str]:
     return [e for e in validate_fact_pack(pack).errors if "量级" in e]
