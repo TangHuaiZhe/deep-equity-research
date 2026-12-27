@@ -860,6 +860,9 @@ def _evidence_index(pack: dict) -> str:
     )
 
 
+# 我的复盘标记：报告页顶部的「未看／已看／已复盘 + 一句话点评」，数据写回仓库
+# site/data/reviews.json（GitHub Contents API，令牌只存读者本机浏览器）。
+REVIEW_SCRIPT = '<script src="../assets/review-report.js?v=20261227a" defer></script>'
 EVIDENCE_SCRIPT = """<script>
 (function () {
   function open(target) {
@@ -1146,7 +1149,7 @@ def render_html(markdown: str, pack: dict) -> str:
         '<nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p>'
         f'<ul>{navigation}</ul></nav>'
         f'<main>{limitations}{content}</main></div>'
-        f'{EVIDENCE_SCRIPT}{TOC_SCRIPT}</body></html>\n'
+        f'{REVIEW_SCRIPT}{EVIDENCE_SCRIPT}{TOC_SCRIPT}</body></html>\n'
     )
     index = _DocumentIndex()
     index.feed(document)

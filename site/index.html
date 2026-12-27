@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="可追溯、可复算的上市公司基本面研究报告清单。事实、判断与假设分开标注。">
   <title>Deep Equity Research（深度股票研究）｜研究报告清单</title>
-  <link rel="stylesheet" href="styles.css?v=20261223a">
+  <link rel="stylesheet" href="styles.css?v=20261227a">
   <link rel="stylesheet" href="industry.css?v=20261223a">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261222a"></head>
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="index-dark.css?v=20261227a"></head>
 <body>
   <header class="site-header">
     <a class="brand" href="./">Deep Equity Research · 深度股票研究</a>
@@ -54,6 +54,15 @@
         <div class="filter-bar__row" id="letter-filter-row" hidden>
           <p class="filter-bar__label" id="letter-filter-label">按首字母筛选</p>
           <div class="filter-chips filter-chips--letter" id="letter-filter" role="group" aria-labelledby="letter-filter-label"></div>
+        </div>
+        <div class="filter-bar__row" id="review-filter-row" hidden>
+          <p class="filter-bar__label" id="review-filter-label" title="在报告页顶部标记「未看／已看／已复盘」并写一句点评，状态随站点一起保存">按我的复盘筛选</p>
+          <div class="filter-chips filter-chips--review" role="group" aria-labelledby="review-filter-label">
+            <button type="button" class="filter-chip is-active" data-review-filter="all" aria-pressed="true">全部<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-review-filter="reviewed" aria-pressed="false">已复盘<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-review-filter="read" aria-pressed="false">已看<span class="filter-count"></span></button>
+            <button type="button" class="filter-chip" data-review-filter="none" aria-pressed="false">未看<span class="filter-count"></span></button>
+          </div>
         </div>
         <div class="filter-bar__row">
           <p class="filter-bar__label" id="industry-filter-label">按行业筛选</p>
@@ -9834,12 +9843,13 @@
   var LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
   // 三个维度走同一套逻辑：行上的属性、筛选条的 data 属性、地址栏里的一字母键
   var groups = [
+    { key: 'review', rowAttr: 'data-review', chipAttr: 'data-review-filter', hashKey: 'r' },
     { key: 'industry', rowAttr: 'data-industry', chipAttr: 'data-industry-filter', hashKey: 'i' },
     { key: 'moat', rowAttr: 'data-moat', chipAttr: 'data-moat-filter', hashKey: 'm' },
     { key: 'buffett', rowAttr: 'data-buffett', chipAttr: 'data-buffett-filter', hashKey: 'b' },
     { key: 'verdict', rowAttr: 'data-verdict', chipAttr: 'data-filter', hashKey: 'v' }
   ];
-  var state = { industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+  var state = { review: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
   var letterChips = [];
   var letterChipByKey = {};
 
@@ -10190,7 +10200,7 @@
   groups.forEach(function (group) { byHashKey[group.hashKey] = group; });
   // 地址栏是唯一真源：首次进入和之后改 hash（手输地址、前进后退、从别处点进来）走同一条解析
   function applyHash(raw) {
-    var next = { industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
+    var next = { review: 'all', industry: 'all', moat: 'all', buffett: 'all', verdict: 'all', letter: 'all', query: '', q: '' };
     var hash = (raw || '').replace('#', '');
     if (hash.indexOf('=') !== -1) {
       hash.split('&').forEach(function (pair) {
@@ -10211,6 +10221,7 @@
     } else if (byHashKey.v.keys[hash]) {
       next.verdict = hash;
     }
+    state.review = next.review;
     state.industry = next.industry;
     state.moat = next.moat;
     state.buffett = next.buffett;
@@ -10285,8 +10296,24 @@
       setQuery('', true);
     }
   });
+
+  // 复盘数据由 assets/review-archive.js 取回后回填：行上的 data-review 变了，
+  // 档位计数、深链和当前筛选都要按新数据重算一遍。
+  window.DERReviewRefresh = function () {
+    var group = null;
+    groups.forEach(function (item) { if (item.key === 'review') group = item; });
+    if (!group) return;
+    group.global = {};
+    rows.forEach(function (row) {
+      var value = row.getAttribute('data-review') || 'unknown';
+      group.global[value] = (group.global[value] || 0) + 1;
+    });
+    applyHash(location.hash);
+    apply(false);
+  };
 })();
 </script>
+<script src="assets/review-archive.js?v=20261227a" defer></script>
 <!-- pages-rebuild-20261224 -->
 </body>
 </html>
