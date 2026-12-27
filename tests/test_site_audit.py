@@ -127,6 +127,32 @@ class SiteAuditTests(unittest.TestCase):
         )
         self.assertIn("TEXT_CHART_MISMATCH", self._audit(html))
 
+    def test_usd_conclusion_unit_mismatch(self) -> None:
+        html = build_report(
+            conclusion="基准情景权益价值 11,247 亿美元；概率加权权益价值 95 亿美元；最高观察市值 80 亿美元。",
+        )
+        self.assertIn("TEXT_CHART_MISMATCH", self._audit(html))
+
+    def test_reverse_fcf_million_yi_unit_mismatch(self) -> None:
+        html = build_report(
+            extra_body=(
+                "<p>现价要求 2036 年自由现金流达到 30,750 亿美元。</p>"
+                "<p>另一口径为 2036 年自由现金流约 307.5 亿美元。</p>"
+            )
+        )
+        self.assertIn("FCFF_TEXT_UNIT_MISMATCH", self._audit(html))
+
+    def test_sensitivity_table_scale_mismatch(self) -> None:
+        table = """
+        <p>折现率 11.0%，永续增速 3.0%。</p>
+        <table>
+        <thead><tr><th>折现率＼永续增速</th><th>2.0%</th><th>3.0%</th></tr></thead>
+        <tbody><tr><td>11.0%</td><td>900.0</td><td>1,000.0</td></tr></tbody>
+        </table>
+        """
+        html = build_report(extra_body=table)
+        self.assertIn("SENSITIVITY_SCALE_MISMATCH", self._audit(html))
+
     def test_negative_bear_wording_and_explanation(self) -> None:
         chart = dict(DEFAULT_CHART, 悲观权益价值=-5.0, 概率加权权益价值=78.5)
         html = build_report(

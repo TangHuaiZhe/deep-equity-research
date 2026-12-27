@@ -354,27 +354,116 @@ def extract_margin(text: str) -> float | None:
 def _check_conclusion_lines(
     conclusion: str, chart: dict[str, float], issues: list[Issue]
 ) -> None:
+    money_unit = r"亿(?P<unit>美元|港元|人民币|元)?"
     patterns = {
-        "基准权益价值": r"基准(?:情景)?(?:权益价值|权益|价值)\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
-        "概率加权权益价值": r"概率加权(?:权益价值|权益|价值)?\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
-        "最高观察市值": r"(?:最高观察市值|最高观察价值|观察上限|观察市值上限)\s*(?:约|为|仅)?\s*([\d,]+(?:\.\d+)?)\s*亿元",
+        "基准权益价值": rf"基准(?:情景)?(?:权益价值|权益|价值)\s*(?:约|为|仅)?\s*(?P<value>[\d,]+(?:\.\d+)?)\s*{money_unit}",
+        "概率加权权益价值": rf"概率加权(?:权益价值|权益|价值)?\s*(?:约|为|仅)?\s*(?P<value>[\d,]+(?:\.\d+)?)\s*{money_unit}",
+        "最高观察市值": rf"(?:最高观察市值|最高观察价值|观察上限|观察市值上限)\s*(?:约|为|仅)?\s*(?P<value>[\d,]+(?:\.\d+)?)\s*{money_unit}",
     }
     for label, pattern in patterns.items():
         if label not in chart:
             continue
-        for raw in re.findall(pattern, conclusion):
+        for match in re.finditer(pattern, conclusion):
             try:
-                text_value = parse_number(raw)
+                text_value = parse_number(match.group("value"))
             except ValueError:
                 continue
             chart_value = chart[label]
+            ratio = text_value / chart_value if chart_value else 1
+            unit = match.group("unit") or "元"
+            is_unit_scale_error = any(
+                low <= ratio <= high
+                for low, high in ((7.5, 13.3), (75.0, 133.0), (0.075, 0.133), (0.0075, 0.0133))
+            )
+            # 外币报告的结论段落可能混入不同口径；全站精确一致性仍需单独治理。
+            # 本门禁先拦截百万/亿换算造成的 10 倍、100 倍事故，避免误报普通口径差异。
+            if unit in {"美元", "港元"} and not is_unit_scale_error:
+                continue
             tolerance = max(0.2, abs(chart_value) * 0.02)
             if abs(text_value - chart_value) > tolerance:
                 issues.append(
                     Issue(
                         "error",
                         "TEXT_CHART_MISMATCH",
-                        f"结论速览中的{label} {text_value:g} 亿元与图表 {chart_value:g} 亿元不一致",
+                        f"结论速览中的{label} {text_value:g} 亿{unit}与图表 {chart_value:g} 不一致",
+                    )
+                )
+
+
+def _check_reverse_fcf_text(full_text: str, issues: list[Issue]) -> None:
+    """拦截同一反向 DCF 数字在百万美元与亿美元之间未换算。"""
+    pattern = (
+        r"2036\s*年自由现金流[^0-9]{0,40}?"
+        r"([\d,]+(?:\.\d+)?)\s*亿(?:美元|港元|人民币|元)?"
+    )
+    values: list[float] = []
+    for raw in re.findall(pattern, full_text):
+        try:
+            value = parse_number(raw)
+        except ValueError:
+            continue
+        if value > 0:
+            values.append(value)
+    if len(values) >= 2:
+        ratio = max(values) / min(values)
+        if 75.0 <= ratio <= 133.0 or 0.0075 <= ratio <= 0.0133:
+            issues.append(
+                Issue(
+                    "error",
+                    "FCFF_TEXT_UNIT_MISMATCH",
+                    "正文多处 2036 年反向 DCF 自由现金流相差约 100 倍，"
+                    f"疑似百万美元与亿美元换算错误：{', '.join(f'{v:g}' for v in values[:6])}",
+                )
+            )
+
+
+def _check_sensitivity_scale(
+    doc: str, full_text: str, chart: dict[str, float], issues: list[Issue]
+) -> None:
+    """只拦截敏感性表相对基准图表约 10 倍/0.1 倍的单位事故。"""
+    base_equity = chart.get("基准权益价值")
+    if not base_equity or base_equity <= 0:
+        return
+    rate_match = re.search(r"折现率\s*([\d.]+)\s*%", full_text)
+    growth_match = re.search(r"永续增速\s*([\d.]+)\s*%", full_text)
+    if not rate_match or not growth_match:
+        return
+    base_rate = float(rate_match.group(1))
+    base_growth = float(growth_match.group(1))
+
+    for table in re.findall(r"<table[^>]*>.*?</table>", doc, flags=re.S | re.I):
+        if "折现率" not in table or "永续" not in table:
+            continue
+        rows = parse_table_rows(table)
+        if len(rows) < 2:
+            continue
+        header = rows[0]
+        growth_col = None
+        for idx, cell in enumerate(header):
+            gm = re.search(r"([\d.]+)\s*%", cell)
+            if gm and abs(float(gm.group(1)) - base_growth) < 0.011:
+                growth_col = idx
+                break
+        if growth_col is None:
+            continue
+        for row in rows[1:]:
+            if len(row) <= growth_col:
+                continue
+            rm = re.search(r"([\d.]+)\s*%", row[0])
+            if not rm or abs(float(rm.group(1)) - base_rate) >= 0.011:
+                continue
+            try:
+                value = parse_number(row[growth_col])
+            except ValueError:
+                continue
+            ratio = value / base_equity
+            if 7.5 <= ratio <= 13.3 or 0.075 <= ratio <= 0.133:
+                issues.append(
+                    Issue(
+                        "error",
+                        "SENSITIVITY_SCALE_MISMATCH",
+                        f"敏感性表基准参数交叉值 {value:g} 与基准权益图表 {base_equity:g} "
+                        f"相差约 {ratio:g} 倍，疑似单位换算错误",
                     )
                 )
 
@@ -612,6 +701,8 @@ def audit_report(path: Path) -> tuple[bool, list[Issue]]:
     if conclusion:
         _check_conclusion_lines(conclusion, chart, issues)
 
+    _check_reverse_fcf_text(full_text, issues)
+    _check_sensitivity_scale(doc, full_text, chart, issues)
     _check_negative_bear(doc, chart, issues)
     _check_details(doc, chart, issues)
     return True, issues
