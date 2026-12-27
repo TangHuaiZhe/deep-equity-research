@@ -6,9 +6,9 @@ import re
 import unittest
 
 from test_delivery_contract import delivery_draft, delivery_pack
-from render_report import render_html
+from render_report import _discount_details, render_html
 from research_core import validate_fact_pack
-from valuation import assess_price
+from valuation import DiscountedScenario, PriceAssessment, assess_price
 
 PE_PATTERN = re.compile(r"PE（TTM）</dt><dd class=\"kpi-value\">([\d,.]+) 倍")
 
@@ -59,6 +59,35 @@ class ValuationUnitTests(unittest.TestCase):
         pack["valuation"]["unit"] = "HKD_million"
         with self.assertRaisesRegex(ValueError, "valuation.unit"):
             assess_price(pack)
+
+    def test_tiny_terminal_cash_flow_is_rejected(self) -> None:
+        """终值现金流与末期现金流差几个数量级，须报错而不是把终值静默算成零。"""
+        pack = delivery_pack()
+        pack["valuation"]["scenarios"]["base"]["terminal"] = {
+            "type": "perpetuity", "growth_rate": 0.02, "next_cash_flow": 1.0,
+        }
+        with self.assertRaisesRegex(ValueError, "核对单位"):
+            assess_price(pack)
+
+    def test_discount_details_scales_declared_units(self) -> None:
+        """估值用 unit=CNY_million 时，明细里的首期现金流与权益调整也要按同口径展示。"""
+        valuation = {
+            "unit": "CNY_million", "currency": "CNY",
+            "scenarios": {"base": {
+                "terminal": {"type": "perpetuity", "growth_rate": 0.02, "next_cash_flow": 51000},
+                "equity_adjustments": [{
+                    "name": "加：净现金", "basis": "测试", "amount": 10000, "kind": "non_operating",
+                }],
+            }},
+        }
+        assessment = PriceAssessment(
+            "wait", "测试", 3000e8, None, None, "CNY", None,
+            {"base": DiscountedScenario(((1.0, 500e8, 454.5e8),), 2550e8, 2318e8, 600e8, 700e8)},
+            "base", 0.25,
+        )
+        html = _discount_details("base", assessment, valuation, "亿元")
+        self.assertIn("首期现金流 510 亿元", html)
+        self.assertIn(">100</td>", html)
 
     def test_calendar_year_discount_is_rejected(self) -> None:
         """折现年数写成日历年会让现值归零，须报错而不是静默产出负权益价值。"""

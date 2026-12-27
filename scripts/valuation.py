@@ -104,7 +104,7 @@ AMOUNT_SCALES = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9,
                  "wan": 1e4, "yi": 1e8, "100million": 1e8}
 
 
-def _amount_scale(valuation: dict, currency: str) -> float:
+def amount_scale(valuation: dict, currency: str) -> float:
     """估值金额须写成币种基本单位（元）；允许用 unit 显式标明 million、yi 等口径并归一。"""
     unit = valuation.get("unit")
     if unit is None:
@@ -127,6 +127,7 @@ def _scenario_value(scenario: dict, label: str, method: str,
     if not isinstance(flows, list) or not flows:
         raise ValueError(f"{label} 缺少逐期自由现金流")
     previous_time = present_value = 0.0
+    last_amount = 0.0
     log_rate = math.log1p(rate)
     periods = []
     for position, entry in enumerate(flows):
@@ -149,6 +150,7 @@ def _scenario_value(scenario: dict, label: str, method: str,
         present_value += discounted
         periods.append((years, amount, discounted))
         previous_time = years
+        last_amount = amount
 
     terminal = _record(scenario.get("terminal"), f"{label}.terminal")
     terminal_value = terminal_present_value = 0.0
@@ -158,6 +160,12 @@ def _scenario_value(scenario: dict, label: str, method: str,
                             f"{label}.terminal.next_cash_flow")
         if not -1 < growth < rate:
             raise ValueError(f"{label} 的永续增速须大于 −100% 并低于折现率")
+        if last_amount and next_cash and abs(next_cash) / abs(last_amount) < 0.01:
+            raise ValueError(
+                f"{label}.terminal.next_cash_flow 为 {next_cash:g}，"
+                f"只有末期现金流 {last_amount:g} 的 {abs(next_cash) / abs(last_amount):.3g} 倍："
+                "请核对单位是否与 cash_flows 一致"
+            )
         terminal_value = _number(next_cash / (rate - growth), f"{label} 的终值")
         terminal_present_value = _number(
             terminal_value * math.exp(-previous_time * log_rate), f"{label} 的终值现值"
@@ -303,10 +311,9 @@ def assess_price(pack: dict) -> PriceAssessment:
         if method not in {"fcff", "fcfe"}:
             raise ValueError("内在价值仅使用企业自由现金流或股权自由现金流折现")
         scenarios = _record(valuation.get("scenarios"), "valuation.scenarios")
-        amount_scale = _amount_scale(valuation, valuation_currency or "CNY")
+        scale = amount_scale(valuation, valuation_currency or "CNY")
         for key in SCENARIOS:
-            computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method,
-                                            amount_scale)
+            computed[key] = _scenario_value(_record(scenarios.get(key), key), key, method, scale)
         raw_weights = [_record(scenarios.get(key), key).get("probability") for key in SCENARIOS]
         if any(value is not None for value in raw_weights):
             if any(value is None for value in raw_weights):

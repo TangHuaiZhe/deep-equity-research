@@ -14,7 +14,7 @@ from research_core import (
     AMOUNT_SCALES, RESEARCH_SCOPE, REQUIRED_TREND_METRICS,
     format_result, governance_screen, load_json, validate_report,
 )
-from valuation import SCENARIOS, VERDICTS, PriceAssessment, assess_price
+from valuation import SCENARIOS, VERDICTS, PriceAssessment, amount_scale, assess_price
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 # 单篇报告常以单文件形式线下传阅，返回清单使用线上档案的绝对地址，保证离线打开时按钮仍可点。
@@ -464,6 +464,7 @@ def _scope(pack: dict, assessment: PriceAssessment) -> str:
 def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, currency: str) -> str:
     scenario = valuation["scenarios"][key]
     result = assessment.scenarios[key]
+    scale = amount_scale(valuation, valuation.get("currency") or assessment.currency or "CNY")
     rows = "".join(
         f'<tr><th scope="row">{years:.10g}</th><td>{_billions(cash_flow)}</td><td>{_billions(present)}</td></tr>'
         for years, cash_flow, present in result.periods
@@ -471,7 +472,7 @@ def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, cu
     terminal = scenario["terminal"]
     if terminal["type"] == "perpetuity":
         info = (f'永续增速 {_percent(terminal["growth_rate"])}，'
-                f'首期现金流 {_billions(terminal["next_cash_flow"])} {currency}')
+                f'首期现金流 {_billions(terminal["next_cash_flow"] * scale)} {currency}')
     else:
         info = "现值来自各预测期现金流，清算或复原现金流已列入预测期"
     bridge = [
@@ -482,7 +483,7 @@ def _discount_details(key: str, assessment: PriceAssessment, valuation: dict, cu
     if result.operating_present_value > 0:
         bridge.append(_cell("终值现值占比", _percent(result.terminal_present_value / result.operating_present_value)))
     for item in scenario["equity_adjustments"]:
-        bridge.append(_cell(item["name"] + "（" + item["basis"] + "）", _billions(item["amount"])))
+        bridge.append(_cell(item["name"] + "（" + item["basis"] + "）", _billions(item["amount"] * scale)))
     bridge.append(_cell("普通股权益价值", _billions(result.equity_value)))
     change = assessment.change(key)
     if change is not None:
