@@ -1,31 +1,76 @@
 # 上市公司深度研究
 
-用 Codex 研究指定上市公司，或筛选值得深研的标的。报告以中文 HTML 网页交付，标题下方先并排给出 PE(TTM)、PB、ROE、毛利率、资产负债率五项一眼指标，涵盖所在行业背景与发展情况、商业模式、竞争优势、财务质量（含股东盈余）、管理层和可复算的自由现金流折现估值。关键数据配图，开篇第一章即给出价格判断与「买入本质上是在赌什么」：用同一市值口径对照三情景权益价值、当前总市值及安全边际市值，明确当前市值是否具备吸引力，再展开论证。网页目录与正文并排常驻，滚动时自动高亮当前章节，阅读位置随时可见。
+用 AI Agent 完成可追溯、可复算的上市公司研究：从原始披露和行情数据出发，形成生意判断、护城河评级、财务质量筛查、治理与内部人交易核验、三情景估值和证伪条件，最终交付中文离线 HTML 报告，并归档到 GitHub Pages 研究档案。
+
+报告标题下先并排展示 PE(TTM)、PB、ROE、毛利率、资产负债率五项一眼指标；开篇「结论速览」直接给出当前总市值、三情景权益价值、安全边际市值、概率加权结果和「买入本质上是在赌什么」，再展开正文论证。网页目录与正文并排常驻，滚动时自动高亮当前章节，关键判断以荧光笔样式标出，完整表格和逐笔明细折叠收纳。
+
+> 本项目仅用于研究方法沉淀与报告归档，不构成任何投资建议。
+
+## 一份报告包含什么
+
+- **结论先行**：研究日期、行情时点、财报期间和币种单位清晰标注；如最终控制方为国资委、地方政府或国有集团，在结论区和治理章节显式标记。概念归属按「实质受益／期权型／标签型」标明收入、订单或披露缺口，不把互动平台传闻直接当成业绩。
+- **简洁九章结构**：结论速览 → 生意与行业 → 护城河与经济特征 → 财务质量与资本效率 → 管理层、治理与资本配置 → 增长与关键变量 → 估值与安全边际 → 巴菲特标准体检 → 思维模型审查 → 核心赌注、反方与跟踪，最后是来源附录。
+- **护城河四档**：只使用「没有、比较窄、中等、宽阔」，写明定价权、资本回报、增量投入回报、方向变化以及升档和降档条件；经营效率优势不自动等同于宽阔护城河。
+- **财务质量排雷**：逐项检查研发资本化、商誉与无形资产、非经常性损益依赖、应收存货背离、现金流与利润背离、存贷双高、关联占款、折旧政策和审计监管信号；触发阈值时给出金额、占比和正常化利润影响。
+- **治理与内部人核验**：穿透股权至最终实际控制人；增减持结论必须绑定明确时间窗口，覆盖增持、减持、权益变动、大宗交易和重要股东，并核对期初期末持股与逐笔台账。缺少双向全量来源时只写无法判断，不用减持公告链推出「零减持」。
+- **可复算估值**：以 FCFF/FCFE 或股权自由现金流折现为主，owner earnings DCF 作为交叉验证；三情景、概率加权、隐含胜率、敏感性、反向 DCF 和权益桥接由统一模型生成。估值比较使用公司整体权益价值和总市值，保留原始币种与量级单位；折现率把中美长期国债机会成本纳入考量。现金流不足以支持数值估值时，保留有证据的研究部分并暂停估值。
+- **反方与跟踪**：保留做空者论证、关键假设、证伪日历和跟踪指标。期望值用于表达概率分布，但不能推翻安全边际、证伪红线或悲观情景下的永久损失约束。
+- **巴菲特体检与思维模型审查**：第七章给出四关摘要和五维评分，能力圈只评估客观可理解性，是否在能力圈内由读者判断；第八章用思维模型 quick-scan 检查最脆弱假设，并说明是否改变投资结论。
 
 ## 安装到 Codex
 
-在装有 Node.js 22.20 或更高版本的终端运行，安装后可在各项目使用。 [安装工具说明](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add)
+在装有 Node.js 22.20 或更高版本的终端运行，安装后可在各项目使用。[安装工具说明](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add)
 
 ```bash
 npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 ```
 
-在新的 Codex 会话中输入「用 `$deep-equity-research` 深度研究贵州茅台」。[网页生成及校验](references/report-delivery.md)列出离线图文交付的运行方式。
+在新的 Codex 会话中输入「用 `$deep-equity-research` 深度研究贵州茅台」。完整研究规则见 [SKILL.md](SKILL.md)，网页生成与校验见[网页交付规范](references/report-delivery.md)。
 
-## GitHub Pages 发布与归档
+## 本地生成与校验
 
-[上市公司深度研究档案](https://tanghuaizhe.github.io/deep-equity-research/)是所有单家公司深度研究的统一入口，每份报告研究完成即发布，不需要用户另行要求。
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-report.txt
 
-1. 发布报告时，同一提交将 HTML 网页放到 `site/reports/`，并用 `scripts/archive_card.py` 在 `site/index.html` 顶部添加报告卡片（同一标的重做时加 `--replace`，只保留最新一份；历史重复用 `scripts/dedupe_reports.py` 收敛）。已在其他地址公开发布的报告，也在档案中登记原链接。逐步操作见[发布到 GitHub Pages](references/publish.md)。
-2. [个人主页「投资与数据」](https://tanghuaizhe.github.io/#research)统一链接研究档案。单篇报告的入口在档案中维护。
-3. 导航双向保留：单篇报告页顶部固定「← 返回研究报告清单」，档案页头部固定「← 返回个人主页」。前者由 `scripts/render_report.py` 生成，回填旧报告时同样补上。
-4. 每张卡片写 `data-verdict`（`worth`、`watch`、`avoid`、`unrated`）并配同色结论徽标，档案页的筛选条据此归档：`worth` 对应价格具备吸引力，`watch` 对应观察等待或等待更好价格，`avoid` 对应缺乏吸引力、不参与或治理层面判为不考虑，`unrated` 用于正文发布在其他站点、本档案未给结论的报告。
-5. 卡片写 `data-industry`（`semiconductor`、`electronics`、`consumer`、`auto`、`manufacturing`、`power`、`materials`、`healthcare`、`internet`、`packaging`、`newenergy`、`logistics`）；护城河档位不另开字段，由卡片 `facts` 里的「护城河：没有／比较窄／中等／宽阔」解析成 `data-moat`（`none`、`narrow`、`medium`、`wide`），`facts` 缺档位时插卡直接报错。档案页顶部另有搜索框与 A–Z 首字母条，与行业、护城河、结论三条筛选条五组条件一起叠加、计数实时变化：搜索支持中文名、证券代码（`600519`／`600519.SH`）、拼音全拼（`maotai`）与首字母（`gzmt`），索引由页面从前端解析卡片标题 `<公司名>（<代码>）` 得到，不新增卡片字段；首字母取公司名首字拼音，多音字读音都留。字母表 `site/pinyin.js` 由 `scripts/gen_pinyin_table.py` 生成。地址栏 `#q=<搜索词>&l=<首字母>&i=<行业>&m=<护城河>&v=<结论>` 可直接分享筛选结果。
-6. 卡片同时写 `verdict_rule` 与「结论依据」四项，把标签还原成判定路径：价格一侧写基准权益价值、总市值、安全边际门槛与最高观察市值，再写生意质量初筛与治理筛选的结果，最后一句点明是哪条起决定作用。规则与写法见[发布到 GitHub Pages](references/publish.md)。
-7. 档案页头部有「全部公司」入口，链到 `site/companies.html`：按名称拼音首字母分组的名单，一家一条链到报告，名字左边标投资结论（实心/半实心/空心 = 值得研究/观察中/不考虑），只想找人或发链接时用它。页顶可按结论、行业、巴菲特体检分数段筛选，也能搜名字、代码或拼音（深链 `#q=&v=&i=&b=`），每家名字后跟一个灰色五维分数；名单由 `scripts/company_list.py` 从卡片生成，`archive_card.py` 插卡、`dedupe_reports.py` 去重后自动重建，`--check` 只比对。
-8. 档案里一家公司一行：行业标签、标题、护城河与日期、一行判定理由，右侧结论徽标与「报告全文 →」，完整依据（基准价值、估值口径、证伪条件等）收在每行的折叠区里。形如一行摘要加可展开明细，不再单独维护一份公司索引；历史整卡结构用 `scripts/compact_archive.py` 一次性迁移，幂等，`--check` 只比对。
-9. GitHub Pages 从 `main` 分支上的 `site/` 发布。推送后等 Actions 部署完成，再检查档案页、报告链接和原文来源链接；未上线的链接不算发布完成。
+# 事实包、表格、HTML 与站点门禁
+python scripts/fact_pack.py validate facts.json
+python scripts/table_lint.py check --report report.md --fix
+python scripts/render_report.py --facts facts.json --report report.md --output report.html
+python scripts/validate_report.py --facts facts.json --report report.md --html report.html
 
-[技能与研究方法](SKILL.md) · [事实包与校验](references/fact-pack-schema.md) · [概率与期望值的思考方式](references/expected-value-thinking.md) · [研究报告](https://tanghuaizhe.github.io/deep-equity-research/) · [许可证](LICENSE)
+# 发布前的全量回归与站点审计
+PYTHONPATH=tests:scripts python3 -m unittest discover -s tests -q
+python scripts/site_audit.py site
+```
 
-本项目仅供研究参考。
+发布到线上后，再对具体报告执行冒烟检查：
+
+```bash
+python scripts/post_deploy_smoke.py <报告文件名>.html
+```
+
+`site_audit.py` 会检查估值单位换算、图表与正文一致性、反向 DCF、权益桥接、概率加权和最高观察市值等问题；GitHub Actions 在 Pages 部署前也会运行单元测试和站点审计。
+
+## GitHub Pages 档案站
+
+[上市公司深度研究档案](https://tanghuaizhe.github.io/deep-equity-research/)是所有报告的统一入口。默认在同一次研究任务中发布；明确要求不公开时，只保留本地底稿。
+
+1. 报告 HTML 放入 `site/reports/`，用 `scripts/archive_card.py` 写入 `site/index.html`。同一公司重做时加 `--replace`，历史重复用 `scripts/dedupe_reports.py` 收敛，档案中一家公司只保留最新一份。
+2. 卡片写入投资结论、行业、护城河、判定规则和四项依据。档案页支持中文名、证券代码、拼音全拼和首字母搜索，以及行业、护城河、巴菲特分数和投资结论筛选；筛选条件可通过地址栏深链分享。
+3. [全部公司名单](https://tanghuaizhe.github.io/deep-equity-research/companies.html)由 `scripts/company_list.py` 从卡片和报告第七章自动生成，按拼音分组并显示结论图标与五维分数，不手工维护。
+4. 档案页采用「一行一家公司 + 折叠依据」结构；完整估值口径、证伪条件和逐笔明细收在折叠区，历史结构可用 `scripts/compact_archive.py` 迁移。
+5. 每份报告页可记录「未看／已看／已复盘」、200 字内点评和个人结论（重点观察、值得观察、看不懂没想法、垃圾股）。数据保存在 `site/data/reviews.json`；浏览器写回使用仅授权本仓库 Contents 读写的 fine-grained token，令牌只存本机 localStorage。
+6. GitHub Pages 从 `main` 分支的 `site/` 发布。推送后等待 Actions 完成，再检查档案页、报告链接、来源链接和发布后冒烟结果；未上线或校验失败的链接不算发布完成。
+
+## 目录说明
+
+- `SKILL.md`：Agent 执行规则、章节结构和发布要求。
+- `references/`：研究方法、事实包、估值、治理、行业、思维模型和发布细则。
+- `scripts/`：报告渲染、事实包校验、估值生成、档案插卡、站点审计和发布后检查脚本。
+- `tests/`：估值单位、档案生成、复盘数据和站点审计等回归测试。
+- `site/`：GitHub Pages 静态档案站。
+- `research/`：公司底稿、事实包、模型和原始材料。
+
+[技能与研究方法](SKILL.md) · [事实包与校验](references/fact-pack-schema.md) · [概率与期望值](references/expected-value-thinking.md) · [发布流程](references/publish.md) · [研究档案](https://tanghuaizhe.github.io/deep-equity-research/) · [许可证](LICENSE)
