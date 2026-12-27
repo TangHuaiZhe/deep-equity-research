@@ -15,7 +15,7 @@ gh auth status
 
 ## 一次提交两张改动
 
-1. 网页定稿并跑完 `scripts/validate_report.py`，有未修完的错误先修。网页放进 `site/reports/` 后再跑 `python3 scripts/site_audit.py site`：它全站扫描估值非正、最高观察市值公式、概率加权、结论/图表一致、负悲观情景措辞与折现明细单位，有 error 先修；GitHub Actions 部署前也会强制执行同一门禁。
+1. 网页定稿并跑完 `scripts/validate_report.py`，有未修完的错误先修。网页放进 `site/reports/` 后再跑 `PYTHONPATH=tests:scripts python3 -m unittest discover -s tests -q` 和 `python3 scripts/site_audit.py site`：测试覆盖估值单位、概率加权、最高观察市值公式、结论/图表/证据索引一致、负悲观情景措辞与折现明细单位，有 error 先修；GitHub Actions 部署前也会强制执行同一门禁。
 2. 文件名 `<公司拼音>-<证券代码>-<研究日 YYYYMMDD>.html`，与历史一致：`tencent-00700-20261210.html`、`sap-se-20261211.html`、`linglong-tire-601966-20261212.html`。代码保留市场前缀差异（A 股 6 位、港股 5 位）。
 3. 同步仓库，避免推到旧版本：
    ```bash
@@ -37,6 +37,11 @@ gh auth status
    git -C <repo> commit -m "新增<公司>（<代码>）深度研究：网页与档案卡片"
    git -C <repo> push origin main
    ```
+6. 等 Pages 部署完成后，对线上报告跑发布后冒烟检查（CDN 未刷新时可稍等后重试）：
+   ```bash
+   python3 scripts/post_deploy_smoke.py <报告文件名>.html
+   ```
+   冒烟脚本会抓取线上 HTML 并复用估值门禁，核对图表、结论、证据单位、敏感性量级和折现桥接；返回非零时不要把该链接当作已验证发布。
 
 ## 卡片字段
 

@@ -210,13 +210,13 @@ python3 scripts/validate_report.py --facts facts.json --report report.md --html 
 
 在 `research.delivery_mode` 声明 `complete`（完整）或 `limited`（受限）。受限模式使用非空的 `research.limitations` 文本数组，说明证据缺口和受影响判断。归档事实包可用 `archive`（归档），早期没有交付模式的事实包按归档处理，沿用底稿校验命令，可省略 `--html`。上市不足三年时使用 `research.listed_at` 和 `financial_history_note` 说明上市日及可得财年。
 
-正式比较必须指向同一证券。行情和估值均登记 `ticker`、`exchange`、`security_class`（股份类别），股份类别须同时写入研究元数据。采用研究截止时可取得的最新可核验报价，非交易日写明最近交易时点。盘中或按指定时刻回看时，填写带时区的 `research.as_of_time`，避免用之后的成交价。比较采用同一报价币种，并与正文行情时点、模型基准日一致。现金流金额和股份分别使用币种基本单位及实际股数。汇率转换及来源留在事实包和正文。
+正式比较必须指向同一证券。行情和估值均登记 `ticker`、`exchange`、`security_class`（股份类别），股份类别须同时写入研究元数据。采用研究截止时可取得的最新可核验报价，非交易日写明最近交易时点。盘中或按指定时刻回看时，填写带时区的 `research.as_of_time`，避免用之后的成交价。比较采用同一报价币种，并与正文行情时点、模型基准日一致。股份使用实际股数；`quote.market_cap` 使用币种基本单位，`valuation` 内的现金流、终值和权益调整可使用 `valuation.unit` 声明的百万、亿等口径，但必须显式标注，渲染与审计统一换算，禁止在正文手工除以或乘以 100。汇率转换及来源留在事实包和正文。
 
 | 区块 | 必需内容 |
 |---|---|
 | `quote` | `market_cap` 为正数总市值（公司整体口径，必须以**元**为单位，不得填百万元），是估值比较的基准；`price` 为可选的每股价格；`currency` 为三字母币种，`as_of` 为带时区的实际交易时点，`source_ids` 引用交易所或金融行情来源。缺行情设为 `null`。事实包登记了总股本（`label` 含「总股本」，单位支持 `shares`、`million_shares`、`10k_shares` 等）时，校验器要求 `market_cap / (price × 总股本)` 落在 0.5–1.5 倍之间，否则报量级不符，拦截元／百万元混填。 |
-| `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为权益价值币种，`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
-| 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 12000000 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate` 和 `equity_adjustments`；金额用币种单位，情景输出的是公司整体权益价值，不需要每股价值或股数。可选 `probability`（0–1 小数）记录该情景概率，三情景须同时给出且合计为 1，程序据此计算概率加权权益价值与期望回报；概率来源写在第七章，不省略依据。 |
+| `valuation` | `as_of_date` 为模型基准日，`method` 取 `fcff`（企业自由现金流）或 `fcfe`（股权自由现金流）。`currency` 为权益价值币种；完整/受限新报告必须提供 `unit`，取值为 `{CURRENCY}`、`{CURRENCY}_million`、`{CURRENCY}_yi` 等可归一单位（如 `USD_million`、`CNY_yi`）。`scenarios` 含 `bear`、`base`、`bull`。从三情景择一作为 `benchmark_scenario`，`required_discount` 用小数记录所需折价，`margin_basis` 说明基准及折价依据。估值受限设为 `null`。 |
+| 各情景 | `cash_flows` 为递增的 `{ "years": 1, "amount": 11246.9 }` 序列。`years` 是由估值基准日计算的折现年数，支持年中及非整年。另列 `discount_rate` 和 `equity_adjustments`；金额单位跟随 `valuation.unit`，情景输出的是公司整体权益价值，不需要每股价值或股数。可选 `probability`（0–1 小数）记录该情景概率，三情景须同时给出且合计为 1，程序据此计算概率加权权益价值与期望回报；概率来源写在第七章，不省略依据。 |
 | 终值 | `terminal.type` 为 `perpetuity`（永续）时提供 `growth_rate`（增长率）及 `next_cash_flow`（终值后首期自由现金流），折现率应高于增速。`finite`（有限寿命）时清算与复原现金流已经包含在预测现金流内。 |
 | 权益调整 | 各调整记录 `name`、`basis`（可追溯依据）、`amount`（带符号金额）和 `kind`，取 `non_operating`（非经营资产）、`debt`（债务）或 `other_claim`（其他优先索取权）。债务和优先索取权为扣减项。涉及股权自由现金流时不再扣债。无调整时使用空数组。 |
 | `price_assessment` | `verdict` 取 `attractive`（具备吸引力）、`wait`（等待更好价格）、`unattractive`（缺乏吸引力）或 `undetermined`（暂无法判断）。`reason` 写出研究依据和主要反方风险，或导致无法判断的缺口。当前总市值高于最高观察市值时不能选择具备吸引力。 |

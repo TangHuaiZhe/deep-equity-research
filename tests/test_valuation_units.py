@@ -60,6 +60,12 @@ class ValuationUnitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "valuation.unit"):
             assess_price(pack)
 
+    def test_fact_pack_requires_explicit_valuation_unit(self) -> None:
+        pack = delivery_pack()
+        pack["valuation"].pop("unit")
+        errors = validate_fact_pack(pack).errors
+        self.assertTrue(any("valuation.unit 缺失" in error for error in errors), errors)
+
     def test_tiny_terminal_cash_flow_is_rejected(self) -> None:
         """终值现金流与末期现金流差几个数量级，须报错而不是把终值静默算成零。"""
         pack = delivery_pack()

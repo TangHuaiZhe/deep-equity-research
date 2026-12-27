@@ -390,7 +390,9 @@ def _check_conclusion_lines(
                 )
 
 
-def _check_reverse_fcf_text(full_text: str, issues: list[Issue]) -> None:
+def _check_reverse_fcf_text(
+    full_text: str, issues: list[Issue], expected_yi: float | None = None
+) -> None:
     """拦截同一反向 DCF 数字在百万美元与亿美元之间未换算。"""
     pattern = (
         r"2036\s*年自由现金流[^0-9]{0,40}?"
@@ -415,6 +417,19 @@ def _check_reverse_fcf_text(full_text: str, issues: list[Issue]) -> None:
                     f"疑似百万美元与亿美元换算错误：{', '.join(f'{v:g}' for v in values[:6])}",
                 )
             )
+
+    if expected_yi and expected_yi > 0:
+        for value in values:
+            ratio = value / expected_yi
+            if 75.0 <= ratio <= 133.0 or 0.0075 <= ratio <= 0.0133:
+                issues.append(
+                    Issue(
+                        "error",
+                        "FCFF_EVIDENCE_UNIT_MISMATCH",
+                        f"正文反向 DCF 自由现金流 {value:g} 亿与证据换算值 "
+                        f"{expected_yi:g} 亿相差约 {ratio:g} 倍，疑似单位未换算",
+                    )
+                )
 
 
 def _check_sensitivity_scale(
@@ -466,6 +481,89 @@ def _check_sensitivity_scale(
                         f"相差约 {ratio:g} 倍，疑似单位换算错误",
                     )
                 )
+
+
+EVIDENCE_SCALE_TO_YI = {
+    "": 1e-8,
+    "万": 1e4 / 1e8,
+    "百万": 1e6 / 1e8,
+    "亿": 1.0,
+    "万亿": 1e12 / 1e8,
+}
+
+CHART_EVIDENCE_SUFFIX = {
+    "当前总市值": "MCAP",
+    "悲观权益价值": "VAL-BEAR",
+    "基准权益价值": "VAL-BASE",
+    "乐观权益价值": "VAL-BULL",
+    "概率加权权益价值": "VAL-WEIGHTED",
+    "最高观察市值": "VAL-CEILING",
+}
+
+
+def _evidence_amounts_yi(doc: str, suffix: str) -> list[float]:
+    """读取证据索引中的金额并统一换算为“亿”。
+
+    证据块通常以原始披露单位（如 百万美元）保存；这里只做单位归一，
+    不把证据 ID 或日期误当成金额。同一证据块有多个金额时取绝对值最大者，
+    以避开“每股 31 美元”等派生小数字。
+    """
+    # 证据 id 形如 ev-F-F-VAL-BASE；不能用宽松后缀匹配，否则会命中
+    # F-PEER-XXX-MCAP 等同后缀的同业市值证据。
+    pattern = rf'<li id="ev-F-F-{re.escape(suffix)}"[^>]*>(.*?)</li>'
+    match = re.search(pattern, doc, flags=re.S | re.I)
+    if not match:
+        return []
+    block = text_content(match.group(1))
+    values: list[float] = []
+    amount_pattern = (
+        r"(-?[\d,]+(?:\.\d+)?)\s*(万亿|百万|亿|万)?\s*"
+        r"(?:美元|人民币|港元|欧元|日元|英镑|元)"
+    )
+    for raw, scale_name in re.findall(amount_pattern, block):
+        try:
+            value = parse_number(raw)
+        except ValueError:
+            continue
+        scale = EVIDENCE_SCALE_TO_YI.get(scale_name or "")
+        if scale is not None:
+            values.append(value * scale)
+    return values
+
+
+def _is_known_unit_jump(ratio: float) -> bool:
+    return any(
+        low <= ratio <= high or 1 / high <= ratio <= 1 / low
+        for low, high in ((7.5, 13.3), (75.0, 133.0), (7_500.0, 13_300.0))
+    )
+
+
+def _check_evidence_chart_scale(
+    doc: str, chart: dict[str, float], issues: list[Issue]
+) -> None:
+    """图表“亿美元”值必须与证据索引原始金额按单位换算后一致。"""
+    for label, suffix in CHART_EVIDENCE_SUFFIX.items():
+        chart_value = chart.get(label)
+        if chart_value is None or chart_value == 0:
+            continue
+        evidence_values = _evidence_amounts_yi(doc, suffix)
+        if not evidence_values:
+            continue
+        expected = max(evidence_values, key=abs)
+        if expected == 0:
+            continue
+        ratio = chart_value / expected
+        if abs(ratio - 1) <= 0.02:
+            continue
+        if _is_known_unit_jump(ratio):
+            issues.append(
+                Issue(
+                    "error",
+                    "EVIDENCE_UNIT_SCALE_MISMATCH",
+                    f"{label}图表为 {chart_value:g} 亿，但证据 {suffix} 换算后为 "
+                    f"{expected:g} 亿（相差约 {ratio:g} 倍），疑似原始单位未换算或换算倍数错误",
+                )
+            )
 
 
 def _check_negative_bear(doc: str, chart: dict[str, float], issues: list[Issue]) -> None:
@@ -601,8 +699,7 @@ def _check_details(
                 )
 
 
-def audit_report(path: Path) -> tuple[bool, list[Issue]]:
-    doc = path.read_text(encoding="utf-8")
+def audit_html(name: str, doc: str) -> tuple[bool, list[Issue]]:
     chart = extract_chart(doc)
     if not chart or "基准权益价值" not in chart:
         return False, []
@@ -701,11 +798,18 @@ def audit_report(path: Path) -> tuple[bool, list[Issue]]:
     if conclusion:
         _check_conclusion_lines(conclusion, chart, issues)
 
-    _check_reverse_fcf_text(full_text, issues)
+    reverse_fcf_values = _evidence_amounts_yi(doc, "VAL-NEED-FCFF")
+    expected_reverse_fcf = max(reverse_fcf_values, key=abs) if reverse_fcf_values else None
+    _check_reverse_fcf_text(full_text, issues, expected_reverse_fcf)
+    _check_evidence_chart_scale(doc, chart, issues)
     _check_sensitivity_scale(doc, full_text, chart, issues)
     _check_negative_bear(doc, chart, issues)
     _check_details(doc, chart, issues)
     return True, issues
+
+
+def audit_report(path: Path) -> tuple[bool, list[Issue]]:
+    return audit_html(path.name, path.read_text(encoding="utf-8"))
 
 
 def audit_site(site_dir: Path, strict: bool = False) -> dict:

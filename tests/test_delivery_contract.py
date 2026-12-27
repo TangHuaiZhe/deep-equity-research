@@ -32,8 +32,9 @@ def delivery_pack(pack=None):
                          as_of=research["market_data_as_of"], source_ids=["MARKET"])
     pack["sources"].append({"id": "MARKET", "type": "exchange", "name": "合成交易所", "title": "合成行情"})
     pack["valuation"] = dict(
-        security, as_of_date=research["as_of_date"], method="fcff", benchmark_scenario="base",
-        required_discount=0.25, margin_basis="合成压力情景现金流变化较大。",
+        security, unit="CNY", as_of_date=research["as_of_date"], method="fcff",
+        benchmark_scenario="base", required_discount=0.25,
+        margin_basis="合成压力情景现金流变化较大。",
         scenarios={
             key: {"cash_flows": [{"years": 1, "amount": amount}], "terminal": {"type": "finite"},
                   "discount_rate": 0.1, "equity_adjustments": []}

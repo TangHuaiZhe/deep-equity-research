@@ -818,6 +818,27 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
 
     _validate_amount_magnitude(pack, result)
     _validate_forecasts(pack, source_index, as_of_date, result, archived=mode == "archive")
+    valuation = pack.get("valuation")
+    if mode in {"complete", "limited"} and valuation is not None:
+        if not isinstance(valuation, dict) or not valuation.get("unit"):
+            result.errors.append(
+                "valuation.unit 缺失：估值模型必须显式标注币种和量级"
+                "（如 CNY_million、USD_million、CNY、USD），不得依赖隐式默认单位"
+            )
+        else:
+            valuation_currency = str(valuation.get("currency") or "")
+            unit = str(valuation["unit"])
+            head, _, tail = unit.partition("_")
+            if (
+                head != valuation_currency
+                or (tail or "unit") not in AMOUNT_SCALES
+            ):
+                result.errors.append(
+                    f"valuation.unit {unit} 无法按 valuation.currency "
+                    f"{valuation_currency} 归一；应为 {valuation_currency} 或 "
+                    f"{valuation_currency}_million、{valuation_currency}_yi 等"
+                )
+
     if mode in {"complete", "limited"}:
         try:
             assess_price(pack)

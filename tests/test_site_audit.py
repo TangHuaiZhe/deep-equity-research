@@ -142,6 +142,32 @@ class SiteAuditTests(unittest.TestCase):
         )
         self.assertIn("FCFF_TEXT_UNIT_MISMATCH", self._audit(html))
 
+    def test_evidence_million_unit_scale_mismatch(self) -> None:
+        evidence = (
+            '<ul><li id="ev-F-F-VAL-BASE">'
+            "<span>F:F-VAL-BASE</span>"
+            "<span>基准情景权益价值 100.0 百万美元</span></li></ul>"
+        )
+        codes = self._audit(build_report(extra_body=evidence))
+        self.assertIn("EVIDENCE_UNIT_SCALE_MISMATCH", codes)
+
+    def test_evidence_exact_id_ignores_peer_market_cap(self) -> None:
+        doc = (
+            '<li id="ev-F-F-PEER-NARI-MCAP"><span>同业市值 1,979.83 亿人民币</span></li>'
+            '<li id="ev-F-F-MCAP"><span>本公司总市值 100.0 亿人民币</span></li>'
+        )
+        values = site_audit._evidence_amounts_yi(doc, "MCAP")
+        self.assertEqual(values, [100.0])
+
+    def test_reverse_fcf_evidence_unit_mismatch(self) -> None:
+        issues: list[site_audit.Issue] = []
+        site_audit._check_reverse_fcf_text(
+            "现价要求 2036 年自由现金流达到 30,750 亿美元。",
+            issues,
+            expected_yi=307.5,
+        )
+        self.assertIn("FCFF_EVIDENCE_UNIT_MISMATCH", [issue.code for issue in issues])
+
     def test_sensitivity_table_scale_mismatch(self) -> None:
         table = """
         <p>折现率 11.0%，永续增速 3.0%。</p>
