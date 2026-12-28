@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/update-sanhua-link-20261228.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -17,11 +18,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p site/reports
-          curl -fL --retry 3 -o site/reports/sanhua-002050-20261228.html "https://aka.doubaocdn.com/s/poKWjldNt2"
+          curl -fL --retry 5 --retry-all-errors -A "Mozilla/5.0" -o site/reports/sanhua-002050-20261228.html "https://aka.doubaocdn.com/s/poKWjldNt2"
+          echo "size=$(stat -c%s site/reports/sanhua-002050-20261228.html)"
           test "$(stat -c%s site/reports/sanhua-002050-20261228.html)" -gt 100000
           grep -q "t_6b3230857448819192baab19bc060e62" site/reports/sanhua-002050-20261228.html
           grep -q "三花智控" site/reports/sanhua-002050-20261228.html
-      - name: commit and push
+      - name: commit and push with retry
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -29,5 +31,8 @@ jobs:
           git add site/reports/sanhua-002050-20261228.html
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "三花智控 20261228 报告补充外部讨论链接"
-          git pull --rebase origin main
-          git push origin main
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin main && exit 0
+            echo "push attempt $i failed, retrying"; sleep 8
+          done
+          exit 1
