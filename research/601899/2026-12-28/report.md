@@ -331,4 +331,5 @@ A 股结论是**观察等待**：公司质量和产量增长值得持续跟踪�
 - 治理与内部人：巨潮资讯/交易所双向检索入口、同花顺股东与董监高数据、本地 `insider_ledger.py` 合并台账。[S:S-EXCHANGE-CNINFO][S:S-INSIDER-LEDGER]
 - 行业与对手：世界黄金协会《Gold Demand Trends Full Year 2025》、ICSG/JOGMEC 铜市场材料、洛阳钼业同花顺财务数据。[S:S-IND-WGC][S:S-IND-ICSG][S:S-PEER-CMOC]
 - 结构化底稿：`facts.json` 与 `build_facts.py` 保存财务、产量、单位售价/成本、资源储量、11 笔内部人交易和三情景估值；事实包通过 `fact_pack.py validate`。
+- 外部讨论整理：[GPT 对话：紫金矿业的四层押注与反事实检验](https://tanghuaizhe.github.io/deep-equity-research/notes/zijin-gpt-framework-20261228.html)。该页仅保存用户提供的 AI 讨论框架，其中未独立核验的行业数据以原始来源为准。
 - 主要缺口：未取得可核验机构一致预期；2025 年 11—12 月两笔内部人交易公告日和职务待补；闽西兴杭股份冻结原因、近十年逐笔并购对价与累计减值台账需继续回原始公告核验。
