@@ -1,0 +1,2742 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ReposiTrak, Inc.深度研究报告</title><style>:root {
+  color-scheme: light;
+  color: #142a2c;
+  background: #f3f5f1;
+  font: 16px/1.65 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body { margin: 0 auto; max-width: 86rem; padding: clamp(.75rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.report-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
+.toc { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: .2rem 0 .2rem .85rem; border-left: 1px solid #d5dfda; font-size: .86rem; }
+.toc-title { margin: 0 0 .45rem; font-size: .78rem; letter-spacing: .12em; color: #425957; }
+.toc ul { display: block; list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: .26rem .4rem; border-radius: .3rem; color: #4a615e; text-decoration: none; line-height: 1.4; }
+.toc a:hover { background: #eef3ef; color: #075a59; }
+.toc a[aria-current="true"] { background: #e8f3ed; color: #064741; font-weight: 600; box-shadow: inset .18rem 0 0 #16746b; }
+main { min-width: 0; padding: clamp(.9rem, 4vw, 3rem); background: #fff; }
+h1, h2, h3 { line-height: 1.3; }
+h2 { margin: 2.4rem 0 1rem; padding-bottom: .45rem; border-bottom: 1px solid #d5dfda; scroll-margin-top: 1rem; }
+p, figure { margin: .8rem 0 1rem; }
+a { color: #075a59; text-underline-offset: .17em; }
+img { max-width: 100%; height: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0 1.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem .7rem; text-align: left; border-bottom: 1px solid #d5dfda; }
+th { background: #edf2ee; }
+.table-scroll th, .table-scroll td { min-width: 5rem; }
+.data-chart { border: 1px solid #d5dfda; padding: clamp(.7rem, 3vw, 1.25rem); }
+figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .7rem; }
+.chart-unit, .chart-source { color: #425957; font-size: .85rem; }
+.chart-source { margin-bottom: 0; }
+.bars { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.bars li, .chart-scale { display: grid; grid-template-columns: 7.5em minmax(1.5rem, 1fr) 6em; gap: .55rem; align-items: center; }
+.chart-scale { color: #425957; margin-top: .35rem; }
+.chart-scale span { grid-column: 2; display: flex; justify-content: space-between; border-top: 1px solid #9fb4ac; }
+.track { background: #e6eeea; height: .65rem; position: relative; }
+.track::before { position: absolute; content: ""; width: 1px; height: .95rem; top: -.15rem; left: var(--zero); background: #55746e; }
+.bar { position: absolute; height: 100%; left: var(--left); width: var(--width); background: #16746b; }
+.bar[data-reference="price"] { background: #1a4558; }
+.bar[data-reference="ceiling"] { background: #865728; }
+.chart-value { font-variant-numeric: tabular-nums; text-align: right; }
+.limitations { background: #f7f0e0; border-left: .25rem solid #816339; padding: .8rem 1rem; }
+.limitations ul { margin: .35rem 0 0; }
+.verdict { color: #064741; padding: .5rem .7rem; background: #e8f3ed; }
+blockquote { margin: 1rem 0 1.4rem; padding: .1rem 0 .1rem 1rem; border-left: .25rem solid #16746b; background: #f7faf7; color: #1d3d3c; }
+blockquote p { margin: .5rem 0; }
+pre { overflow: auto; padding: .7rem; background: #f1f4f1; }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; margin: 1.1rem 0 .6rem; padding: 0; }
+.kpi-strip .kpi { padding: .7rem .8rem; border-left: .22rem solid #16746b; background: #f7faf7; }
+.kpi-strip dt { color: #425957; font-size: .82rem; letter-spacing: .04em; }
+.kpi-strip .kpi-value { margin: .1rem 0 .15rem; font-size: 1.32rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #064741; }
+.kpi-strip .kpi-note { margin: 0; color: #55746e; font-size: .76rem; line-height: 1.45; }
+.report-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .85rem; padding: .8rem; background: #edf2ee; }
+.report-scope .scope-price { grid-column: span 3; }
+.report-scope dt { color: #425957; font-size: .85rem; }
+.report-scope dd { margin: 0; }
+details { margin: .7rem 0; }
+summary { cursor: pointer; color: #075a59; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (max-width: 60rem) {
+  .report-shell { grid-template-columns: minmax(0, 1fr); }
+  .report-scope .scope-price { grid-column: span 2; }
+  .toc { position: sticky; top: 0; z-index: 10; max-height: none; overflow-x: auto; overflow-y: hidden; padding: .45rem 0; border-left: 0; border-bottom: 1px solid #d5dfda; background: #f3f5f1; }
+  .toc-title { display: none; }
+  .toc ul { display: flex; gap: .4rem; }
+  .toc li { flex: 0 0 auto; }
+  .toc a { white-space: nowrap; padding: .18rem .55rem; border: 1px solid #d5dfda; border-radius: 999px; }
+  .toc a[aria-current="true"] { border-color: #16746b; box-shadow: none; }
+  h2 { scroll-margin-top: 3.6rem; }
+}
+@media (max-width: 30rem) {
+  .bars li, .chart-scale { grid-template-columns: 6.4em minmax(1rem, 1fr) 4.7em; gap: .35rem; font-size: .86rem; }
+  .table-scroll { font-size: .88rem; }
+  .report-scope .scope-price { grid-column: auto; }
+}
+@media print {
+  .report-shell { display: block; }
+  .toc { position: static; max-height: none; border: 0; }
+  .toc li { display: inline; }
+  .toc a { padding: 0 .4rem 0 0; }
+}
+/* 关键句高亮：底稿里用 ==关键句== 标出，只给判断句用，全篇 6–15 处 */
+mark.key {
+  background: linear-gradient(180deg, #fffdf5 8%, #ffea9e 8%, #ffea9e 92%, #fffdf5 92%);
+  color: #142a2c;
+  font-weight: 600;
+  padding: 0 .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+mark.key a, mark.key .ev { color: #33544f; }
+
+/* 正文证据标签：小号、可点击、不打断阅读 */
+.ev { font-size: .72em; line-height: 1; letter-spacing: .01em; color: #5a7370; text-decoration: none; padding: 0 .1em; border-bottom: 1px dotted #b9c9c4; vertical-align: .12em; white-space: nowrap; }
+.ev:hover, .ev:focus-visible { color: #075a59; background: #eef3ef; border-bottom-color: #16746b; }
+/* 表格内证据：只留一个上标字母，让数字占主导 */
+.ev-mark { font-size: .72em; line-height: 0; vertical-align: super; margin-left: .12em; }
+.ev-mark .ev { font-size: 1em; padding: 0 .05em; border-bottom: none; vertical-align: baseline; color: #7d938e; }
+.ev-mark .ev:hover, .ev-mark .ev:focus-visible { color: #075a59; background: none; }
+td .ev { font-size: .62em; color: #7f9691; border-bottom-color: #cfdad6; }
+.evidence-index { margin: 2rem 0 0; padding: .7rem .9rem; border: 1px solid #d5dfda; background: #f8faf7; font-size: .88rem; }
+.evidence-index summary { cursor: pointer; font-weight: 600; color: #064741; }
+.evidence-index summary:hover { color: #075a59; }
+.evidence-hint { margin: .6rem 0 0; color: #425957; font-size: .84rem; }
+.evidence-index h4 { margin: 1.1rem 0 .35rem; font-size: .92rem; color: #425957; letter-spacing: .02em; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .22rem; }
+.evidence-list li { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: .6rem; padding: .25rem .2rem; border-bottom: 1px dashed #e3eae6; scroll-margin-top: 1rem; }
+.evidence-list li:target { background: #e8f3ed; }
+.evidence-id { color: #55746e; font-variant-numeric: tabular-nums; font-size: .85em; }
+.evidence-src { font-size: .95em; }
+@media (max-width: 30rem) { .evidence-list li { grid-template-columns: 1fr; gap: .05rem; } }
+
+/* 页面顶部返回清单：每篇报告都保留一个回到研究档案的入口 */
+.report-back { margin: 0 0 .9rem; }
+.report-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .85rem;
+  border: 1px solid #d5dfda;
+  border-radius: 999px;
+  background: #fff;
+  color: #075a59;
+  font-size: .88rem;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.report-back a:hover, .report-back a:focus-visible { border-color: #16746b; background: #e8f3ed; color: #064741; }
+@media print {
+  .report-back { display: none; }
+}
+
+.report-fold { margin: .9rem 0; padding: .55rem .8rem; border-left: 3px solid #b9d8d2; background: rgba(7, 90, 89, .035); border-radius: 0 .35rem .35rem 0; }
+.report-fold > summary { color: #064741; cursor: pointer; font-weight: 600; }
+.report-fold > summary:hover { color: #075a59; }
+.report-fold[open] > summary { margin-bottom: .5rem; }</style></head><body><nav class="report-back" aria-label="返回研究档案"><a href="https://tanghuaizhe.github.io/deep-equity-research/">← 返回研究报告清单</a></nav><div class="report-shell"><nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p><ul><li><a href="#section-1">结论速览</a></li><li><a href="#section-2">一、生意与行业</a></li><li><a href="#section-3">二、护城河与经济特征</a></li><li><a href="#section-4">三、财务质量与资本效率</a></li><li><a href="#section-5">四、管理层、治理与资本配置</a></li><li><a href="#section-6">五、增长与关键变量</a></li><li><a href="#section-7">六、估值与安全边际</a></li><li><a href="#section-8">七、巴菲特标准体检</a></li><li><a href="#section-9">八、思维模型审查</a></li><li><a href="#section-10">九、核心赌注、反方与跟踪</a></li><li><a href="#section-11">来源附录</a></li></ul></nav><main><h1>ReposiTrak（TRAK）：一条靠监管日历吃饭的食品溯源网络，便宜但不由小股东说话</h1>
+<dl class="kpi-strip" aria-label="关键指标"><div class="kpi"><dt>PE（TTM）</dt><dd class="kpi-value">13.1 倍</dd><dd class="kpi-note">总市值 ÷ 最近四个季度归母净利润</dd></div><div class="kpi"><dt>归母净利润（年报）</dt><dd class="kpi-value">0.08 亿美元</dd><dd class="kpi-note">最近一次年度报告（2026 年报）<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-NET" title="查看证据：F:F-FY2026-NET">F</a></sup></dd></div><div class="kpi"><dt>PB</dt><dd class="kpi-value">1.9 倍</dd><dd class="kpi-note">2026-06-30 归母净资产 0.52 亿美元<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-EQUITY" title="查看证据：F:F-FY2026-EQUITY">F</a></sup></dd></div><div class="kpi"><dt>ROE</dt><dd class="kpi-value">14.87%</dd><dd class="kpi-note">2026 年报加权平均<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-ROE" title="查看证据：F:F-FY2026-ROE">F</a></sup></dd></div><div class="kpi"><dt>毛利率</dt><dd class="kpi-value">85.8%</dd><dd class="kpi-note">2026 年报<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-GROSS_MARGIN" title="查看证据：F:F-FY2026-GROSS_MARGIN">F</a></sup></dd></div><div class="kpi"><dt>资产负债率</dt><dd class="kpi-value">13.88%</dd><dd class="kpi-note">2026-06-30 合并口径<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-DEBT_TO_ASSETS" title="查看证据：F:F-FY2026-DEBT_TO_ASSETS">F</a></sup></dd></div></dl><dl class="report-scope" aria-label="研究口径"><div><dt>研究日期</dt><dd>2026年12月29日 10:47（UTC-5）</dd></div><div><dt>证券</dt><dd>TRAK · NYSE · 普通股</dd></div><div><dt>最新财报期间</dt><dd>2026-09-30</dd></div><div><dt>财务报告币种</dt><dd>美元</dd></div><div><dt>行情时点</dt><dd>2026年12月29日 10:47（UTC-5）</dd></div><div><dt>当前总市值（按报价合计）</dt><dd>0.99 亿美元</dd></div><div class="scope-price"><dt>当前股价（收盘）</dt><dd>5.45 美元</dd></div></dl>
+<h2 id="section-1">结论速览</h2>
+<p class="verdict"><strong>价格判断：具备吸引力</strong></p><p>基准情景权益价值 1.473 亿美元、悲观 0.911 亿、乐观 2.309 亿美元，概率加权 1.542 亿美元，较 0.992 亿美元总市值高 55%；30% 安全边际下最高观察市值 1.031 亿美元，现价低于该门槛约 4%。价格一侧通过，但控制层与内部人交易触发治理否决</p><p><strong>增减持筛选无法判断</strong></p><figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong><span class="chart-unit">亿美元</span></figcaption><ul class="bars"><li><span>当前总市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="price" style="--left:-0.000000%;--width:42.966746%"></span></span><span class="chart-value">0.99</span></li><li><span>悲观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:39.469158%"></span></span><span class="chart-value">0.91</span></li><li><span>基准权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:63.792167%"></span></span><span class="chart-value">1.47</span></li><li><span>乐观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">2.31</span></li><li><span>最高观察市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="ceiling" style="--left:-0.000000%;--width:44.654517%"></span></span><span class="chart-value">1.03</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>2.31</small></span></div><p class="chart-source">行情时点 2026年12月29日 10:47（UTC-5） <a class="ev" href="#ev-S-SRC-QUOTE" title="查看证据：S:SRC-QUOTE">S:SRC-QUOTE</a>。自由现金流折现估值基准日 2026-12-29，模型见第七章。</p></figure><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">基准情景较总市值</th><td>48.47%</td></tr><tr><th scope="row">悲观情景较总市值</th><td>-8.14%</td></tr><tr><th scope="row">实际安全边际</th><td>32.65%</td></tr></tbody></table></div>
+<p><strong>概念归属：</strong> 无可归属的先进方向概念，按成熟主业定价；若被市场贴标签，只能是「标签型」而非实质受益。收入 99.2% 来自食品供应链合规与溯源的订阅费（2,309.8 万美元），没有任何 AI 算力、创新药或新能源业务的收入证据 <a class="ev" href="#ev-F-F-FY2026-SUBS_REV" title="查看证据：F:F-FY2026-SUBS_REV">F:FY2026-SUBS_REV</a>。</p>
+<p><strong>投资结论：</strong> 不考虑（治理否决）。<mark class="key">买入本质上是在赌：一条由 FDA 法规截止日驱动的供应商网络，能在 2028 年 7 月前把接入量变成可持续的订阅收入，而控制 29% 股份的家族愿意让外部股东分享这部分现金流。</mark>（治理依据见第四章，价格依据见第六章）</p>
+<ul>
+<li><strong>生意本身是好的</strong>：FY2026 收入 2,328.7 万美元、毛利率 85.8%、营业利润率 33.7%、经营现金流 822.5 万美元，五年收入从 1,804.7 万增至 2,328.7 万，没有一年亏损 <a class="ev" href="#ev-F-F-FY2026-REVENUE" title="查看证据：F:F-FY2026-REVENUE">F:FY2026-REVENUE</a><a class="ev" href="#ev-F-F-FY2026-GROSS_PROFIT" title="查看证据：F:F-FY2026-GROSS_PROFIT">F:FY2026-GROSS_PROFIT</a><a class="ev" href="#ev-F-F-FY2026-EBIT" title="查看证据：F:F-FY2026-EBIT">F:FY2026-EBIT</a><a class="ev" href="#ev-F-F-FY2026-CFO" title="查看证据：F:F-FY2026-CFO">F:FY2026-CFO</a>。</li>
+<li><strong>价格是便宜的</strong>：基准情景权益价值高于当前报价，30% 安全边际门槛也略高于报价（第六章）。</li>
+<li><strong>最大预期差：</strong> 市场按「增长已经停止的年金」定价（反向求解隐含永续增速仅 0.7%），而 FSMA 204 的 2028 年截止日给了公司一次真实的接入窗口。</li>
+<li><strong>主要赔率来源：</strong> 基准情景权益价值 1.473 亿美元对报价有 48% 上行空间，悲观情景只有 8% 下行——赔率是不对称的。</li>
+<li><strong>预计验证窗口：</strong> 2027 财年各季收入增速（2026 年 11 月已披露 Q1 FY2027 收入 5,784 万美元级的下滑）、2027 年下半年零售商溯源要求落地情况。</li>
+<li><strong>最早失败信号：</strong> 收入增速连续两个季度低于 3%，或 FDA 再次推迟 FSMA 204 截止日。</li>
+<li><strong>但治理否决</strong>：CEO Randall K. Fields 及关联方持 29%、董监高合计 37%、无任何 5% 以上机构股东 <a class="ev" href="#ev-F-F-OWN-FIELDS" title="查看证据：F:F-OWN-FIELDS">F:OWN-FIELDS</a><a class="ev" href="#ev-F-F-OWN-INSIDERS" title="查看证据：F:F-OWN-INSIDERS">F:OWN-INSIDERS</a>；2022-10 至 2026-11 的 200 笔内部人交易里，160 笔卖出、<strong>零笔公开市场买入</strong> <a class="ev" href="#ev-F-F-INSIDER-SELL" title="查看证据：F:F-INSIDER-SELL">F:INSIDER-SELL</a>。</li>
+<li><strong>最脆弱的一环</strong>：FSMA 204 的合规截止日已被 FDA 从 2026 年 1 月推到 2028 年 7 月 20 日，需求的时间表不由公司决定 <a class="ev" href="#ev-F-F-FSMA-DEADLINE" title="查看证据：F:F-FSMA-DEADLINE">F:FSMA-DEADLINE</a>。</li>
+</ul>
+<p><strong>巴菲特标准：</strong> 好公司等价格（五维 55/100）。体检标签不替代投资结论。</p>
+<p>三情景权益价值：悲观 0.911 亿、基准 1.473 亿、乐观 2.309 亿美元，概率 25%／50%／25%，加权 1.542 亿美元，对当前总市值的期望回报约 +55%；价格一侧通过，治理一侧否决，两者并列时以治理为准。</p>
+<h2 id="section-2">一、生意与行业</h2>
+<h3>1.1 行业背景与发展情况</h3>
+<p>ReposiTrak 站在两条监管线的交叉口：一条是 2011 年《食品安全现代化法》（FSMA）下的供应商核验义务，另一条是 2022 年 11 月 FDA 发布的 FSMA 204(d) 食品溯源最终规则。后者于 2023-01-20 生效，覆盖 FDA 食品溯源清单（FTL）上的 16 类高风险食品，要求相关主体在关键追踪事件上采集、保存并共享关键数据要素（KDE），记录留存两年、应 FDA 要求 24 小时内调取 <a class="ev" href="#ev-S-SRC-10K" title="查看证据：S:SRC-10K">S:SRC-10K</a>。2025 年 3 月，FDA 把合规截止日一次性延后 30 个月至 2028-07-20 <a class="ev" href="#ev-F-F-FSMA-DEADLINE" title="查看证据：F:F-FSMA-DEADLINE">F:FSMA-DEADLINE</a>。</p>
+<p>行业处在「0→1 到 1→10」的过渡段：法规已经落地、 enforcement 尚未开始，需求由「大型零售商的合同要求」而不是「执法罚款」推动。10-K 明确写到，多家主要零售商已宣布超出 FSMA 204 范围的溯源要求，覆盖全部食品品类、时间表早于 FDA 执法 <a class="ev" href="#ev-S-SRC-10K" title="查看证据：S:SRC-10K">S:SRC-10K</a>。这意味着需求是真实的，但节奏由少数零售商客户决定，不由监管日历单独决定。</p>
+<p>供给侧的格局是碎片化的：一端是 TraceGains、Trustwell（原 FoodLogiQ）、iFoodDS 这类食品行业专用 SaaS，另一端是 IBM Food Trust 一类区块链溯源平台与大型 ERP 的合规模块。ReposiTrak 的差异点是网络结构——零售商作为 Hub 免费接入，供应商作为 Spoke 付费，零售商越多、供应商的接入价值越高。这个结构在食品零售这种高度集中的行业里天然有利，但也意味着公司的议价权在零售商一侧。</p>
+<p>市场规模没有权威第三方口径可引用，公司也未披露 TAM；按 FDA 的口径，受 FTL 约束的设施超过一百万个 <a class="ev" href="#ev-S-SRC-10K" title="查看证据：S:SRC-10K">S:SRC-10K</a>，但真正付费的是与大型零售商相连的供应商席位，这是公司没有披露、也无法从公开信息反算的缺口。竞争与政策的关键变量有三：截止日是否再延、零售商是否把溯源要求扩展到全部品类、以及大型 ERP 是否把合规模块免费捆绑。</p>
+<h3>1.2 这门生意怎么做</h3>
+<p>公司只有一条收入主线：向食品零售商、批发商及其供应商卖「合规 + 溯源」的订阅。零售商作为 Hub 接入，其供应商按席位或按门店数、交易量付费，收入按月确认。FY2026 订阅与支持收入 2,309.8 万美元，占总收入 99.2%，专业服务只有 18.9 万美元 <a class="ev" href="#ev-F-F-FY2026-SUBS_REV" title="查看证据：F:F-FY2026-SUBS_REV">F:FY2026-SUBS_REV</a> <a class="ev" href="#ev-P-P-COMPLIANCE" title="查看证据：P:P-COMPLIANCE">P:COMPLIANCE</a><a class="ev" href="#ev-P-P-TRACE" title="查看证据：P:P-TRACE">P:TRACE</a>。</p>
+<p>成本结构极轻：收入成本 330.7 万美元（占收入 14.2%），主要是托管、数据与离岸开发；销售与营销 575.1 万美元、管理 573.8 万美元，合计与毛利基本相当。这决定了它的经营杠杆：收入每多 100 万美元，几乎有 85 万美元落到毛利里。</p>
+<h3>1.3 客户与付费方</h3>
+<p>收入来自供应商侧，渠道来自零售商侧——这是理解这家公司的第一把钥匙。10-K 披露没有任何单一客户超过总收入的 10% <a class="ev" href="#ev-S-SRC-10K" title="查看证据：S:SRC-10K">S:SRC-10K</a>，客户分散度好于多数微盘软件公司；但「零售商决定用谁的网络」这件事，让真正的客户集中度无法从收入表上看出来。检索范围内未见公司披露 Hub 数量、Spoke 数量与净收入留存率，这三个指标是判断这门生意质量最关键的缺口 <a class="ev" href="#ev-REL-REL-RETAIL" title="查看证据：REL:REL-RETAIL">REL:RETAIL</a>。</p>
+<h3>1.4 上游与竞争对手</h3>
+<p>上游是 AWS 一类的云托管、离岸开发人力与第三方数据源，议价权在供应商手里但金额占比低。下游是食品零售与批发商。竞争对手按威胁程度排：TraceGains（供应商质量管理，与合规模块正面重叠）、Trustwell（FoodLogiQ，溯源与召回）、iFoodDS（生鲜供应链数据）、以及大型 ERP 的合规模块。与直接对手相比，ReposiTrak 的规模最小（收入 2,300 万美元级），但它是少数把「零售商免费 Hub + 供应商付费」做成闭环的公司，毛利率 85.8% 与 33.7% 的营业利润率说明这套模式在单位经济上成立 <a class="ev" href="#ev-F-F-FY2026-GROSS_PROFIT" title="查看证据：F:F-FY2026-GROSS_PROFIT">F:FY2026-GROSS_PROFIT</a>。</p>
+<h2 id="section-3">二、护城河与经济特征</h2>
+<p><strong>护城河档位：比较窄。</strong> <mark class="key">护城河档位为比较窄：网络效应在结构上是真的——零售商越多、供应商接入越值钱——但公司规模只有 2,300 万美元收入，客户可以同时接入多家网络，定价权尚未在任何一次提价中被验证。</mark>定档四步：</p>
+<p>第一步，机制是否真实。部分真实。产品被需要（FSMA 204 的合规义务是法定的），但客户并不认为没有相近替代——TraceGains、Trustwell、iFoodDS 都能满足同一份 KDE 清单，零售商也可以自建门户。缺这一条，就不是巴菲特定义的 franchise。</p>
+<p>第二步，定价权。没有证据。10-K 未披露提价历史、单价或净收入留存率，收入增长主要来自供应商接入数量的增加而非单价提升。<strong>提价 10% 情景</strong>：假设对现有供应商席位提价 10%，由于零售商是渠道入口、供应商的替代成本只是「再连一个网络」，大概率以流失换价格；结论是提价能力弱，不能算护城河。</p>
+<p>第三步，资本回报。ROIC（NOPAT ÷ 股东权益＋有息负债）五年为 8.1%、8.8%、8.5%、9.9%、11.2% <a class="ev" href="#ev-F-F-FY2022-ROIC" title="查看证据：F:F-FY2022-ROIC">F:FY2022-ROIC</a><a class="ev" href="#ev-F-F-FY2023-ROIC" title="查看证据：F:F-FY2023-ROIC">F:FY2023-ROIC</a><a class="ev" href="#ev-F-F-FY2024-ROIC" title="查看证据：F:F-FY2024-ROIC">F:FY2024-ROIC</a><a class="ev" href="#ev-F-F-FY2025-ROIC" title="查看证据：F:F-FY2025-ROIC">F:FY2025-ROIC</a><a class="ev" href="#ev-F-F-FY2026-ROIC" title="查看证据：F:F-FY2026-ROIC">F:FY2026-ROIC</a>，对 9.5% 的资本成本只是刚刚超过——FY2026 高出 1.7 个百分点，前四年都在资本成本附近或以下。这也是不能定「中等」的硬理由：资本回报没有持续超额。五年增量投入资本回报同样平淡：总资产从 4,932 万美元增至 6,086 万美元、增量 1,154 万美元，同期营业利润增加 343 万美元，ΔNOPAT/Δ投入资本约 23%，但其中 2,088 万美元商誉是历史遗留、不产生增量回报。</p>
+<p>第四步，方向。持平偏收窄。加分项是 FSMA 204 把「有没有溯源」变成合规问题；减分项是截止日被推迟 30 个月、且大型零售商的要求可能被 ERP 免费模块吸收。降档到「没有」的触发点：连续两年收入增速低于 3%，或净收入留存率低于 90%（公司未披露，无法核验）。升档到「中等」的条件：连续三年 ROIC 高于资本成本 5 个百分点以上，且能证明一次成功的提价。</p>
+<p><strong>相近替代。</strong> 客户眼里至少四个：TraceGains（合规+质量管理）、Trustwell/FoodLogiQ（溯源+召回）、iFoodDS（生鲜数据）、零售商自建门户。差异化只在「一个 Hub 接入、多供应商复用」的网络结构上，属于产品力而非结构性壁垒。</p>
+<p><strong>五年增量资本回报。</strong> 2017 年以来公司没有再做大额并购，商誉 2,088.4 万美元自 FY2022 起一分未变、也未减值 <a class="ev" href="#ev-F-F-FY2026-GOODWILL" title="查看证据：F:F-FY2026-GOODWILL">F:FY2026-GOODWILL</a>。真正在增长的投入是资本化软件开发（FY2026 期末在建 126.0 万美元），金额小、回报无法单独核算。</p>
+<h2 id="section-4">三、财务质量与资本效率</h2>
+<figure class="data-chart"><figcaption><strong>营收趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:77.498175%"></span></span><span class="chart-value">18.05</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:82.015717%"></span></span><span class="chart-value">19.1</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:87.830120%"></span></span><span class="chart-value">20.45</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:97.075622%"></span></span><span class="chart-value">22.61</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">23.29</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>23.29</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F:FY2022-REVENUE</a> <a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F:FY2023-REVENUE</a> <a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F:FY2024-REVENUE</a> <a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F:FY2025-REVENUE</a> <a class="ev" href="#ev-F-F-FY2026-REVENUE" title="查看证据：F:F-FY2026-REVENUE">F:FY2026-REVENUE</a></p></figure><figure class="data-chart"><figcaption><strong>净资产收益率趋势</strong><span class="chart-unit">%</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:61.155815%"></span></span><span class="chart-value">9.09</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:84.688442%"></span></span><span class="chart-value">12.59</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:86.417040%"></span></span><span class="chart-value">12.85</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:97.391939%"></span></span><span class="chart-value">14.48</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">14.87</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0.00</small><small>14.87</small></span></div><p class="chart-source">完整财年，年报披露的加权平均口径。<a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F:FY2022-ROE</a> <a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F:FY2023-ROE</a> <a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a> <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a> <a class="ev" href="#ev-F-F-FY2026-ROE" title="查看证据：F:F-FY2026-ROE">F:FY2026-ROE</a></p></figure><figure class="data-chart"><figcaption><strong>归母净利润趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:52.886775%"></span></span><span class="chart-value">4</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:73.853878%"></span></span><span class="chart-value">5.59</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:78.715815%"></span></span><span class="chart-value">5.96</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:92.191835%"></span></span><span class="chart-value">6.98</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">7.57</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>7.57</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2022-NET" title="查看证据：F:F-FY2022-NET">F:FY2022-NET</a> <a class="ev" href="#ev-F-F-FY2023-NET" title="查看证据：F:F-FY2023-NET">F:FY2023-NET</a> <a class="ev" href="#ev-F-F-FY2024-NET" title="查看证据：F:F-FY2024-NET">F:FY2024-NET</a> <a class="ev" href="#ev-F-F-FY2025-NET" title="查看证据：F:F-FY2025-NET">F:FY2025-NET</a> <a class="ev" href="#ev-F-F-FY2026-NET" title="查看证据：F:F-FY2026-NET">F:FY2026-NET</a></p></figure><figure class="data-chart"><figcaption><strong>经营活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:68.871332%"></span></span><span class="chart-value">6.1</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">8.86</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:78.600451%"></span></span><span class="chart-value">6.96</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:95.033860%"></span></span><span class="chart-value">8.42</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:92.832957%"></span></span><span class="chart-value">8.22</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>8.86</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a> <a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a> <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a> <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a> <a class="ev" href="#ev-F-F-FY2026-CFO" title="查看证据：F:F-FY2026-CFO">F:FY2026-CFO</a></p></figure><figure class="data-chart"><figcaption><strong>投资活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:75.680147%"><span class="bar" data-reference="scenario" style="--left:75.680147%;--width:24.319853%"></span></span><span class="chart-value">1.32</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:75.680147%"><span class="bar" data-reference="scenario" style="--left:59.080882%;--width:16.599265%"></span></span><span class="chart-value">-0.9</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:75.680147%"><span class="bar" data-reference="scenario" style="--left:73.823529%;--width:1.856618%"></span></span><span class="chart-value">-0.1</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:75.680147%"><span class="bar" data-reference="scenario" style="--left:75.680147%;--width:0.000000%"></span></span><span class="chart-value">0</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:75.680147%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:75.680147%"></span></span><span class="chart-value">-4.12</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-4.12</small><small>1.32</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F:FY2022-CFI</a> <a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F:FY2023-CFI</a> <a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a> <a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a> <a class="ev" href="#ev-F-F-FY2026-CFI" title="查看证据：F:F-FY2026-CFI">F:FY2026-CFI</a></p></figure><figure class="data-chart"><figcaption><strong>筹资活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:100.000000%"></span></span><span class="chart-value">-10.03</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:45.913893%;--width:54.086107%"></span></span><span class="chart-value">-5.43</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:43.183177%;--width:56.816823%"></span></span><span class="chart-value">-5.7</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:50.119593%;--width:49.880407%"></span></span><span class="chart-value">-5</span></li><li><span>2026 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:45.973689%;--width:54.026311%"></span></span><span class="chart-value">-5.42</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-10.03</small><small>0</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F:FY2022-CFF</a> <a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a> <a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F:FY2024-CFF</a> <a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a> <a class="ev" href="#ev-F-F-FY2026-CFF" title="查看证据：F:F-FY2026-CFF">F:FY2026-CFF</a></p></figure><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th><th scope="col">2022 财年</th><th scope="col">2023 财年</th><th scope="col">2024 财年</th><th scope="col">2025 财年</th><th scope="col">2026 财年</th></tr></thead><tbody><tr><th scope="row">营收（百万美元）</th><td>18.05 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F</a></sup></td><td>19.1 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F</a></sup></td><td>20.45 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F</a></sup></td><td>22.61 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F</a></sup></td><td>23.29 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-REVENUE" title="查看证据：F:F-FY2026-REVENUE">F</a></sup></td></tr><tr><th scope="row">营收同比</th><td>-14.09% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVENUE_YOY" title="查看证据：F:F-FY2022-REVENUE_YOY">F</a></sup></td><td>5.83% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVENUE_YOY" title="查看证据：F:F-FY2023-REVENUE_YOY">F</a></sup></td><td>7.09% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVENUE_YOY" title="查看证据：F:F-FY2024-REVENUE_YOY">F</a></sup></td><td>10.53% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE_YOY" title="查看证据：F:F-FY2025-REVENUE_YOY">F</a></sup></td><td>3.01% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-REVENUE_YOY" title="查看证据：F:F-FY2026-REVENUE_YOY">F</a></sup></td></tr><tr><th scope="row">毛利率</th><td>82.34% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-GROSS_MARGIN" title="查看证据：F:F-FY2022-GROSS_MARGIN">F</a></sup></td><td>82.67% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-GROSS_MARGIN" title="查看证据：F:F-FY2023-GROSS_MARGIN">F</a></sup></td><td>83.3% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-GROSS_MARGIN" title="查看证据：F:F-FY2024-GROSS_MARGIN">F</a></sup></td><td>83.72% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GROSS_MARGIN" title="查看证据：F:F-FY2025-GROSS_MARGIN">F</a></sup></td><td>85.8% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-GROSS_MARGIN" title="查看证据：F:F-FY2026-GROSS_MARGIN">F</a></sup></td></tr><tr><th scope="row">净利率</th><td>22.18% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NET_MARGIN" title="查看证据：F:F-FY2022-NET_MARGIN">F</a></sup></td><td>29.27% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NET_MARGIN" title="查看证据：F:F-FY2023-NET_MARGIN">F</a></sup></td><td>29.13% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NET_MARGIN" title="查看证据：F:F-FY2024-NET_MARGIN">F</a></sup></td><td>30.87% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NET_MARGIN" title="查看证据：F:F-FY2025-NET_MARGIN">F</a></sup></td><td>32.5% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-NET_MARGIN" title="查看证据：F:F-FY2026-NET_MARGIN">F</a></sup></td></tr><tr><th scope="row">净资产收益率</th><td>9.09% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F</a></sup></td><td>12.59% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F</a></sup></td><td>12.85% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F</a></sup></td><td>14.48% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></td><td>14.87% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-ROE" title="查看证据：F:F-FY2026-ROE">F</a></sup></td></tr><tr><th scope="row">资产负债率</th><td>13.01% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-DEBT_TO_ASSETS" title="查看证据：F:F-FY2022-DEBT_TO_ASSETS">F</a></sup></td><td>9.3% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-DEBT_TO_ASSETS" title="查看证据：F:F-FY2023-DEBT_TO_ASSETS">F</a></sup></td><td>9.19% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-DEBT_TO_ASSETS" title="查看证据：F:F-FY2024-DEBT_TO_ASSETS">F</a></sup></td><td>10.5% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DEBT_TO_ASSETS" title="查看证据：F:F-FY2025-DEBT_TO_ASSETS">F</a></sup></td><td>13.88% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-DEBT_TO_ASSETS" title="查看证据：F:F-FY2026-DEBT_TO_ASSETS">F</a></sup></td></tr><tr><th scope="row">归母净利润（百万美元）</th><td>4 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NET" title="查看证据：F:F-FY2022-NET">F</a></sup></td><td>5.59 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NET" title="查看证据：F:F-FY2023-NET">F</a></sup></td><td>5.96 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NET" title="查看证据：F:F-FY2024-NET">F</a></sup></td><td>6.98 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NET" title="查看证据：F:F-FY2025-NET">F</a></sup></td><td>7.57 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-NET" title="查看证据：F:F-FY2026-NET">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ADJ" title="查看证据：F:F-FY2022-ADJ">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ADJ" title="查看证据：F:F-FY2023-ADJ">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ADJ" title="查看证据：F:F-FY2024-ADJ">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ADJ" title="查看证据：F:F-FY2025-ADJ">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-ADJ" title="查看证据：F:F-FY2026-ADJ">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润同比</th><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td></tr><tr><th scope="row">经营活动现金流（百万美元）</th><td>6.1 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F</a></sup></td><td>8.86 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F</a></sup></td><td>6.96 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F</a></sup></td><td>8.42 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F</a></sup></td><td>8.22 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-CFO" title="查看证据：F:F-FY2026-CFO">F</a></sup></td></tr><tr><th scope="row">投资活动现金流（百万美元）</th><td>1.32 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F</a></sup></td><td>-0.9 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F</a></sup></td><td>-0.1 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F</a></sup></td><td>0 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F</a></sup></td><td>-4.12 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-CFI" title="查看证据：F:F-FY2026-CFI">F</a></sup></td></tr><tr><th scope="row">筹资活动现金流（百万美元）</th><td>-10.03 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F</a></sup></td><td>-5.43 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F</a></sup></td><td>-5.7 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F</a></sup></td><td>-5 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F</a></sup></td><td>-5.42 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-CFF" title="查看证据：F:F-FY2026-CFF">F</a></sup></td></tr></tbody></table></div>
+<p>五年趋势干净：收入从 1,804.7 万增至 2,328.7 万美元（CAGR 6.6%），毛利率从 82.3% 升到 85.8%，营业利润率从 24.5% 升到 33.7%，净利从 400.3 万增至 756.9 万美元 <a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F:FY2022-REVENUE</a><a class="ev" href="#ev-F-F-FY2026-REVENUE" title="查看证据：F:F-FY2026-REVENUE">F:FY2026-REVENUE</a><a class="ev" href="#ev-F-F-FY2022-NET" title="查看证据：F:F-FY2022-NET">F:FY2022-NET</a><a class="ev" href="#ev-F-F-FY2026-NET" title="查看证据：F:F-FY2026-NET">F:FY2026-NET</a>。资产负债率 8.5%–13.9%，没有银行借款，只有 281 万美元融资租赁与应付票据 <a class="ev" href="#ev-F-F-FY2026-LIAB" title="查看证据：F:F-FY2026-LIAB">F:FY2026-LIAB</a><a class="ev" href="#ev-F-F-FY2026-DEBT" title="查看证据：F:F-FY2026-DEBT">F:FY2026-DEBT</a>。经营现金流五年合计 3,857 万美元、资本开支合计只有 29.1 万美元，自由现金流几乎等于经营现金流 <a class="ev" href="#ev-S-SRC-XBRL" title="查看证据：S:SRC-XBRL">S:SRC-XBRL</a>。</p>
+<p>一个容易被忽略的现金来源是合同负债（递延收入）：从 FY2022 的 155.5 万美元增至 FY2026 的 439.1 万美元 <a class="ev" href="#ev-F-F-FY2022-DEFERRED_REV" title="查看证据：F:F-FY2022-DEFERRED_REV">F:FY2022-DEFERRED_REV</a><a class="ev" href="#ev-F-F-FY2026-DEFERRED_REV" title="查看证据：F:F-FY2026-DEFERRED_REV">F:FY2026-DEFERRED_REV</a>，说明客户预付、现金先于收入到账，这是订阅模式的质量证据，也是收入增速（3.0%）快于应收增速的原因之一。应收账款 461.4 万美元、占收入 19.8%，周转天数约 72 天，与「零售商代收、供应商付款」的链条一致 <a class="ev" href="#ev-F-F-FY2026-AR" title="查看证据：F:F-FY2026-AR">F:FY2026-AR</a>。</p>
+<h3>3.1 财务美化与造假风险标注</h3>
+<p><strong>财务美化与造假风险标注：</strong> 未见异常（十项已核）<a class="ev" href="#ev-F-F-FY2026-GOODWILL" title="查看证据：F:F-FY2026-GOODWILL">F:FY2026-GOODWILL</a><a class="ev" href="#ev-F-F-FY2026-AR" title="查看证据：F:F-FY2026-AR">F:FY2026-AR</a>。</p>
+<details class="report-fold"><summary>十项核对明细</summary>
+<ol>
+<li>研发费用资本化：正常。公司无独立研发线，资本化的是软件开发成本，FY2026 期末在建 126.0 万美元，占收入 0.5%。</li>
+<li>无形资产与商誉膨胀：关注。商誉 2,088.4 万美元占总资产 34.3%，自 FY2022 起未变、未减值；商誉占净资产 39.9%，一旦零售商网络价值下修，减值会直接吃掉两年利润。</li>
+<li>非经常性损益依赖：正常。利息收入 154.1 万美元是最大非经营项，占税前利润 16.2%，来自自有现金而非补助。</li>
+<li>应收与营收背离：正常。应收增速 11.7% 与收入增速 3.0% 有差距，但绝对额小、账龄集中在 90 天内。</li>
+<li>存货与营收背离：不适用。无存货。</li>
+<li>现金流与利润背离：正常。五年经营现金流合计 3,857 万美元 vs 净利合计 2,810 万美元，现金含量 137%。</li>
+<li>存贷双高：正常。无有息负债，现金 2,725.6 万美元。</li>
+<li>其他应收款与预付款异常：正常。预付费用及其他流动资产 44.9 万美元，占比 0.7%。</li>
+<li>在建工程与折旧政策：正常。折旧摊销 64.8 万美元，同比降 48%，因部分软件资产到期。</li>
+<li>审计监管与治理信号：关注。审计机构未更换、无重述，但董事会 5 人中 3 名与 CEO 有长期业务或家族关系，且公司无 5% 以上机构股东，外部约束弱。</li>
+</ol>
+</details>
+<p>结论：这份报表没有化妆的痕迹，问题不在会计，在治理结构。</p>
+<h2 id="section-5">四、管理层、治理与资本配置</h2>
+<p class="verdict"><strong>增减持筛选无法判断</strong></p><p>EDGAR 近期申报列表覆盖 2022-10-03 至 2026-11-13 的 101 份 Form 4、200 笔非衍生交易；2021-12 至 2022-10 的申报在更早的归档文件中，本期未逐份下载，故覆盖期约 4.1 年而非完整五年</p>
+<p><strong>股权穿透。</strong> 最终控制方是 CEO Randall K. Fields 及其关联实体：个人 3,352,051 股、RK Fields Charitable 2022 LLC 307,708 股、Riverview Financial Corp. 837,695 股、配偶 30,667 股，加上可行使认股权证 957,480 股，合计 5,485,601 股、占 29% <a class="ev" href="#ev-F-F-OWN-FIELDS" title="查看证据：F:F-OWN-FIELDS">F:OWN-FIELDS</a>。董监高 7 人合计 37% <a class="ev" href="#ev-F-F-OWN-INSIDERS" title="查看证据：F:F-OWN-INSIDERS">F:OWN-INSIDERS</a>。不存在 5% 以上的机构股东（委托书「5% Shareholder(s)」一栏为 None），也没有双层股权——控制权来自持股与家族关系，而非投票权设计。归类为【创始人控制：Randall K. Fields】。</p>
+<p><strong>一个不寻常的安排。</strong> Fields 的 CEO 身份是通过服务协议实现的：公司与 Fields Management, Inc.（FMI）签有管理服务协议，年费 50 万美元、按收入增速的 75% 递增，Fields 由 FMI「借调」担任 CEO；他个人另领 5 万美元年薪，职务是销售部门经理 <a class="ev" href="#ev-F-F-FMI-FEE" title="查看证据：F:F-FMI-FEE">F:FMI-FEE</a><a class="ev" href="#ev-REL-REL-FMI" title="查看证据：REL:REL-FMI">REL:FMI</a>。这意味着 CEO 的报酬在损益表里是「服务费」而不是「高管薪酬」，薪酬披露的约束力被削弱。年度关联交易金额 50 万美元，占收入的 2.1%。</p>
+<p><strong>内部人交易。</strong> 2022-10-03 至 2026-11-13 共 101 份 Form 4、200 笔非衍生交易：卖出 160 笔、授予 31 笔、赠与 4 笔、向发行人处置 3 笔、期权行权 1 笔、其他 1 笔，<strong>公开市场买入为零</strong> <a class="ev" href="#ev-F-F-INSIDER-SELL" title="查看证据：F:F-INSIDER-SELL">F:INSIDER-SELL</a>。Fields 一人卖出 157 笔、56.2 万股、973 万美元，均价 17.31 美元，其中 33 笔标注 10b5-1 计划；另有两笔各 20 万股的赠与（2025-01-06、2025-11-24）。董事 Hodge 卖出 2 笔、2.05 万股，Larkin 卖出 1 笔、0.8 万股。<mark class="key">控制层与内部人在覆盖期内只有卖出、没有任何一笔公开市场买入，按治理筛选规则构成否决。</mark></p>
+<details class="report-fold"><summary>200 笔内部人交易明细（2022-10 至 2026-11）</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>日期</th>
+<th>姓名</th>
+<th>职务</th>
+<th>代码</th>
+<th>股数</th>
+<th>价格</th>
+<th>金额（百万美元）</th>
+<th>10b5-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-001" title="查看证据：INS:INS-001">I</a></sup></td>
+<td>2022-10-03</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>710</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-002" title="查看证据：INS:INS-002">I</a></sup></td>
+<td>2022-10-03</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>710</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-003" title="查看证据：INS:INS-003">I</a></sup></td>
+<td>2022-10-03</td>
+<td>Larkin Peter J.</td>
+<td>董事</td>
+<td>A</td>
+<td>710</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-004" title="查看证据：INS:INS-004">I</a></sup></td>
+<td>2022-10-12</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>3,505</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-005" title="查看证据：INS:INS-005">I</a></sup></td>
+<td>2022-10-12</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>3,505</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-006" title="查看证据：INS:INS-006">I</a></sup></td>
+<td>2022-10-12</td>
+<td>Larkin Peter J.</td>
+<td>董事</td>
+<td>A</td>
+<td>3,505</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-007" title="查看证据：INS:INS-007">I</a></sup></td>
+<td>2023-01-25</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>3,788</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-008" title="查看证据：INS:INS-008">I</a></sup></td>
+<td>2023-01-25</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>3,788</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-009" title="查看证据：INS:INS-009">I</a></sup></td>
+<td>2023-04-10</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>2,986</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-010" title="查看证据：INS:INS-010">I</a></sup></td>
+<td>2023-04-10</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>2,986</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-011" title="查看证据：INS:INS-011">I</a></sup></td>
+<td>2023-06-18</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,858</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-012" title="查看证据：INS:INS-012">I</a></sup></td>
+<td>2023-06-18</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,858</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-013" title="查看证据：INS:INS-013">I</a></sup></td>
+<td>2023-10-19</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>2,100</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-014" title="查看证据：INS:INS-014">I</a></sup></td>
+<td>2023-10-19</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>2,100</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-015" title="查看证据：INS:INS-015">I</a></sup></td>
+<td>2024-01-04</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,873</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-016" title="查看证据：INS:INS-016">I</a></sup></td>
+<td>2024-01-04</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,873</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-017" title="查看证据：INS:INS-017">I</a></sup></td>
+<td>2024-04-15</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,183</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-018" title="查看证据：INS:INS-018">I</a></sup></td>
+<td>2024-04-15</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,183</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-019" title="查看证据：INS:INS-019">I</a></sup></td>
+<td>2024-07-16</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,226</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-020" title="查看证据：INS:INS-020">I</a></sup></td>
+<td>2024-07-16</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,226</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-021" title="查看证据：INS:INS-021">I</a></sup></td>
+<td>2024-10-22</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>M</td>
+<td>7,912</td>
+<td>10.00</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-022" title="查看证据：INS:INS-022">I</a></sup></td>
+<td>2024-10-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,100</td>
+<td>19.05</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-023" title="查看证据：INS:INS-023">I</a></sup></td>
+<td>2024-10-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,400</td>
+<td>19.28</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-024" title="查看证据：INS:INS-024">I</a></sup></td>
+<td>2024-10-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>19.30</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-025" title="查看证据：INS:INS-025">I</a></sup></td>
+<td>2024-10-29</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>19.12</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-026" title="查看证据：INS:INS-026">I</a></sup></td>
+<td>2024-11-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,200</td>
+<td>19.03</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-027" title="查看证据：INS:INS-027">I</a></sup></td>
+<td>2024-11-05</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>6,300</td>
+<td>19.27</td>
+<td>0.12</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-028" title="查看证据：INS:INS-028">I</a></sup></td>
+<td>2024-11-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,800</td>
+<td>21.12</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-029" title="查看证据：INS:INS-029">I</a></sup></td>
+<td>2024-11-12</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,700</td>
+<td>21.37</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-030" title="查看证据：INS:INS-030">I</a></sup></td>
+<td>2024-11-16</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,015</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-031" title="查看证据：INS:INS-031">I</a></sup></td>
+<td>2024-11-16</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,015</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-032" title="查看证据：INS:INS-032">I</a></sup></td>
+<td>2024-11-18</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>21.97</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-033" title="查看证据：INS:INS-033">I</a></sup></td>
+<td>2024-11-19</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>22.54</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-034" title="查看证据：INS:INS-034">I</a></sup></td>
+<td>2024-11-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>22.70</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-035" title="查看证据：INS:INS-035">I</a></sup></td>
+<td>2024-11-26</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>23.15</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-036" title="查看证据：INS:INS-036">I</a></sup></td>
+<td>2024-12-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>23.13</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-037" title="查看证据：INS:INS-037">I</a></sup></td>
+<td>2024-12-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>23.10</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-038" title="查看证据：INS:INS-038">I</a></sup></td>
+<td>2024-12-09</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>22.90</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-039" title="查看证据：INS:INS-039">I</a></sup></td>
+<td>2024-12-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,096</td>
+<td>23.14</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-040" title="查看证据：INS:INS-040">I</a></sup></td>
+<td>2024-12-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,790</td>
+<td>24.01</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-041" title="查看证据：INS:INS-041">I</a></sup></td>
+<td>2024-12-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>114</td>
+<td>24.49</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-042" title="查看证据：INS:INS-042">I</a></sup></td>
+<td>2024-12-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>24.46</td>
+<td>0.18</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-043" title="查看证据：INS:INS-043">I</a></sup></td>
+<td>2024-12-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,282</td>
+<td>22.15</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-044" title="查看证据：INS:INS-044">I</a></sup></td>
+<td>2024-12-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>218</td>
+<td>22.37</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-045" title="查看证据：INS:INS-045">I</a></sup></td>
+<td>2024-12-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>22.07</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-046" title="查看证据：INS:INS-046">I</a></sup></td>
+<td>2024-12-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>21.87</td>
+<td>0.16</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-047" title="查看证据：INS:INS-047">I</a></sup></td>
+<td>2025-01-06</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>G</td>
+<td>200,000</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-048" title="查看证据：INS:INS-048">I</a></sup></td>
+<td>2025-01-06</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>G</td>
+<td>200,000</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-049" title="查看证据：INS:INS-049">I</a></sup></td>
+<td>2025-01-06</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>22.18</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-050" title="查看证据：INS:INS-050">I</a></sup></td>
+<td>2025-01-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,200</td>
+<td>21.19</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-051" title="查看证据：INS:INS-051">I</a></sup></td>
+<td>2025-01-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>800</td>
+<td>22.02</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-052" title="查看证据：INS:INS-052">I</a></sup></td>
+<td>2025-01-13</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>20.51</td>
+<td>0.15</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-053" title="查看证据：INS:INS-053">I</a></sup></td>
+<td>2025-01-20</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>847</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-054" title="查看证据：INS:INS-054">I</a></sup></td>
+<td>2025-01-20</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>847</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-055" title="查看证据：INS:INS-055">I</a></sup></td>
+<td>2025-01-21</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>21.69</td>
+<td>0.16</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-056" title="查看证据：INS:INS-056">I</a></sup></td>
+<td>2025-01-27</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>20.95</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-057" title="查看证据：INS:INS-057">I</a></sup></td>
+<td>2025-01-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>20.95</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-058" title="查看证据：INS:INS-058">I</a></sup></td>
+<td>2025-02-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>20.90</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-059" title="查看证据：INS:INS-059">I</a></sup></td>
+<td>2025-02-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>20.99</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-060" title="查看证据：INS:INS-060">I</a></sup></td>
+<td>2025-02-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>20.85</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-061" title="查看证据：INS:INS-061">I</a></sup></td>
+<td>2025-02-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>20.53</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-062" title="查看证据：INS:INS-062">I</a></sup></td>
+<td>2025-02-18</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>21.58</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-063" title="查看证据：INS:INS-063">I</a></sup></td>
+<td>2025-02-19</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>21.03</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-064" title="查看证据：INS:INS-064">I</a></sup></td>
+<td>2025-02-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>19.60</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-065" title="查看证据：INS:INS-065">I</a></sup></td>
+<td>2025-02-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>19.09</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-066" title="查看证据：INS:INS-066">I</a></sup></td>
+<td>2025-03-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>19.58</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-067" title="查看证据：INS:INS-067">I</a></sup></td>
+<td>2025-03-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>19.45</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-068" title="查看证据：INS:INS-068">I</a></sup></td>
+<td>2025-03-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>19.69</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-069" title="查看证据：INS:INS-069">I</a></sup></td>
+<td>2025-03-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>19.60</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-070" title="查看证据：INS:INS-070">I</a></sup></td>
+<td>2025-03-17</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>19.50</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-071" title="查看证据：INS:INS-071">I</a></sup></td>
+<td>2025-03-18</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>19.20</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-072" title="查看证据：INS:INS-072">I</a></sup></td>
+<td>2025-03-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>20.56</td>
+<td>0.15</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-073" title="查看证据：INS:INS-073">I</a></sup></td>
+<td>2025-03-31</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>20.16</td>
+<td>0.15</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-074" title="查看证据：INS:INS-074">I</a></sup></td>
+<td>2025-04-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>18.22</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-075" title="查看证据：INS:INS-075">I</a></sup></td>
+<td>2025-04-08</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>18.32</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-076" title="查看证据：INS:INS-076">I</a></sup></td>
+<td>2025-04-14</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>20.03</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-077" title="查看证据：INS:INS-077">I</a></sup></td>
+<td>2025-04-15</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>20.06</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-078" title="查看证据：INS:INS-078">I</a></sup></td>
+<td>2025-04-21</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,000</td>
+<td>19.91</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-079" title="查看证据：INS:INS-079">I</a></sup></td>
+<td>2025-04-22</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>6,500</td>
+<td>19.91</td>
+<td>0.13</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-080" title="查看证据：INS:INS-080">I</a></sup></td>
+<td>2025-04-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>21.48</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-081" title="查看证据：INS:INS-081">I</a></sup></td>
+<td>2025-04-29</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>21.98</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-082" title="查看证据：INS:INS-082">I</a></sup></td>
+<td>2025-05-05</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>21.91</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-083" title="查看证据：INS:INS-083">I</a></sup></td>
+<td>2025-05-06</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>21.61</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-084" title="查看证据：INS:INS-084">I</a></sup></td>
+<td>2025-05-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>21.39</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-085" title="查看证据：INS:INS-085">I</a></sup></td>
+<td>2025-05-12</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>22.33</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-086" title="查看证据：INS:INS-086">I</a></sup></td>
+<td>2025-05-13</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>22.54</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-087" title="查看证据：INS:INS-087">I</a></sup></td>
+<td>2025-05-16</td>
+<td>Larkin Peter J.</td>
+<td>董事</td>
+<td>S</td>
+<td>8,000</td>
+<td>22.11</td>
+<td>0.18</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-088" title="查看证据：INS:INS-088">I</a></sup></td>
+<td>2025-05-19</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>22.40</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-089" title="查看证据：INS:INS-089">I</a></sup></td>
+<td>2025-05-20</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>22.40</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-090" title="查看证据：INS:INS-090">I</a></sup></td>
+<td>2025-05-27</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>22.26</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-091" title="查看证据：INS:INS-091">I</a></sup></td>
+<td>2025-05-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>22.31</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-092" title="查看证据：INS:INS-092">I</a></sup></td>
+<td>2025-06-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>21.24</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-093" title="查看证据：INS:INS-093">I</a></sup></td>
+<td>2025-06-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>21.31</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-094" title="查看证据：INS:INS-094">I</a></sup></td>
+<td>2025-06-09</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>21.74</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-095" title="查看证据：INS:INS-095">I</a></sup></td>
+<td>2025-06-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>21.52</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-096" title="查看证据：INS:INS-096">I</a></sup></td>
+<td>2025-06-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>21.00</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-097" title="查看证据：INS:INS-097">I</a></sup></td>
+<td>2025-06-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>20.53</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-098" title="查看证据：INS:INS-098">I</a></sup></td>
+<td>2025-06-17</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>20.16</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-099" title="查看证据：INS:INS-099">I</a></sup></td>
+<td>2025-06-18</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>20.38</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-100" title="查看证据：INS:INS-100">I</a></sup></td>
+<td>2025-06-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>20.05</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-101" title="查看证据：INS:INS-101">I</a></sup></td>
+<td>2025-06-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>19.44</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-102" title="查看证据：INS:INS-102">I</a></sup></td>
+<td>2025-06-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>19.18</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-103" title="查看证据：INS:INS-103">I</a></sup></td>
+<td>2025-06-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,626</td>
+<td>20.01</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-104" title="查看证据：INS:INS-104">I</a></sup></td>
+<td>2025-07-01</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,874</td>
+<td>19.45</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-105" title="查看证据：INS:INS-105">I</a></sup></td>
+<td>2025-07-02</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>925</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-106" title="查看证据：INS:INS-106">I</a></sup></td>
+<td>2025-07-02</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>954</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-107" title="查看证据：INS:INS-107">I</a></sup></td>
+<td>2025-07-02</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>925</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-108" title="查看证据：INS:INS-108">I</a></sup></td>
+<td>2025-07-02</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>954</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-109" title="查看证据：INS:INS-109">I</a></sup></td>
+<td>2025-07-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>19.85</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-110" title="查看证据：INS:INS-110">I</a></sup></td>
+<td>2025-07-08</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,500</td>
+<td>19.57</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-111" title="查看证据：INS:INS-111">I</a></sup></td>
+<td>2025-07-14</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>18.94</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-112" title="查看证据：INS:INS-112">I</a></sup></td>
+<td>2025-07-15</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>18.66</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-113" title="查看证据：INS:INS-113">I</a></sup></td>
+<td>2025-07-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>18.62</td>
+<td>0.08</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-114" title="查看证据：INS:INS-114">I</a></sup></td>
+<td>2025-07-21</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>18.50</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-115" title="查看证据：INS:INS-115">I</a></sup></td>
+<td>2025-07-22</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>18.31</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-116" title="查看证据：INS:INS-116">I</a></sup></td>
+<td>2025-07-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>18.27</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-117" title="查看证据：INS:INS-117">I</a></sup></td>
+<td>2025-07-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>18.27</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-118" title="查看证据：INS:INS-118">I</a></sup></td>
+<td>2025-07-29</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>18.10</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-119" title="查看证据：INS:INS-119">I</a></sup></td>
+<td>2025-07-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>17.11</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-120" title="查看证据：INS:INS-120">I</a></sup></td>
+<td>2025-08-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,020</td>
+<td>16.29</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-121" title="查看证据：INS:INS-121">I</a></sup></td>
+<td>2025-08-05</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,480</td>
+<td>16.03</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-122" title="查看证据：INS:INS-122">I</a></sup></td>
+<td>2025-08-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>16.83</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-123" title="查看证据：INS:INS-123">I</a></sup></td>
+<td>2025-08-12</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>16.84</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-124" title="查看证据：INS:INS-124">I</a></sup></td>
+<td>2025-08-18</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>16.63</td>
+<td>0.12</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-125" title="查看证据：INS:INS-125">I</a></sup></td>
+<td>2025-08-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>16.42</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-126" title="查看证据：INS:INS-126">I</a></sup></td>
+<td>2025-08-26</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>15.83</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-127" title="查看证据：INS:INS-127">I</a></sup></td>
+<td>2025-08-27</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>15.89</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-128" title="查看证据：INS:INS-128">I</a></sup></td>
+<td>2025-09-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>16.06</td>
+<td>0.12</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-129" title="查看证据：INS:INS-129">I</a></sup></td>
+<td>2025-09-08</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>16.06</td>
+<td>0.12</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-130" title="查看证据：INS:INS-130">I</a></sup></td>
+<td>2025-09-15</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>17.02</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-131" title="查看证据：INS:INS-131">I</a></sup></td>
+<td>2025-09-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,965</td>
+<td>17.00</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-132" title="查看证据：INS:INS-132">I</a></sup></td>
+<td>2025-09-17</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,535</td>
+<td>17.23</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-133" title="查看证据：INS:INS-133">I</a></sup></td>
+<td>2025-09-22</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>17.58</td>
+<td>0.05</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-134" title="查看证据：INS:INS-134">I</a></sup></td>
+<td>2025-09-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>17.39</td>
+<td>0.07</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-135" title="查看证据：INS:INS-135">I</a></sup></td>
+<td>2025-09-29</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,600</td>
+<td>16.97</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-136" title="查看证据：INS:INS-136">I</a></sup></td>
+<td>2025-09-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>311</td>
+<td>14.91</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-137" title="查看证据：INS:INS-137">I</a></sup></td>
+<td>2025-09-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>889</td>
+<td>16.46</td>
+<td>0.01</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-138" title="查看证据：INS:INS-138">I</a></sup></td>
+<td>2025-10-01</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>600</td>
+<td>15.19</td>
+<td>0.01</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-139" title="查看证据：INS:INS-139">I</a></sup></td>
+<td>2025-10-01</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,100</td>
+<td>15.78</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-140" title="查看证据：INS:INS-140">I</a></sup></td>
+<td>2025-10-07</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>14.97</td>
+<td>0.11</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-141" title="查看证据：INS:INS-141">I</a></sup></td>
+<td>2025-10-14</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,500</td>
+<td>14.74</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-142" title="查看证据：INS:INS-142">I</a></sup></td>
+<td>2025-10-14</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,640</td>
+<td>14.42</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-143" title="查看证据：INS:INS-143">I</a></sup></td>
+<td>2025-10-15</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,360</td>
+<td>14.42</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-144" title="查看证据：INS:INS-144">I</a></sup></td>
+<td>2025-10-20</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>15.47</td>
+<td>0.12</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-145" title="查看证据：INS:INS-145">I</a></sup></td>
+<td>2025-10-28</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,800</td>
+<td>15.28</td>
+<td>0.06</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-146" title="查看证据：INS:INS-146">I</a></sup></td>
+<td>2025-10-29</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,000</td>
+<td>15.18</td>
+<td>0.02</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-147" title="查看证据：INS:INS-147">I</a></sup></td>
+<td>2025-10-30</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,700</td>
+<td>15.00</td>
+<td>0.04</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-148" title="查看证据：INS:INS-148">I</a></sup></td>
+<td>2025-11-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>15.01</td>
+<td>0.11</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-149" title="查看证据：INS:INS-149">I</a></sup></td>
+<td>2025-11-05</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>A</td>
+<td>1,265</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-150" title="查看证据：INS:INS-150">I</a></sup></td>
+<td>2025-11-05</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>A</td>
+<td>1,265</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-151" title="查看证据：INS:INS-151">I</a></sup></td>
+<td>2025-11-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,600</td>
+<td>15.03</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-152" title="查看证据：INS:INS-152">I</a></sup></td>
+<td>2025-11-11</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,900</td>
+<td>15.02</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-153" title="查看证据：INS:INS-153">I</a></sup></td>
+<td>2025-11-17</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,000</td>
+<td>14.81</td>
+<td>0.01</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-154" title="查看证据：INS:INS-154">I</a></sup></td>
+<td>2025-11-19</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>14.01</td>
+<td>0.06</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-155" title="查看证据：INS:INS-155">I</a></sup></td>
+<td>2025-11-20</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>13.47</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-156" title="查看证据：INS:INS-156">I</a></sup></td>
+<td>2025-11-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>G</td>
+<td>200,000</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-157" title="查看证据：INS:INS-157">I</a></sup></td>
+<td>2025-11-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>G</td>
+<td>200,000</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-158" title="查看证据：INS:INS-158">I</a></sup></td>
+<td>2025-11-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,000</td>
+<td>13.12</td>
+<td>0.01</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-159" title="查看证据：INS:INS-159">I</a></sup></td>
+<td>2025-11-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>6,500</td>
+<td>13.18</td>
+<td>0.09</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-160" title="查看证据：INS:INS-160">I</a></sup></td>
+<td>2025-12-01</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>13.38</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-161" title="查看证据：INS:INS-161">I</a></sup></td>
+<td>2025-12-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,047</td>
+<td>13.00</td>
+<td>0.01</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-162" title="查看证据：INS:INS-162">I</a></sup></td>
+<td>2025-12-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,453</td>
+<td>13.40</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-163" title="查看证据：INS:INS-163">I</a></sup></td>
+<td>2025-12-08</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>13.72</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-164" title="查看证据：INS:INS-164">I</a></sup></td>
+<td>2025-12-09</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>13.64</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-165" title="查看证据：INS:INS-165">I</a></sup></td>
+<td>2025-12-10</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,000</td>
+<td>13.70</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-166" title="查看证据：INS:INS-166">I</a></sup></td>
+<td>2025-12-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>13.30</td>
+<td>0.10</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-167" title="查看证据：INS:INS-167">I</a></sup></td>
+<td>2025-12-22</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>13.37</td>
+<td>0.04</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-168" title="查看证据：INS:INS-168">I</a></sup></td>
+<td>2025-12-22</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>S</td>
+<td>1,641</td>
+<td>13.20</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-169" title="查看证据：INS:INS-169">I</a></sup></td>
+<td>2025-12-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>13.26</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-170" title="查看证据：INS:INS-170">I</a></sup></td>
+<td>2025-12-23</td>
+<td>HODGE RONALD C</td>
+<td>董事</td>
+<td>S</td>
+<td>18,906</td>
+<td>13.16</td>
+<td>0.25</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-171" title="查看证据：INS:INS-171">I</a></sup></td>
+<td>2025-12-31</td>
+<td>ALLEN ROBERT W</td>
+<td>董事</td>
+<td>D</td>
+<td>8,280</td>
+<td>10.70</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-172" title="查看证据：INS:INS-172">I</a></sup></td>
+<td>2025-12-31</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>12.34</td>
+<td>0.09</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-173" title="查看证据：INS:INS-173">I</a></sup></td>
+<td>2025-12-31</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>D</td>
+<td>60,411</td>
+<td>10.70</td>
+<td>0.65</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-174" title="查看证据：INS:INS-174">I</a></sup></td>
+<td>2025-12-31</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>D</td>
+<td>1,402</td>
+<td>10.70</td>
+<td>0.02</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-175" title="查看证据：INS:INS-175">I</a></sup></td>
+<td>2026-01-05</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>12.27</td>
+<td>0.06</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-176" title="查看证据：INS:INS-176">I</a></sup></td>
+<td>2026-01-06</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>11.72</td>
+<td>0.03</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-177" title="查看证据：INS:INS-177">I</a></sup></td>
+<td>2026-01-14</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,000</td>
+<td>11.09</td>
+<td>0.01</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-178" title="查看证据：INS:INS-178">I</a></sup></td>
+<td>2026-01-15</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,600</td>
+<td>11.08</td>
+<td>0.04</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-179" title="查看证据：INS:INS-179">I</a></sup></td>
+<td>2026-01-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,900</td>
+<td>10.85</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-180" title="查看证据：INS:INS-180">I</a></sup></td>
+<td>2026-01-20</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>10.97</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-181" title="查看证据：INS:INS-181">I</a></sup></td>
+<td>2026-01-21</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>10.91</td>
+<td>0.05</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-182" title="查看证据：INS:INS-182">I</a></sup></td>
+<td>2026-01-26</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>11.07</td>
+<td>0.08</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-183" title="查看证据：INS:INS-183">I</a></sup></td>
+<td>2026-02-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>11.01</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-184" title="查看证据：INS:INS-184">I</a></sup></td>
+<td>2026-02-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>10.48</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-185" title="查看证据：INS:INS-185">I</a></sup></td>
+<td>2026-02-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,000</td>
+<td>10.47</td>
+<td>0.05</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-186" title="查看证据：INS:INS-186">I</a></sup></td>
+<td>2026-02-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>10.62</td>
+<td>0.05</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-187" title="查看证据：INS:INS-187">I</a></sup></td>
+<td>2026-02-19</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,500</td>
+<td>9.07</td>
+<td>0.04</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-188" title="查看证据：INS:INS-188">I</a></sup></td>
+<td>2026-02-20</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,000</td>
+<td>8.82</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-189" title="查看证据：INS:INS-189">I</a></sup></td>
+<td>2026-02-24</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,200</td>
+<td>8.50</td>
+<td>0.02</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-190" title="查看证据：INS:INS-190">I</a></sup></td>
+<td>2026-02-25</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>5,300</td>
+<td>8.34</td>
+<td>0.04</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-191" title="查看证据：INS:INS-191">I</a></sup></td>
+<td>2026-03-02</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>8.75</td>
+<td>0.02</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-192" title="查看证据：INS:INS-192">I</a></sup></td>
+<td>2026-03-03</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>8.55</td>
+<td>0.02</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-193" title="查看证据：INS:INS-193">I</a></sup></td>
+<td>2026-03-04</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>2,500</td>
+<td>8.62</td>
+<td>0.02</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-194" title="查看证据：INS:INS-194">I</a></sup></td>
+<td>2026-03-09</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>3,500</td>
+<td>8.56</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-195" title="查看证据：INS:INS-195">I</a></sup></td>
+<td>2026-03-12</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>4,000</td>
+<td>8.06</td>
+<td>0.03</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-196" title="查看证据：INS:INS-196">I</a></sup></td>
+<td>2026-03-16</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>6,072</td>
+<td>8.05</td>
+<td>0.05</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-197" title="查看证据：INS:INS-197">I</a></sup></td>
+<td>2026-03-17</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>1,428</td>
+<td>8.05</td>
+<td>0.01</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-198" title="查看证据：INS:INS-198">I</a></sup></td>
+<td>2026-03-23</td>
+<td>FIELDS RANDALL K</td>
+<td>CHIEF EXECUTIVE OFFICER</td>
+<td>S</td>
+<td>7,500</td>
+<td>8.06</td>
+<td>0.06</td>
+<td>是</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-199" title="查看证据：INS:INS-199">I</a></sup></td>
+<td>2026-08-18</td>
+<td>Merrill John R</td>
+<td>CHIEF FINANCIAL OFFICER</td>
+<td>A</td>
+<td>75,000</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>否</td>
+</tr>
+<tr>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-200" title="查看证据：INS:INS-200">I</a></sup></td>
+<td>2026-11-13</td>
+<td>ReposiTrak, Inc.</td>
+<td>10%股东</td>
+<td>J</td>
+<td>8,900,406</td>
+<td></td>
+<td></td>
+<td>否</td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<p><strong>资本配置。</strong> 五年里公司把几乎全部自由现金流还给股东：累计分红 810.6 万美元、回购 1,110.5 万美元，合计 1,921 万美元，占同期自由现金流 3,828 万美元的 50%。回购价从 FY2022 的高位（614.8 万美元）降到 FY2025 的 20.0 万美元，FY2026 又回到 179.9 万美元 <a class="ev" href="#ev-F-F-FY2026-BUYBACK" title="查看证据：F:F-FY2026-BUYBACK">F:FY2026-BUYBACK</a><a class="ev" href="#ev-F-F-FY2026-DIVIDEND" title="查看证据：F:F-FY2026-DIVIDEND">F:FY2026-DIVIDEND</a>；股本从 1,935 万股降到 1,819 万股，五年减少 6.0%。分红与回购同时进行、且 CEO 同时在卖出，这是治理上最需要打折的地方。</p>
+<h2 id="section-6">五、增长与关键变量</h2>
+<p>未来三年的增长不由销售驱动，由三个读数驱动。</p>
+<p>第一是 FSMA 204 的落地节奏。截止日 2028-07-20，倒推供应商接入的窗口是 2027–2028 年；如果大型零售商把要求提前到 2025–2026 年执行（10-K 称已有此类要求），收入曲线会更陡，反之再延一次就意味着又一次空转 <a class="ev" href="#ev-F-F-FSMA-DEADLINE" title="查看证据：F:F-FSMA-DEADLINE">F:FSMA-DEADLINE</a>。</p>
+<p>第二是零售商 Hub 的数量。公司未披露 Hub 与 Spoke 数量，只能从收入增速反推：FY2026 收入增速 3.0%、合同负债增长 38.2%，说明新签在加速但确认还慢。若 2027 年收入增速回到 8% 以上，说明溯源需求真的启动了。</p>
+<p>第三是利润率的可持续性。FY2026 收入成本下降 10.2%，公司解释为部分开发成本被资本化 <a class="ev" href="#ev-S-SRC-10K" title="查看证据：S:SRC-10K">S:SRC-10K</a>——这属于会计上的递延，不是效率提升。若 2027 年资本化比例回落，毛利率会吐回 1–2 个百分点。</p>
+<p>关键变量还有两个容易被忽略的：一是 SPAR Group 的 14.8% 股权投资与 334 万美元票据（2026-07-01 起按权益法核算，Q1 FY2027 投资账面值 681.7 万美元）<a class="ev" href="#ev-P-P-SPAR" title="查看证据：P:P-SPAR">P:SPAR</a><a class="ev" href="#ev-REL-REL-SPAR" title="查看证据：REL:REL-SPAR">REL:SPAR</a>；二是优先股——160,865 股 Series B 优先股中 86% 由 Riverview Financial（Fields 任总裁）持有，年股息 16.8 万美元，构成对普通股股东的持续优先索取 <a class="ev" href="#ev-S-SRC-DEF14A" title="查看证据：S:SRC-DEF14A">S:SRC-DEF14A</a>。</p>
+<h2 id="section-7">六、估值与安全边际</h2>
+<p>企业自由现金流折现。估值基准日 2026-12-29。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">情景</th><th scope="col">折现率</th><th scope="col">权益价值（亿美元）</th></tr></thead><tbody><tr><th scope="row">悲观</th><td>10.5%</td><td>0.91</td></tr><tr><th scope="row">基准</th><td>9.5%</td><td>1.47</td></tr><tr><th scope="row">乐观</th><td>8.5%</td><td>2.31</td></tr></tbody></table></div><p>安全边际采用基准情景，要求折价 30%。微盘软件公司，30% 安全边际对应客户集中于零售商侧、FSMA 204 合规截止日再度延后、以及控制权与小股东利益不一致三类风险</p><details><summary>悲观情景逐期折现和权益桥接</summary><p>永续增速 1.5%，首期现金流 0.06 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>0.05</td><td>0.05</td></tr><tr><th scope="row">2</th><td>0.05</td><td>0.04</td></tr><tr><th scope="row">3</th><td>0.05</td><td>0.04</td></tr><tr><th scope="row">4</th><td>0.05</td><td>0.04</td></tr><tr><th scope="row">5</th><td>0.06</td><td>0.03</td></tr><tr><th scope="row">6</th><td>0.06</td><td>0.03</td></tr><tr><th scope="row">7</th><td>0.06</td><td>0.03</td></tr><tr><th scope="row">8</th><td>0.06</td><td>0.03</td></tr><tr><th scope="row">9</th><td>0.06</td><td>0.02</td></tr><tr><th scope="row">10</th><td>0.06</td><td>0.02</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>0.7</td></tr><tr><th scope="row">终值现值</th><td>0.26</td></tr><tr><th scope="row">现金流合计现值</th><td>0.59</td></tr><tr><th scope="row">终值现值占比</th><td>43.39%</td></tr><tr><th scope="row">现金及等价物（2026-09-30）（10-Q 资产负债表）</th><td>0.25</td></tr><tr><th scope="row">有息负债与融资租赁（10-Q 应付票据与融资租赁合计）</th><td>-0.03</td></tr><tr><th scope="row">SPAR 股权投资（权益法）（10-Q 投资账面值）</th><td>0.07</td></tr><tr><th scope="row">SPAR 票据应收（10-Q notes receivable）</th><td>0.03</td></tr><tr><th scope="row">普通股权益价值</th><td>0.91</td></tr><tr><th scope="row">权益价值较总市值</th><td>-8.14%</td></tr></tbody></table></div></details><details><summary>基准情景逐期折现和权益桥接</summary><p>永续增速 2%，首期现金流 0.11 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>0.07</td><td>0.06</td></tr><tr><th scope="row">2</th><td>0.07</td><td>0.06</td></tr><tr><th scope="row">3</th><td>0.08</td><td>0.06</td></tr><tr><th scope="row">4</th><td>0.08</td><td>0.06</td></tr><tr><th scope="row">5</th><td>0.09</td><td>0.06</td></tr><tr><th scope="row">6</th><td>0.09</td><td>0.05</td></tr><tr><th scope="row">7</th><td>0.1</td><td>0.05</td></tr><tr><th scope="row">8</th><td>0.1</td><td>0.05</td></tr><tr><th scope="row">9</th><td>0.11</td><td>0.05</td></tr><tr><th scope="row">10</th><td>0.11</td><td>0.05</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>1.52</td></tr><tr><th scope="row">终值现值</th><td>0.61</td></tr><tr><th scope="row">现金流合计现值</th><td>1.15</td></tr><tr><th scope="row">终值现值占比</th><td>53.06%</td></tr><tr><th scope="row">现金及等价物（2026-09-30）（10-Q 资产负债表）</th><td>0.25</td></tr><tr><th scope="row">有息负债与融资租赁（10-Q 应付票据与融资租赁合计）</th><td>-0.03</td></tr><tr><th scope="row">SPAR 股权投资（权益法）（10-Q 投资账面值）</th><td>0.07</td></tr><tr><th scope="row">SPAR 票据应收（10-Q notes receivable）</th><td>0.03</td></tr><tr><th scope="row">普通股权益价值</th><td>1.47</td></tr><tr><th scope="row">权益价值较总市值</th><td>48.47%</td></tr></tbody></table></div></details><details><summary>乐观情景逐期折现和权益桥接</summary><p>永续增速 2.5%，首期现金流 0.17 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>0.08</td><td>0.07</td></tr><tr><th scope="row">2</th><td>0.09</td><td>0.07</td></tr><tr><th scope="row">3</th><td>0.1</td><td>0.08</td></tr><tr><th scope="row">4</th><td>0.11</td><td>0.08</td></tr><tr><th scope="row">5</th><td>0.12</td><td>0.08</td></tr><tr><th scope="row">6</th><td>0.13</td><td>0.08</td></tr><tr><th scope="row">7</th><td>0.13</td><td>0.08</td></tr><tr><th scope="row">8</th><td>0.14</td><td>0.07</td></tr><tr><th scope="row">9</th><td>0.15</td><td>0.07</td></tr><tr><th scope="row">10</th><td>0.16</td><td>0.07</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>2.8</td></tr><tr><th scope="row">终值现值</th><td>1.24</td></tr><tr><th scope="row">现金流合计现值</th><td>1.99</td></tr><tr><th scope="row">终值现值占比</th><td>62.27%</td></tr><tr><th scope="row">现金及等价物（2026-09-30）（10-Q 资产负债表）</th><td>0.25</td></tr><tr><th scope="row">有息负债与融资租赁（10-Q 应付票据与融资租赁合计）</th><td>-0.03</td></tr><tr><th scope="row">SPAR 股权投资（权益法）（10-Q 投资账面值）</th><td>0.07</td></tr><tr><th scope="row">SPAR 票据应收（10-Q notes receivable）</th><td>0.03</td></tr><tr><th scope="row">普通股权益价值</th><td>2.31</td></tr><tr><th scope="row">权益价值较总市值</th><td>132.74%</td></tr></tbody></table></div></details>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>情景</th>
+<th>概率</th>
+<th>收入增速（FY27–31 / FY32–36）</th>
+<th>EBIT 率</th>
+<th>折现率</th>
+<th>永续增速</th>
+<th>权益价值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>悲观</td>
+<td>25%</td>
+<td>2% / 2%</td>
+<td>26%</td>
+<td>10.5%</td>
+<td>1.5%</td>
+<td>0.911 亿美元</td>
+</tr>
+<tr>
+<td>基准</td>
+<td>50%</td>
+<td>6% / 5%</td>
+<td>34%</td>
+<td>9.5%</td>
+<td>2.0%</td>
+<td>1.473 亿美元</td>
+</tr>
+<tr>
+<td>乐观</td>
+<td>25%</td>
+<td>10% / 7%</td>
+<td>38%</td>
+<td>8.5%</td>
+<td>2.5%</td>
+<td>2.309 亿美元</td>
+</tr>
+</tbody>
+</table></div>
+<p>基准情景的权益桥接：企业价值 1.1545 亿美元 + 现金 2,451.7 万 − 有息负债 281.0 万 + SPAR 投资 681.7 万 + SPAR 票据 334.4 万 = 1.4731 亿美元 <a class="ev" href="#ev-F-F-Q1FY2027-CASH" title="查看证据：F:F-Q1FY2027-CASH">F:Q1FY2027-CASH</a>。终值占企业价值的 53.1%，处于可接受区间。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现率＼永续增速</th><th scope="col">1%</th><th scope="col">1.5%</th><th scope="col">2%</th><th scope="col">2.5%</th><th scope="col">3%</th></tr></thead><tbody><tr><th scope="row">折现率 7%</th><td>1.9</td><td>1.98</td><td>2.09</td><td>2.22</td><td>2.38</td></tr><tr><th scope="row">折现率 8.5%</th><td>1.56</td><td>1.61</td><td>1.66</td><td>1.73</td><td>1.8</td></tr><tr><th scope="row">折现率 9.5%</th><td>1.4</td><td>1.43</td><td>1.47</td><td>1.52</td><td>1.57</td></tr><tr><th scope="row">折现率 11%</th><td>1.22</td><td>1.25</td><td>1.27</td><td>1.3</td><td>1.33</td></tr><tr><th scope="row">折现率 12.5%</th><td>1.1</td><td>1.11</td><td>1.12</td><td>1.14</td><td>1.16</td></tr></tbody></table></div><p class="chart-source">单位：亿美元；由 valuation 同一组现金流、终值参数和权益调整重算。</p>
+<p>反向 DCF：在折现率 9.5%、永续增速 2% 下，目标权益价值 0.99 亿美元 对应终值后首期自由现金流约 <strong>0.02</strong> 亿美元。该值由当前市值、显性期现金流和权益桥接反推，不应手工复制百万美元原数。</p>
+<p><strong>交叉校验。</strong> 用所有者收益口径：FY2026 净利 756.9 万 + 折旧摊销 64.8 万 − 资本开支 1.7 万 = 820.0 万美元，与经营现金流 822.5 万基本一致；按 9.5% 折现、2% 永续，仅用当期收益永续化就得到约 1.09 亿美元企业价值，加上净现金与投资约 0.32 亿美元，权益价值约 1.41 亿美元——与 FCFF 模型的 1.473 亿相差不到 5%，两条路径互相印证。</p>
+<p><strong>价格条件。</strong> 30% 安全边际下，最高可买总市值 1.031 亿美元；当前总市值 0.992 亿美元，低于门槛约 3.8%，价格一侧通过。<mark class="key">价格通过不等于可以买：这家公司的折价只值 4%，而治理折价应当更宽。</mark></p>
+<h2 id="section-8">七、巴菲特标准体检</h2>
+<p><strong>巴菲特标准：</strong> 好公司等价格（五维 55/100）。体检只作诊断，不替代投资结论。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>关卡</th>
+<th>结论</th>
+<th>依据位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>能力圈自检</td>
+<td>相对容易理解：一条订阅制的合规网络，收入来自供应商席位</td>
+<td>第一章；是否在你的能力圈内由你自行判断</td>
+</tr>
+<tr>
+<td>生意质量</td>
+<td>通过：85.8% 毛利率、33.7% 营业利润率、客户分散（无单一客户超 10%）</td>
+<td>第一、三章</td>
+</tr>
+<tr>
+<td>管理层与治理</td>
+<td>不通过：29% 家族控制、CEO 经关联方借调、内部人只卖不买</td>
+<td>第四章</td>
+</tr>
+<tr>
+<td>价格与安全边际</td>
+<td>通过（勉强）：现价低于最高观察市值 3.8%</td>
+<td>第六章</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>五维评分：</strong> 55/100。分项：可理解性 9/10、生意质量 14/25、资本回报 9/20、管理层 5/20、价格 18/25，合计 55/100。</p>
+<p><strong>owner earnings。</strong> FY2026 净利 756.9 万 + 折旧摊销 64.8 万 − 资本开支 1.7 万 − 营运资本增加（应收增 48.1 万、合同负债增 122.0 万，净流入 73.9 万）≈ 893.9 万美元；股份支付 44.5 万美元是真实成本，不加固。以 8.94 百万美元除以 0.9922 亿美元市值，所有者收益回报率 9.0%。</p>
+<p><strong>owner earnings DCF 与反向 DCF。</strong> 把 894 万美元按 2% 永续、9.5% 折现，得企业价值 1.19 亿美元，加净现金与投资 0.32 亿，权益价值约 1.51 亿美元——高于 FCFF 基准的 1.473 亿，差异来自 FCFF 模型对营运资本的保守处理。反向看：现价 0.9922 亿美元对应的永续增长率为 0.7%（其他条件不变），即市场几乎不给增长，只按「不增长的年金」定价。</p>
+<h3>7.1 巴菲特十二条准则速览</h3>
+<ol>
+<li>业务是否简单易懂：是，订阅制合规网络。</li>
+<li>是否有长期经营历史：是，1998 年上市，2015 年起转型订阅。</li>
+<li>是否有持久护城河：弱，评「比较窄」。</li>
+<li>管理层是否理性配置资本：部分——分红回购慷慨，但同时高薪关联方。</li>
+<li>管理层对股东是否坦诚：一般，Hub/Spoke 与留存率均未披露。</li>
+<li>是否抗拒机构强制型命令：是，长期不分拆、不并购。</li>
+<li>股东回报是否高于留存收益：是，五年分红回购 1,921 万美元 vs 净利 2,810 万美元。</li>
+<li>利润率是否稳健：是，毛利率五年从 82.3% 升至 85.8%。</li>
+<li>是否需要持续大额资本开支：否，五年资本开支合计 29.1 万美元。</li>
+<li>通胀期是否有定价权：未知，未见提价证据。</li>
+<li>是否存在隐性负债：有限，SPAR 票据 334 万美元、优先股股息 16.8 万美元/年。</li>
+<li>价格是否留出安全边际：勉强，3.8% 的空间不足以覆盖治理风险。</li>
+</ol>
+<h2 id="section-9">八、思维模型审查</h2>
+<p><strong>思维模型审查结论：</strong> 需下调投资结论。最脆弱的假设是「监管日历会把需求变成收入」——截止日已经推迟过一次，还可能再推。已同步修改结论速览、第六章价格条件与第九章核心赌注。</p>
+<h3>8.1 基本面审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>095 竞争优势</td>
+<td>Material</td>
+<td>网络效应存在但规模只有 2,300 万美元收入，ROIC 11.2% 仅高于资本成本 1.7 个百分点 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-ROIC" title="查看证据：F:F-FY2026-ROIC">F</a></sup></td>
+<td>削弱</td>
+<td>连续三年 ROIC 高于资本成本 5 个百分点以上</td>
+</tr>
+<tr>
+<td>044 激励-委托代理</td>
+<td>Material</td>
+<td>CEO 经 FMI 领 50 万美元服务费、个人年薪仅 5 万美元，报酬结构不透明 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FMI-FEE" title="查看证据：F:F-FMI-FEE">F</a></sup></td>
+<td>削弱</td>
+<td>改为直接雇佣并披露完整薪酬</td>
+</tr>
+<tr>
+<td>050 定价权</td>
+<td>Secondary</td>
+<td>未见提价记录，替代品可换</td>
+<td>削弱</td>
+<td>出现一次成功提价且留存率 &gt;95%</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.2 行业审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>091 资本周期</td>
+<td>Material</td>
+<td>合规 SaaS 的进入门槛低，TraceGains、Trustwell、iFoodDS 已在场，资本涌入压价 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-REVENUE" title="查看证据：F:F-FY2026-REVENUE">F</a></sup></td>
+<td>削弱</td>
+<td>行业出现整合、公司成为收购方</td>
+</tr>
+<tr>
+<td>063 利基竞争</td>
+<td>Secondary</td>
+<td>小市场里的先占者可以活得很好，但天花板低</td>
+<td>中性</td>
+<td>溯源扩展到全部食品品类</td>
+</tr>
+<tr>
+<td>031 基础概率</td>
+<td>Secondary</td>
+<td>微盘软件公司五年内被并购或私有化的比例高，独立成长概率低；公司已连续五年分红回购 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-DIVIDEND" title="查看证据：F:F-FY2026-DIVIDEND">F</a></sup></td>
+<td>削弱</td>
+<td>连续五年独立增长且不分红</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.3 未来审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>035 均值回归</td>
+<td>Material</td>
+<td>33.7% 的营业利润率对 2,300 万美元收入的公司偏高，回落到 25–28% 是常态 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-EBIT" title="查看证据：F:F-FY2026-EBIT">F</a></sup></td>
+<td>削弱</td>
+<td>连续三年维持 33% 以上</td>
+</tr>
+<tr>
+<td>001 复利</td>
+<td>Secondary</td>
+<td>留存收益再投资的回报率不高，复利引擎弱 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2026-ROIC" title="查看证据：F:F-FY2026-ROIC">F</a></sup></td>
+<td>削弱</td>
+<td>ROIC 稳定高于 15%</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.4 关键未知与偏差自检</h3>
+<p>三个关键未知：Hub/Spoke 数量与净收入留存率（未披露，无法核验需求真实性）；FSMA 204 是否会再次延期；SPAR 投资的实际变现价值。两个偏差：锚定「PE 只有 13 倍」而忽略治理折价；把 CEO 的 10b5-1 减持解释为「计划性、无信息含量」——但 157 笔连续卖出且零买入，本身就构成事实上的判断。</p>
+<h2 id="section-10">九、核心赌注、反方与跟踪</h2>
+<p><mark class="key">核心赌注：FSMA 204 在 2028-07-20 前不再延期，且大型零售商的溯源要求在 2027 年前传导到供应商付费，使收入增速从 3% 回到 8% 以上——在此之前，家族控制与小股东利益的不一致不会改善。</mark></p>
+<p><strong>乌鸦视角（做空者的论证）。</strong> 第一，需求是「合规驱动」而非「价值驱动」，客户只为不被罚款付费，法规一延再延，付费意愿就跟着延。第二，公司的增长已经停了：FY2026 收入增速 3.0%，比 FY2025 的 10.5% 明显减速，而管理层把成本下降归因于资本化，说明利润表的改善有会计成分。第三，治理结构让小股东没有话语权：29% 持股 + 优先股 + 关联方服务协议，任何需要股东批准的事项都可能被控制层决定。第四，估值上并不便宜到「闭眼买」：所有者收益回报率 9.0%，只比 10 年期国债高 4 个百分点，承担的是微盘流动性与治理风险。</p>
+<p><strong>数学期望与隐含胜率。</strong> 三情景权益价值 0.911／1.473／2.309 亿美元，概率 25%／50%／25%，加权 1.542 亿美元，对 0.9922 亿美元市值的期望回报 +55%。反解：让加权价值等于市值，需要悲观情景概率升到 62%（其余不变），或基准情景价值降到 0.99 亿美元（对应收入零增长、利润率 26%）。±10 个百分点的概率扰动不改变「价格通过」的判断，但会改变幅度。</p>
+<p><strong>一票否决红线。</strong> 出现以下任一情形，不再讨论价格：控制层或一致行动人再度减持且无任何买入；FSMA 204 截止日第二次延期超过 12 个月；审计机构更换或出现内控重大缺陷；向关联方支付的服务费或费用分摊超过收入的 5%。</p>
+<p><strong>跟踪日历。</strong></p>
+<ul>
+<li><strong>每季度</strong>：收入增速（阈值：低于 3% 触发重估）、合同负债余额、资本化开发支出占比。</li>
+<li><strong>每半年</strong>：Hub 与供应商接入数量的任何披露、净收入留存率、股息与回购的合计金额。</li>
+<li><strong>事件驱动</strong>：FDA 关于 FSMA 204 的任何时间表调整；大型零售商公布新的溯源要求；SPAR 投资的公允价值变动。</li>
+</ul>
+<h3>9.1 理解检验：五个关键问题</h3>
+<ol>
+<li>这家公司的收入靠什么驱动？——零售商 Hub 数量决定供应商接入，供应商席位决定订阅收入；两个数字公司都没披露。</li>
+<li>85.8% 的毛利率能维持吗？——能，成本主要是托管与人力，规模效应正向；但资本化政策会让毛利率短期波动 1–2 个百分点。</li>
+<li>为什么一家盈利、净现金、分红的公司只给 13 倍 PE？——因为增长停了、控制权集中、没有机构股东，市场给的是治理折价。</li>
+<li>治理否决可以被证伪吗？——可以：若控制层出现一次真实的公开市场买入，或引入独立董事占多数并取消关联方服务协议。</li>
+<li>什么价格会让治理折价变得可以接受？——按悲观情景 0.911 亿美元再打 20% 折，约 0.73 亿美元市值（每股 4.0 美元）才谈得上补偿。</li>
+</ol>
+<h2 id="section-11">来源附录</h2>
+<ul>
+<li>SEC XBRL companyfacts（CIK 0000050471），FY2021–FY2026 全量财务字段，2026-12-29 取数。</li>
+<li>Form 10-K（FY2026，2026-09-28 申报）：业务模式、FSMA 204 时间表、客户集中度、成本结构。</li>
+<li>Form 10-Q（2026-09-30，2026-11-16 申报）：Q1 FY2027 资产负债表、损益表、SPAR 权益法转换。</li>
+<li>DEF 14A（2026-10-02 申报）：持股表、FMI 服务协议、董事背景、优先股结构。</li>
+<li>SEC Form 4（101 份，2022-10-03 至 2026-11-13）：200 笔内部人交易逐笔台账。</li>
+<li>腾讯行情 usTRAK：2026-12-29 10:47 ET，收盘价 5.45 美元、总市值 0.9922 亿美元、PE(TTM) 14.34。</li>
+<li>美国财政部日度收益率曲线（2026-12-28）：10 年期 5.04%，作为机会成本下限。</li>
+<li>未采用：无卖方一致预期可核验；公司未披露 Hub/Spoke 数量、净收入留存率与 TAM。</li>
+</ul>
+<details class="evidence-index" id="evidence-index"><summary>证据索引：340 条记录（点击展开）</summary><p class="evidence-hint">正文中的方括号标签是小号链接，点击后跳到这里的对应记录；事实、产品与关系记录都标注了来源编号，来源编号可继续点击查看原始出处。</p><h4>事实记录（F）</h4><ul class="evidence-list"><li id="ev-F-F-FY2021-EQUITY"><span class="evidence-id">F:F-FY2021-EQUITY</span><span>归母股东权益（FY2021）45.14 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2021-REVENUE"><span class="evidence-id">F:F-FY2021-REVENUE</span><span>营业收入（FY2021）21.01 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-ADJ"><span class="evidence-id">F:F-FY2022-ADJ</span><span>扣非净利润（FY2022）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-ASSETS"><span class="evidence-id">F:F-FY2022-ASSETS</span><span>总资产（FY2022）49.32 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-CFF"><span class="evidence-id">F:F-FY2022-CFF</span><span>筹资活动现金流净额（FY2022）-10.03 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-CFI"><span class="evidence-id">F:F-FY2022-CFI</span><span>投资活动现金流净额（FY2022）1.32 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-CFO"><span class="evidence-id">F:F-FY2022-CFO</span><span>经营活动现金流净额（FY2022）6.1 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-DA"><span class="evidence-id">F:F-FY2022-DA</span><span>折旧与摊销（FY2022）0.88 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-DEBT"><span class="evidence-id">F:F-FY2022-DEBT</span><span>有息负债（FY2022）2.59 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2022-DEBT_TO_ASSETS</span><span>资产负债率（FY2022）13.01% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-DEFERRED_REV"><span class="evidence-id">F:F-FY2022-DEFERRED_REV</span><span>合同负债（递延收入）（FY2022）1.55 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-EBIT"><span class="evidence-id">F:F-FY2022-EBIT</span><span>营业利润（FY2022）4.42 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-EQUITY"><span class="evidence-id">F:F-FY2022-EQUITY</span><span>归母股东权益（FY2022）42.9 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-GROSS_MARGIN"><span class="evidence-id">F:F-FY2022-GROSS_MARGIN</span><span>毛利率（FY2022）82.34% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-GROSS_PROFIT"><span class="evidence-id">F:F-FY2022-GROSS_PROFIT</span><span>毛利（FY2022）14.86 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-LIAB"><span class="evidence-id">F:F-FY2022-LIAB</span><span>总负债（FY2022）6.42 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-NET"><span class="evidence-id">F:F-FY2022-NET</span><span>归母净利润（FY2022）4 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-NET_MARGIN"><span class="evidence-id">F:F-FY2022-NET_MARGIN</span><span>净利率（FY2022）22.18% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-REVENUE"><span class="evidence-id">F:F-FY2022-REVENUE</span><span>营业收入（FY2022）18.05 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-REVENUE_YOY"><span class="evidence-id">F:F-FY2022-REVENUE_YOY</span><span>营业收入同比增速（FY2022）-14.09% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-ROE"><span class="evidence-id">F:F-FY2022-ROE</span><span>ROE（净资产收益率）（FY2022）9.09% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-ROIC"><span class="evidence-id">F:F-FY2022-ROIC</span><span>投入资本回报率（ROIC）（FY2022）7.67% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-SBC"><span class="evidence-id">F:F-FY2022-SBC</span><span>股份支付（FY2022）0.42 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2022-TAX"><span class="evidence-id">F:F-FY2022-TAX</span><span>所得税费用（FY2022）0.13 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-ADJ"><span class="evidence-id">F:F-FY2023-ADJ</span><span>扣非净利润（FY2023）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-ASSETS"><span class="evidence-id">F:F-FY2023-ASSETS</span><span>总资产（FY2023）50.58 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-CFF"><span class="evidence-id">F:F-FY2023-CFF</span><span>筹资活动现金流净额（FY2023）-5.43 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-CFI"><span class="evidence-id">F:F-FY2023-CFI</span><span>投资活动现金流净额（FY2023）-0.9 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-CFO"><span class="evidence-id">F:F-FY2023-CFO</span><span>经营活动现金流净额（FY2023）8.86 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-DA"><span class="evidence-id">F:F-FY2023-DA</span><span>折旧与摊销（FY2023）1.08 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-DEBT"><span class="evidence-id">F:F-FY2023-DEBT</span><span>有息负债（FY2023）0 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2023-DEBT_TO_ASSETS</span><span>资产负债率（FY2023）9.3% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-EBIT"><span class="evidence-id">F:F-FY2023-EBIT</span><span>营业利润（FY2023）5.09 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-EQUITY"><span class="evidence-id">F:F-FY2023-EQUITY</span><span>归母股东权益（FY2023）45.88 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-GROSS_MARGIN"><span class="evidence-id">F:F-FY2023-GROSS_MARGIN</span><span>毛利率（FY2023）82.67% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-GROSS_PROFIT"><span class="evidence-id">F:F-FY2023-GROSS_PROFIT</span><span>毛利（FY2023）15.79 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-LIAB"><span class="evidence-id">F:F-FY2023-LIAB</span><span>总负债（FY2023）4.7 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-NET"><span class="evidence-id">F:F-FY2023-NET</span><span>归母净利润（FY2023）5.59 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-NET_MARGIN"><span class="evidence-id">F:F-FY2023-NET_MARGIN</span><span>净利率（FY2023）29.27% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-REVENUE"><span class="evidence-id">F:F-FY2023-REVENUE</span><span>营业收入（FY2023）19.1 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-REVENUE_YOY"><span class="evidence-id">F:F-FY2023-REVENUE_YOY</span><span>营业收入同比增速（FY2023）5.83% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-ROE"><span class="evidence-id">F:F-FY2023-ROE</span><span>ROE（净资产收益率）（FY2023）12.59% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-ROIC"><span class="evidence-id">F:F-FY2023-ROIC</span><span>投入资本回报率（ROIC）（FY2023）8.77% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-SBC"><span class="evidence-id">F:F-FY2023-SBC</span><span>股份支付（FY2023）0.39 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2023-TAX"><span class="evidence-id">F:F-FY2023-TAX</span><span>所得税费用（FY2023）0.32 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-ADJ"><span class="evidence-id">F:F-FY2024-ADJ</span><span>扣非净利润（FY2024）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-ASSETS"><span class="evidence-id">F:F-FY2024-ASSETS</span><span>总资产（FY2024）51.6 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-CFF"><span class="evidence-id">F:F-FY2024-CFF</span><span>筹资活动现金流净额（FY2024）-5.7 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-CFI"><span class="evidence-id">F:F-FY2024-CFI</span><span>投资活动现金流净额（FY2024）-0.1 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-CFO"><span class="evidence-id">F:F-FY2024-CFO</span><span>经营活动现金流净额（FY2024）6.96 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-DA"><span class="evidence-id">F:F-FY2024-DA</span><span>折旧与摊销（FY2024）1.19 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-DEBT"><span class="evidence-id">F:F-FY2024-DEBT</span><span>有息负债（FY2024）0 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2024-DEBT_TO_ASSETS</span><span>资产负债率（FY2024）9.19% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-EBIT"><span class="evidence-id">F:F-FY2024-EBIT</span><span>营业利润（FY2024）5.02 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-EQUITY"><span class="evidence-id">F:F-FY2024-EQUITY</span><span>归母股东权益（FY2024）46.85 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-GROSS_MARGIN"><span class="evidence-id">F:F-FY2024-GROSS_MARGIN</span><span>毛利率（FY2024）83.3% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-GROSS_PROFIT"><span class="evidence-id">F:F-FY2024-GROSS_PROFIT</span><span>毛利（FY2024）17.04 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-LIAB"><span class="evidence-id">F:F-FY2024-LIAB</span><span>总负债（FY2024）4.74 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-NET"><span class="evidence-id">F:F-FY2024-NET</span><span>归母净利润（FY2024）5.96 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-NET_MARGIN"><span class="evidence-id">F:F-FY2024-NET_MARGIN</span><span>净利率（FY2024）29.13% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-REVENUE"><span class="evidence-id">F:F-FY2024-REVENUE</span><span>营业收入（FY2024）20.45 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-REVENUE_YOY"><span class="evidence-id">F:F-FY2024-REVENUE_YOY</span><span>营业收入同比增速（FY2024）7.09% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-ROE"><span class="evidence-id">F:F-FY2024-ROE</span><span>ROE（净资产收益率）（FY2024）12.85% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-ROIC"><span class="evidence-id">F:F-FY2024-ROIC</span><span>投入资本回报率（ROIC）（FY2024）8.47% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-SBC"><span class="evidence-id">F:F-FY2024-SBC</span><span>股份支付（FY2024）0.37 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2024-TAX"><span class="evidence-id">F:F-FY2024-TAX</span><span>所得税费用（FY2024）0.37 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-ADJ"><span class="evidence-id">F:F-FY2025-ADJ</span><span>扣非净利润（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-ASSETS"><span class="evidence-id">F:F-FY2025-ASSETS</span><span>总资产（FY2025）55.33 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-CFF"><span class="evidence-id">F:F-FY2025-CFF</span><span>筹资活动现金流净额（FY2025）-5 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-CFI"><span class="evidence-id">F:F-FY2025-CFI</span><span>投资活动现金流净额（FY2025）0 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-CFO"><span class="evidence-id">F:F-FY2025-CFO</span><span>经营活动现金流净额（FY2025）8.42 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-DA"><span class="evidence-id">F:F-FY2025-DA</span><span>折旧与摊销（FY2025）1.25 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-DEBT"><span class="evidence-id">F:F-FY2025-DEBT</span><span>有息负债（FY2025）0.06 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2025-DEBT_TO_ASSETS</span><span>资产负债率（FY2025）10.5% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-EBIT"><span class="evidence-id">F:F-FY2025-EBIT</span><span>营业利润（FY2025）6.23 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-EQUITY"><span class="evidence-id">F:F-FY2025-EQUITY</span><span>归母股东权益（FY2025）49.52 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-GROSS_MARGIN"><span class="evidence-id">F:F-FY2025-GROSS_MARGIN</span><span>毛利率（FY2025）83.72% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-GROSS_PROFIT"><span class="evidence-id">F:F-FY2025-GROSS_PROFIT</span><span>毛利（FY2025）18.93 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-LIAB"><span class="evidence-id">F:F-FY2025-LIAB</span><span>总负债（FY2025）5.81 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-NET"><span class="evidence-id">F:F-FY2025-NET</span><span>归母净利润（FY2025）6.98 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-NET_MARGIN"><span class="evidence-id">F:F-FY2025-NET_MARGIN</span><span>净利率（FY2025）30.87% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-REVENUE"><span class="evidence-id">F:F-FY2025-REVENUE</span><span>营业收入（FY2025）22.61 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-REVENUE_YOY"><span class="evidence-id">F:F-FY2025-REVENUE_YOY</span><span>营业收入同比增速（FY2025）10.53% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-ROE"><span class="evidence-id">F:F-FY2025-ROE</span><span>ROE（净资产收益率）（FY2025）14.48% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-ROIC"><span class="evidence-id">F:F-FY2025-ROIC</span><span>投入资本回报率（ROIC）（FY2025）9.92% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-SBC"><span class="evidence-id">F:F-FY2025-SBC</span><span>股份支付（FY2025）0.4 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2025-TAX"><span class="evidence-id">F:F-FY2025-TAX</span><span>所得税费用（FY2025）0.68 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FMI-FEE"><span class="evidence-id">F:F-FMI-FEE</span><span>向控股股东关联方 FMI 支付的管理服务费（FY2026）0.5 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-DEF14A">SRC-DEF14A</a></span></li><li id="ev-F-F-FSMA-DEADLINE"><span class="evidence-id">F:F-FSMA-DEADLINE</span><span>FSMA 204 合规截止日（2028）2,028 · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li><li id="ev-F-F-FY2026-ADJ"><span class="evidence-id">F:F-FY2026-ADJ</span><span>扣非净利润（FY2026）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-AR"><span class="evidence-id">F:F-FY2026-AR</span><span>应收账款（FY2026）4.61 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-ASSETS"><span class="evidence-id">F:F-FY2026-ASSETS</span><span>总资产（FY2026）60.86 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-BUYBACK"><span class="evidence-id">F:F-FY2026-BUYBACK</span><span>股票回购（FY2026）1.8 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-CASH"><span class="evidence-id">F:F-FY2026-CASH</span><span>现金及等价物（FY2026）27.26 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-CFF"><span class="evidence-id">F:F-FY2026-CFF</span><span>筹资活动现金流净额（FY2026）-5.42 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-CFI"><span class="evidence-id">F:F-FY2026-CFI</span><span>投资活动现金流净额（FY2026）-4.12 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-CFO"><span class="evidence-id">F:F-FY2026-CFO</span><span>经营活动现金流净额（FY2026）8.22 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-DA"><span class="evidence-id">F:F-FY2026-DA</span><span>折旧与摊销（FY2026）0.65 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-DEBT"><span class="evidence-id">F:F-FY2026-DEBT</span><span>有息负债（FY2026）2.81 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2026-DEBT_TO_ASSETS</span><span>资产负债率（FY2026）13.88% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-DEFERRED_REV"><span class="evidence-id">F:F-FY2026-DEFERRED_REV</span><span>合同负债（递延收入）（FY2026）4.39 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-DIVIDEND"><span class="evidence-id">F:F-FY2026-DIVIDEND</span><span>现金分红（FY2026）1.64 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-EBIT"><span class="evidence-id">F:F-FY2026-EBIT</span><span>营业利润（FY2026）7.84 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-EQUITY"><span class="evidence-id">F:F-FY2026-EQUITY</span><span>归母股东权益（FY2026）52.29 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-GOODWILL"><span class="evidence-id">F:F-FY2026-GOODWILL</span><span>商誉（FY2026）20.88 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-GROSS_MARGIN"><span class="evidence-id">F:F-FY2026-GROSS_MARGIN</span><span>毛利率（FY2026）85.8% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-GROSS_PROFIT"><span class="evidence-id">F:F-FY2026-GROSS_PROFIT</span><span>毛利（FY2026）19.98 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-LIAB"><span class="evidence-id">F:F-FY2026-LIAB</span><span>总负债（FY2026）8.45 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-NET"><span class="evidence-id">F:F-FY2026-NET</span><span>归母净利润（FY2026）7.57 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-NET_MARGIN"><span class="evidence-id">F:F-FY2026-NET_MARGIN</span><span>净利率（FY2026）32.5% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-REVENUE"><span class="evidence-id">F:F-FY2026-REVENUE</span><span>营业收入（FY2026）23.29 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-REVENUE_YOY"><span class="evidence-id">F:F-FY2026-REVENUE_YOY</span><span>营业收入同比增速（FY2026）3.01% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-ROE"><span class="evidence-id">F:F-FY2026-ROE</span><span>ROE（净资产收益率）（FY2026）14.87% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-ROIC"><span class="evidence-id">F:F-FY2026-ROIC</span><span>投入资本回报率（ROIC）（FY2026）11.24% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-SBC"><span class="evidence-id">F:F-FY2026-SBC</span><span>股份支付（FY2026）0.45 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-SHARES"><span class="evidence-id">F:F-FY2026-SHARES</span><span>总股本（FY2026）18.19 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-SUBS_REV"><span class="evidence-id">F:F-FY2026-SUBS_REV</span><span>订阅与支持收入（FY2026）23.1 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-FY2026-TAX"><span class="evidence-id">F:F-FY2026-TAX</span><span>所得税费用（FY2026）1.95 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL">SRC-XBRL</a></span></li><li id="ev-F-F-SUPPLIERS"><span class="evidence-id">F:F-SUPPLIERS</span><span>连接的供应商与门店网络（FY2026）4,000 · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li><li id="ev-F-F-OWN-FIELDS"><span class="evidence-id">F:F-OWN-FIELDS</span><span>CEO Fields 及关联方持股比例（2026-09-25）29% · 来源 <a class="evidence-src" href="#ev-S-SRC-DEF14A">SRC-DEF14A</a></span></li><li id="ev-F-F-OWN-INSIDERS"><span class="evidence-id">F:F-OWN-INSIDERS</span><span>董监高合计持股比例（2026-09-25）37% · 来源 <a class="evidence-src" href="#ev-S-SRC-DEF14A">SRC-DEF14A</a></span></li><li id="ev-F-F-Q1FY2027-ASSETS"><span class="evidence-id">F:F-Q1FY2027-ASSETS</span><span>总资产（2026Q1）62.99 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-F-F-Q1FY2027-CASH"><span class="evidence-id">F:F-Q1FY2027-CASH</span><span>现金及等价物（2026Q1）24.52 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-F-F-Q1FY2027-LIAB"><span class="evidence-id">F:F-Q1FY2027-LIAB</span><span>总负债（2026Q1）9.51 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-F-F-Q1FY2027-NET"><span class="evidence-id">F:F-Q1FY2027-NET</span><span>归母净利润（2026Q1）1.53 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-F-F-Q1FY2027-REVENUE"><span class="evidence-id">F:F-Q1FY2027-REVENUE</span><span>营业收入（2026Q1）5.78 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-F-F-INSIDER-SELL"><span class="evidence-id">F:F-INSIDER-SELL</span><span>已核验内部人主动卖出金额（2022-10-03 至 2026-11-13）10.18 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li></ul><h4>产品与服务（P）</h4><ul class="evidence-list"><li id="ev-P-P-COMPLIANCE"><span class="evidence-id">P:P-COMPLIANCE</span><span>Compliance Management（合规管理）｜零售商、批发商对其食品与非食品供应商做资质、保险、审计、证书的持续核验｜收费：按供应商席位/门店数量收取月度订阅费 · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li><li id="ev-P-P-TRACE"><span class="evidence-id">P:P-TRACE</span><span>Traceability（ReposiTrak Traceability Network）｜按 FDA 食品溯源规则在供应链各环节采集、存储、共享关键数据要素，留存两年、24 小时内可调取｜收费：按供应商连接的订阅费；零售商作为 Hub 免费接入，供应商付费 · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li><li id="ev-P-P-SPAR"><span class="evidence-id">P:P-SPAR</span><span>SPAR Group 股权投资与票据｜持有 SPAR Group 约 14.8% 普通股与一笔可转股票据｜收费：不产生经营性收入；2026-07-01 起按权益法核算 · 来源 <a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a>、<a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li></ul><h4>客户与上下游关系（REL）</h4><ul class="evidence-list"><li id="ev-REL-REL-FMI"><span class="evidence-id">REL:REL-FMI</span><span>供应商：ReposiTrak ↔ Fields Management, Inc.（FMI）（2013-2027） · 来源 <a class="evidence-src" href="#ev-S-SRC-DEF14A">SRC-DEF14A</a></span></li><li id="ev-REL-REL-SPAR"><span class="evidence-id">REL:REL-SPAR</span><span>合作方：ReposiTrak ↔ SPAR Group, Inc.（2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a>、<a class="evidence-src" href="#ev-S-SRC-10Q">SRC-10Q</a></span></li><li id="ev-REL-REL-RETAIL"><span class="evidence-id">REL:REL-RETAIL</span><span>客户：ReposiTrak ↔ 食品零售商与批发商（Hubs）（FY2026） · 来源 <a class="evidence-src" href="#ev-S-SRC-10K">SRC-10K</a></span></li></ul><h4>增减持记录（INS）</h4><ul class="evidence-list"><li id="ev-INS-INS-001"><span class="evidence-id">INS:INS-001</span><span>ALLEN ROBERT W，董事，增持，2022-10-03，710 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-002"><span class="evidence-id">INS:INS-002</span><span>HODGE RONALD C，董事，增持，2022-10-03，710 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-003"><span class="evidence-id">INS:INS-003</span><span>Larkin Peter J.，董事，增持，2022-10-03，710 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-004"><span class="evidence-id">INS:INS-004</span><span>ALLEN ROBERT W，董事，增持，2022-10-12，3,505 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-005"><span class="evidence-id">INS:INS-005</span><span>HODGE RONALD C，董事，增持，2022-10-12，3,505 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-006"><span class="evidence-id">INS:INS-006</span><span>Larkin Peter J.，董事，增持，2022-10-12，3,505 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-007"><span class="evidence-id">INS:INS-007</span><span>ALLEN ROBERT W，董事，增持，2023-01-25，3,788 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-008"><span class="evidence-id">INS:INS-008</span><span>HODGE RONALD C，董事，增持，2023-01-25，3,788 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-009"><span class="evidence-id">INS:INS-009</span><span>ALLEN ROBERT W，董事，增持，2023-04-10，2,986 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-010"><span class="evidence-id">INS:INS-010</span><span>HODGE RONALD C，董事，增持，2023-04-10，2,986 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-011"><span class="evidence-id">INS:INS-011</span><span>ALLEN ROBERT W，董事，增持，2023-06-18，1,858 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-012"><span class="evidence-id">INS:INS-012</span><span>HODGE RONALD C，董事，增持，2023-06-18，1,858 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-013"><span class="evidence-id">INS:INS-013</span><span>ALLEN ROBERT W，董事，增持，2023-10-19，2,100 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-014"><span class="evidence-id">INS:INS-014</span><span>HODGE RONALD C，董事，增持，2023-10-19，2,100 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-015"><span class="evidence-id">INS:INS-015</span><span>ALLEN ROBERT W，董事，增持，2024-01-04，1,873 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-016"><span class="evidence-id">INS:INS-016</span><span>HODGE RONALD C，董事，增持，2024-01-04，1,873 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-017"><span class="evidence-id">INS:INS-017</span><span>ALLEN ROBERT W，董事，增持，2024-04-15，1,183 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-018"><span class="evidence-id">INS:INS-018</span><span>HODGE RONALD C，董事，增持，2024-04-15，1,183 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-019"><span class="evidence-id">INS:INS-019</span><span>ALLEN ROBERT W，董事，增持，2024-07-16，1,226 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-020"><span class="evidence-id">INS:INS-020</span><span>HODGE RONALD C，董事，增持，2024-07-16，1,226 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-021"><span class="evidence-id">INS:INS-021</span><span>HODGE RONALD C，董事，增持，2024-10-22，7,912 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-022"><span class="evidence-id">INS:INS-022</span><span>FIELDS RANDALL K，高管，减持，2024-10-23，4,100 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-023"><span class="evidence-id">INS:INS-023</span><span>FIELDS RANDALL K，高管，减持，2024-10-24，3,400 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-024"><span class="evidence-id">INS:INS-024</span><span>FIELDS RANDALL K，高管，减持，2024-10-28，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-025"><span class="evidence-id">INS:INS-025</span><span>FIELDS RANDALL K，高管，减持，2024-10-29，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-026"><span class="evidence-id">INS:INS-026</span><span>FIELDS RANDALL K，高管，减持，2024-11-04，1,200 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-027"><span class="evidence-id">INS:INS-027</span><span>FIELDS RANDALL K，高管，减持，2024-11-05，6,300 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-028"><span class="evidence-id">INS:INS-028</span><span>FIELDS RANDALL K，高管，减持，2024-11-11，2,800 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-029"><span class="evidence-id">INS:INS-029</span><span>FIELDS RANDALL K，高管，减持，2024-11-12，4,700 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-030"><span class="evidence-id">INS:INS-030</span><span>ALLEN ROBERT W，董事，增持，2024-11-16，1,015 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-031"><span class="evidence-id">INS:INS-031</span><span>HODGE RONALD C，董事，增持，2024-11-16，1,015 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-032"><span class="evidence-id">INS:INS-032</span><span>FIELDS RANDALL K，高管，减持，2024-11-18，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-033"><span class="evidence-id">INS:INS-033</span><span>FIELDS RANDALL K，高管，减持，2024-11-19，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-034"><span class="evidence-id">INS:INS-034</span><span>FIELDS RANDALL K，高管，减持，2024-11-25，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-035"><span class="evidence-id">INS:INS-035</span><span>FIELDS RANDALL K，高管，减持，2024-11-26，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-036"><span class="evidence-id">INS:INS-036</span><span>FIELDS RANDALL K，高管，减持，2024-12-02，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-037"><span class="evidence-id">INS:INS-037</span><span>FIELDS RANDALL K，高管，减持，2024-12-03，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-038"><span class="evidence-id">INS:INS-038</span><span>FIELDS RANDALL K，高管，减持，2024-12-09，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-039"><span class="evidence-id">INS:INS-039</span><span>FIELDS RANDALL K，高管，减持，2024-12-10，2,096 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-040"><span class="evidence-id">INS:INS-040</span><span>FIELDS RANDALL K，高管，减持，2024-12-10，2,790 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-041"><span class="evidence-id">INS:INS-041</span><span>FIELDS RANDALL K，高管，减持，2024-12-10，114 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-042"><span class="evidence-id">INS:INS-042</span><span>FIELDS RANDALL K，高管，减持，2024-12-16，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-043"><span class="evidence-id">INS:INS-043</span><span>FIELDS RANDALL K，高管，减持，2024-12-23，2,282 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-044"><span class="evidence-id">INS:INS-044</span><span>FIELDS RANDALL K，高管，减持，2024-12-23，218 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-045"><span class="evidence-id">INS:INS-045</span><span>FIELDS RANDALL K，高管，减持，2024-12-24，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-046"><span class="evidence-id">INS:INS-046</span><span>FIELDS RANDALL K，高管，减持，2024-12-30，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-047"><span class="evidence-id">INS:INS-047</span><span>FIELDS RANDALL K，高管，减持，2025-01-06，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-048"><span class="evidence-id">INS:INS-048</span><span>FIELDS RANDALL K，高管，减持，2025-01-06，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-049"><span class="evidence-id">INS:INS-049</span><span>FIELDS RANDALL K，高管，减持，2025-01-06，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-050"><span class="evidence-id">INS:INS-050</span><span>FIELDS RANDALL K，高管，减持，2025-01-07，4,200 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-051"><span class="evidence-id">INS:INS-051</span><span>FIELDS RANDALL K，高管，减持，2025-01-07，800 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-052"><span class="evidence-id">INS:INS-052</span><span>FIELDS RANDALL K，高管，减持，2025-01-13，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-053"><span class="evidence-id">INS:INS-053</span><span>ALLEN ROBERT W，董事，增持，2025-01-20，847 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-054"><span class="evidence-id">INS:INS-054</span><span>HODGE RONALD C，董事，增持，2025-01-20，847 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-055"><span class="evidence-id">INS:INS-055</span><span>FIELDS RANDALL K，高管，减持，2025-01-21，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-056"><span class="evidence-id">INS:INS-056</span><span>FIELDS RANDALL K，高管，减持，2025-01-27，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-057"><span class="evidence-id">INS:INS-057</span><span>FIELDS RANDALL K，高管，减持，2025-01-28，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-058"><span class="evidence-id">INS:INS-058</span><span>FIELDS RANDALL K，高管，减持，2025-02-03，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-059"><span class="evidence-id">INS:INS-059</span><span>FIELDS RANDALL K，高管，减持，2025-02-04，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-060"><span class="evidence-id">INS:INS-060</span><span>FIELDS RANDALL K，高管，减持，2025-02-10，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-061"><span class="evidence-id">INS:INS-061</span><span>FIELDS RANDALL K，高管，减持，2025-02-11，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-062"><span class="evidence-id">INS:INS-062</span><span>FIELDS RANDALL K，高管，减持，2025-02-18，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-063"><span class="evidence-id">INS:INS-063</span><span>FIELDS RANDALL K，高管，减持，2025-02-19，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-064"><span class="evidence-id">INS:INS-064</span><span>FIELDS RANDALL K，高管，减持，2025-02-24，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-065"><span class="evidence-id">INS:INS-065</span><span>FIELDS RANDALL K，高管，减持，2025-02-25，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-066"><span class="evidence-id">INS:INS-066</span><span>FIELDS RANDALL K，高管，减持，2025-03-03，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-067"><span class="evidence-id">INS:INS-067</span><span>FIELDS RANDALL K，高管，减持，2025-03-04，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-068"><span class="evidence-id">INS:INS-068</span><span>FIELDS RANDALL K，高管，减持，2025-03-10，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-069"><span class="evidence-id">INS:INS-069</span><span>FIELDS RANDALL K，高管，减持，2025-03-11，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-070"><span class="evidence-id">INS:INS-070</span><span>FIELDS RANDALL K，高管，减持，2025-03-17，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-071"><span class="evidence-id">INS:INS-071</span><span>FIELDS RANDALL K，高管，减持，2025-03-18，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-072"><span class="evidence-id">INS:INS-072</span><span>FIELDS RANDALL K，高管，减持，2025-03-24，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-073"><span class="evidence-id">INS:INS-073</span><span>FIELDS RANDALL K，高管，减持，2025-03-31，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-074"><span class="evidence-id">INS:INS-074</span><span>FIELDS RANDALL K，高管，减持，2025-04-07，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-075"><span class="evidence-id">INS:INS-075</span><span>FIELDS RANDALL K，高管，减持，2025-04-08，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-076"><span class="evidence-id">INS:INS-076</span><span>FIELDS RANDALL K，高管，减持，2025-04-14，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-077"><span class="evidence-id">INS:INS-077</span><span>FIELDS RANDALL K，高管，减持，2025-04-15，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-078"><span class="evidence-id">INS:INS-078</span><span>FIELDS RANDALL K，高管，减持，2025-04-21，1,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-079"><span class="evidence-id">INS:INS-079</span><span>FIELDS RANDALL K，高管，减持，2025-04-22，6,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-080"><span class="evidence-id">INS:INS-080</span><span>FIELDS RANDALL K，高管，减持，2025-04-28，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-081"><span class="evidence-id">INS:INS-081</span><span>FIELDS RANDALL K，高管，减持，2025-04-29，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-082"><span class="evidence-id">INS:INS-082</span><span>FIELDS RANDALL K，高管，减持，2025-05-05，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-083"><span class="evidence-id">INS:INS-083</span><span>FIELDS RANDALL K，高管，减持，2025-05-06，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-084"><span class="evidence-id">INS:INS-084</span><span>FIELDS RANDALL K，高管，减持，2025-05-07，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-085"><span class="evidence-id">INS:INS-085</span><span>FIELDS RANDALL K，高管，减持，2025-05-12，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-086"><span class="evidence-id">INS:INS-086</span><span>FIELDS RANDALL K，高管，减持，2025-05-13，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-087"><span class="evidence-id">INS:INS-087</span><span>Larkin Peter J.，董事，减持，2025-05-16，8,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-088"><span class="evidence-id">INS:INS-088</span><span>FIELDS RANDALL K，高管，减持，2025-05-19，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-089"><span class="evidence-id">INS:INS-089</span><span>FIELDS RANDALL K，高管，减持，2025-05-20，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-090"><span class="evidence-id">INS:INS-090</span><span>FIELDS RANDALL K，高管，减持，2025-05-27，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-091"><span class="evidence-id">INS:INS-091</span><span>FIELDS RANDALL K，高管，减持，2025-05-28，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-092"><span class="evidence-id">INS:INS-092</span><span>FIELDS RANDALL K，高管，减持，2025-06-02，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-093"><span class="evidence-id">INS:INS-093</span><span>FIELDS RANDALL K，高管，减持，2025-06-03，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-094"><span class="evidence-id">INS:INS-094</span><span>FIELDS RANDALL K，高管，减持，2025-06-09，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-095"><span class="evidence-id">INS:INS-095</span><span>FIELDS RANDALL K，高管，减持，2025-06-10，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-096"><span class="evidence-id">INS:INS-096</span><span>FIELDS RANDALL K，高管，减持，2025-06-11，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-097"><span class="evidence-id">INS:INS-097</span><span>FIELDS RANDALL K，高管，减持，2025-06-16，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-098"><span class="evidence-id">INS:INS-098</span><span>FIELDS RANDALL K，高管，减持，2025-06-17，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-099"><span class="evidence-id">INS:INS-099</span><span>FIELDS RANDALL K，高管，减持，2025-06-18，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-100"><span class="evidence-id">INS:INS-100</span><span>FIELDS RANDALL K，高管，减持，2025-06-23，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-101"><span class="evidence-id">INS:INS-101</span><span>FIELDS RANDALL K，高管，减持，2025-06-24，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-102"><span class="evidence-id">INS:INS-102</span><span>FIELDS RANDALL K，高管，减持，2025-06-25，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-103"><span class="evidence-id">INS:INS-103</span><span>FIELDS RANDALL K，高管，减持，2025-06-30，2,626 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-104"><span class="evidence-id">INS:INS-104</span><span>FIELDS RANDALL K，高管，减持，2025-07-01，4,874 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-105"><span class="evidence-id">INS:INS-105</span><span>ALLEN ROBERT W，董事，增持，2025-07-02，925 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-106"><span class="evidence-id">INS:INS-106</span><span>ALLEN ROBERT W，董事，增持，2025-07-02，954 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-107"><span class="evidence-id">INS:INS-107</span><span>HODGE RONALD C，董事，增持，2025-07-02，925 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-108"><span class="evidence-id">INS:INS-108</span><span>HODGE RONALD C，董事，增持，2025-07-02，954 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-109"><span class="evidence-id">INS:INS-109</span><span>FIELDS RANDALL K，高管，减持，2025-07-07，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-110"><span class="evidence-id">INS:INS-110</span><span>FIELDS RANDALL K，高管，减持，2025-07-08，5,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-111"><span class="evidence-id">INS:INS-111</span><span>FIELDS RANDALL K，高管，减持，2025-07-14，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-112"><span class="evidence-id">INS:INS-112</span><span>FIELDS RANDALL K，高管，减持，2025-07-15，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-113"><span class="evidence-id">INS:INS-113</span><span>FIELDS RANDALL K，高管，减持，2025-07-16，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-114"><span class="evidence-id">INS:INS-114</span><span>FIELDS RANDALL K，高管，减持，2025-07-21，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-115"><span class="evidence-id">INS:INS-115</span><span>FIELDS RANDALL K，高管，减持，2025-07-22，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-116"><span class="evidence-id">INS:INS-116</span><span>FIELDS RANDALL K，高管，减持，2025-07-23，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-117"><span class="evidence-id">INS:INS-117</span><span>FIELDS RANDALL K，高管，减持，2025-07-28，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-118"><span class="evidence-id">INS:INS-118</span><span>FIELDS RANDALL K，高管，减持，2025-07-29，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-119"><span class="evidence-id">INS:INS-119</span><span>FIELDS RANDALL K，高管，减持，2025-07-30，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-120"><span class="evidence-id">INS:INS-120</span><span>FIELDS RANDALL K，高管，减持，2025-08-04，4,020 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-121"><span class="evidence-id">INS:INS-121</span><span>FIELDS RANDALL K，高管，减持，2025-08-05，3,480 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-122"><span class="evidence-id">INS:INS-122</span><span>FIELDS RANDALL K，高管，减持，2025-08-11，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-123"><span class="evidence-id">INS:INS-123</span><span>FIELDS RANDALL K，高管，减持，2025-08-12，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-124"><span class="evidence-id">INS:INS-124</span><span>FIELDS RANDALL K，高管，减持，2025-08-18，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-125"><span class="evidence-id">INS:INS-125</span><span>FIELDS RANDALL K，高管，减持，2025-08-25，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-126"><span class="evidence-id">INS:INS-126</span><span>FIELDS RANDALL K，高管，减持，2025-08-26，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-127"><span class="evidence-id">INS:INS-127</span><span>FIELDS RANDALL K，高管，减持，2025-08-27，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-128"><span class="evidence-id">INS:INS-128</span><span>FIELDS RANDALL K，高管，减持，2025-09-02，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-129"><span class="evidence-id">INS:INS-129</span><span>FIELDS RANDALL K，高管，减持，2025-09-08，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-130"><span class="evidence-id">INS:INS-130</span><span>FIELDS RANDALL K，高管，减持，2025-09-15，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-131"><span class="evidence-id">INS:INS-131</span><span>FIELDS RANDALL K，高管，减持，2025-09-16，1,965 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-132"><span class="evidence-id">INS:INS-132</span><span>FIELDS RANDALL K，高管，减持，2025-09-17，2,535 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-133"><span class="evidence-id">INS:INS-133</span><span>FIELDS RANDALL K，高管，减持，2025-09-22，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-134"><span class="evidence-id">INS:INS-134</span><span>FIELDS RANDALL K，高管，减持，2025-09-23，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-135"><span class="evidence-id">INS:INS-135</span><span>FIELDS RANDALL K，高管，减持，2025-09-29，1,600 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-136"><span class="evidence-id">INS:INS-136</span><span>FIELDS RANDALL K，高管，减持，2025-09-30，311 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-137"><span class="evidence-id">INS:INS-137</span><span>FIELDS RANDALL K，高管，减持，2025-09-30，889 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-138"><span class="evidence-id">INS:INS-138</span><span>FIELDS RANDALL K，高管，减持，2025-10-01，600 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-139"><span class="evidence-id">INS:INS-139</span><span>FIELDS RANDALL K，高管，减持，2025-10-01，4,100 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-140"><span class="evidence-id">INS:INS-140</span><span>FIELDS RANDALL K，高管，减持，2025-10-07，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-141"><span class="evidence-id">INS:INS-141</span><span>FIELDS RANDALL K，高管，减持，2025-10-14，1,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-142"><span class="evidence-id">INS:INS-142</span><span>FIELDS RANDALL K，高管，减持，2025-10-14，1,640 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-143"><span class="evidence-id">INS:INS-143</span><span>FIELDS RANDALL K，高管，减持，2025-10-15，4,360 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-144"><span class="evidence-id">INS:INS-144</span><span>FIELDS RANDALL K，高管，减持，2025-10-20，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-145"><span class="evidence-id">INS:INS-145</span><span>FIELDS RANDALL K，高管，减持，2025-10-28，3,800 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-146"><span class="evidence-id">INS:INS-146</span><span>FIELDS RANDALL K，高管，减持，2025-10-29，1,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-147"><span class="evidence-id">INS:INS-147</span><span>FIELDS RANDALL K，高管，减持，2025-10-30，2,700 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-148"><span class="evidence-id">INS:INS-148</span><span>FIELDS RANDALL K，高管，减持，2025-11-03，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-149"><span class="evidence-id">INS:INS-149</span><span>ALLEN ROBERT W，董事，增持，2025-11-05，1,265 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-150"><span class="evidence-id">INS:INS-150</span><span>HODGE RONALD C，董事，增持，2025-11-05，1,265 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-151"><span class="evidence-id">INS:INS-151</span><span>FIELDS RANDALL K，高管，减持，2025-11-10，1,600 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-152"><span class="evidence-id">INS:INS-152</span><span>FIELDS RANDALL K，高管，减持，2025-11-11，5,900 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-153"><span class="evidence-id">INS:INS-153</span><span>FIELDS RANDALL K，高管，减持，2025-11-17，1,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-154"><span class="evidence-id">INS:INS-154</span><span>FIELDS RANDALL K，高管，减持，2025-11-19，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-155"><span class="evidence-id">INS:INS-155</span><span>FIELDS RANDALL K，高管，减持，2025-11-20，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-156"><span class="evidence-id">INS:INS-156</span><span>FIELDS RANDALL K，高管，减持，2025-11-24，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-157"><span class="evidence-id">INS:INS-157</span><span>FIELDS RANDALL K，高管，减持，2025-11-24，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-158"><span class="evidence-id">INS:INS-158</span><span>FIELDS RANDALL K，高管，减持，2025-11-24，1,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-159"><span class="evidence-id">INS:INS-159</span><span>FIELDS RANDALL K，高管，减持，2025-11-25，6,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-160"><span class="evidence-id">INS:INS-160</span><span>FIELDS RANDALL K，高管，减持，2025-12-01，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-161"><span class="evidence-id">INS:INS-161</span><span>FIELDS RANDALL K，高管，减持，2025-12-02，1,047 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-162"><span class="evidence-id">INS:INS-162</span><span>FIELDS RANDALL K，高管，减持，2025-12-03，4,453 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-163"><span class="evidence-id">INS:INS-163</span><span>FIELDS RANDALL K，高管，减持，2025-12-08，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-164"><span class="evidence-id">INS:INS-164</span><span>FIELDS RANDALL K，高管，减持，2025-12-09，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-165"><span class="evidence-id">INS:INS-165</span><span>FIELDS RANDALL K，高管，减持，2025-12-10，2,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-166"><span class="evidence-id">INS:INS-166</span><span>FIELDS RANDALL K，高管，减持，2025-12-16，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-167"><span class="evidence-id">INS:INS-167</span><span>FIELDS RANDALL K，高管，减持，2025-12-22，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-168"><span class="evidence-id">INS:INS-168</span><span>HODGE RONALD C，董事，减持，2025-12-22，1,641 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-169"><span class="evidence-id">INS:INS-169</span><span>FIELDS RANDALL K，高管，减持，2025-12-23，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-170"><span class="evidence-id">INS:INS-170</span><span>HODGE RONALD C，董事，减持，2025-12-23，18,906 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-171"><span class="evidence-id">INS:INS-171</span><span>ALLEN ROBERT W，董事，减持，2025-12-31，8,280 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-172"><span class="evidence-id">INS:INS-172</span><span>FIELDS RANDALL K，高管，减持，2025-12-31，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-173"><span class="evidence-id">INS:INS-173</span><span>FIELDS RANDALL K，高管，减持，2025-12-31，60,411 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-174"><span class="evidence-id">INS:INS-174</span><span>FIELDS RANDALL K，高管，减持，2025-12-31，1,402 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-175"><span class="evidence-id">INS:INS-175</span><span>FIELDS RANDALL K，高管，减持，2026-01-05，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-176"><span class="evidence-id">INS:INS-176</span><span>FIELDS RANDALL K，高管，减持，2026-01-06，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-177"><span class="evidence-id">INS:INS-177</span><span>FIELDS RANDALL K，高管，减持，2026-01-14，1,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-178"><span class="evidence-id">INS:INS-178</span><span>FIELDS RANDALL K，高管，减持，2026-01-15，3,600 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-179"><span class="evidence-id">INS:INS-179</span><span>FIELDS RANDALL K，高管，减持，2026-01-16，2,900 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-180"><span class="evidence-id">INS:INS-180</span><span>FIELDS RANDALL K，高管，减持，2026-01-20，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-181"><span class="evidence-id">INS:INS-181</span><span>FIELDS RANDALL K，高管，减持，2026-01-21，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-182"><span class="evidence-id">INS:INS-182</span><span>FIELDS RANDALL K，高管，减持，2026-01-26，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-183"><span class="evidence-id">INS:INS-183</span><span>FIELDS RANDALL K，高管，减持，2026-02-02，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-184"><span class="evidence-id">INS:INS-184</span><span>FIELDS RANDALL K，高管，减持，2026-02-02，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-185"><span class="evidence-id">INS:INS-185</span><span>FIELDS RANDALL K，高管，减持，2026-02-04，5,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-186"><span class="evidence-id">INS:INS-186</span><span>FIELDS RANDALL K，高管，减持，2026-02-04，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-187"><span class="evidence-id">INS:INS-187</span><span>FIELDS RANDALL K，高管，减持，2026-02-19，4,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-188"><span class="evidence-id">INS:INS-188</span><span>FIELDS RANDALL K，高管，减持，2026-02-20，3,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-189"><span class="evidence-id">INS:INS-189</span><span>FIELDS RANDALL K，高管，减持，2026-02-24，2,200 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-190"><span class="evidence-id">INS:INS-190</span><span>FIELDS RANDALL K，高管，减持，2026-02-25，5,300 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-191"><span class="evidence-id">INS:INS-191</span><span>FIELDS RANDALL K，高管，减持，2026-03-02，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-192"><span class="evidence-id">INS:INS-192</span><span>FIELDS RANDALL K，高管，减持，2026-03-03，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-193"><span class="evidence-id">INS:INS-193</span><span>FIELDS RANDALL K，高管，减持，2026-03-04，2,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-194"><span class="evidence-id">INS:INS-194</span><span>FIELDS RANDALL K，高管，减持，2026-03-09，3,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-195"><span class="evidence-id">INS:INS-195</span><span>FIELDS RANDALL K，高管，减持，2026-03-12，4,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-196"><span class="evidence-id">INS:INS-196</span><span>FIELDS RANDALL K，高管，减持，2026-03-16，6,072 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-197"><span class="evidence-id">INS:INS-197</span><span>FIELDS RANDALL K，高管，减持，2026-03-17，1,428 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-198"><span class="evidence-id">INS:INS-198</span><span>FIELDS RANDALL K，高管，减持，2026-03-23，7,500 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-199"><span class="evidence-id">INS:INS-199</span><span>Merrill John R，高管，增持，2026-08-18，75,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li><li id="ev-INS-INS-200"><span class="evidence-id">INS:INS-200</span><span>ReposiTrak, Inc.，高管，2026-11-13，8,900,406 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-FORM4">SRC-FORM4</a></span></li></ul><h4>来源（S）</h4><ul class="evidence-list"><li id="ev-S-SRC-XBRL"><span class="evidence-id">S:SRC-XBRL</span><span>SEC XBRL companyfacts（金融数据工具）｜ReposiTrak, Inc.（CIK 0000050471）全量 XBRL 财务字段 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyfacts/CIK0000050471.json" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-10K"><span class="evidence-id">S:SRC-10K</span><span>10-K FY2026（公司公告）｜ReposiTrak, Inc. Form 10-K（FY2026，截至 2026-06-30）｜2026-09-28 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/50471/000143774926031392/trak20260630_10k.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-10Q"><span class="evidence-id">S:SRC-10Q</span><span>10-Q Q1 FY2027（公司公告）｜ReposiTrak, Inc. Form 10-Q（截至 2026-09-30）｜2026-11-16 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/50471/000143774926037248/trak20260930_10q.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-DEF14A"><span class="evidence-id">S:SRC-DEF14A</span><span>DEF 14A 2026（公司公告）｜ReposiTrak, Inc. 2026 年股东年会委托书｜2026-10-02 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/50471/000143774926031870/trak20260917_def14a.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FORM4"><span class="evidence-id">S:SRC-FORM4</span><span>SEC Form 4（监管机构）｜ReposiTrak 内部人交易 Form 4（共 101 份，200 笔非衍生交易） · <a class="evidence-src" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&amp;CIK=0000050471&amp;type=4" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-QUOTE"><span class="evidence-id">S:SRC-QUOTE</span><span>腾讯行情（行情工具）｜TRAK 美股实时行情（usTRAK） · <a class="evidence-src" href="https://qt.gtimg.cn/q=usTRAK" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-UST"><span class="evidence-id">S:SRC-UST</span><span>美国财政部收益率曲线（监管机构）｜Daily Treasury Par Yield Curve Rates（2026-12-28）｜2026-12-28 · <a class="evidence-src" href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&amp;field_tdr_date_value=2026" target="_blank" rel="noreferrer">原始链接</a></span></li></ul></details></main></div><script src="../assets/review-report.js?v=20261227b" defer></script><script>
+(function () {
+  function open(target) {
+    var block = target.closest('details');
+    if (block) block.open = true;
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#ev-"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    open(target);
+    history.replaceState(null, '', link.getAttribute('href'));
+  });
+  function fromHash() {
+    if (!window.location.hash || window.location.hash.indexOf('#ev-') !== 0) return;
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) open(target);
+  }
+  window.addEventListener('load', fromHash);
+  window.addEventListener('hashchange', fromHash);
+})();
+</script><script>
+(function () {
+  var toc = document.querySelector('.toc');
+  var links = toc ? Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]')) : [];
+  if (!links.length) return;
+  var items = links.map(function (link) {
+    var id = decodeURIComponent(link.getAttribute('href').slice(1));
+    return { link: link, target: document.getElementById(id) };
+  }).filter(function (item) { return item.target; });
+  if (!items.length) return;
+  var frame = 0;
+
+  function probe() {
+    var stacked = window.matchMedia('(max-width: 60rem)').matches;
+    return stacked ? toc.getBoundingClientRect().height + 18 : 112;
+  }
+
+  function reveal(link) {
+    var here = toc.getBoundingClientRect();
+    var box = link.getBoundingClientRect();
+    if (toc.scrollHeight > toc.clientHeight + 1 && (box.top < here.top || box.bottom > here.bottom)) {
+      toc.scrollTop += box.top - here.top - (here.height - box.height) / 2;
+    } else if (toc.scrollWidth > toc.clientWidth + 1 && (box.left < here.left || box.right > here.right)) {
+      toc.scrollLeft += box.left - here.left - (here.width - box.width) / 2;
+    }
+  }
+
+  function sync() {
+    frame = 0;
+    var limit = probe();
+    var active = 0;
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i].target.getBoundingClientRect().top <= limit) active = i;
+      else break;
+    }
+    if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 4) {
+      active = items.length - 1;
+    }
+    items.forEach(function (item, index) {
+      if (index === active) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    });
+    reveal(items[active].link);
+  }
+
+  function schedule() {
+    if (!frame) frame = window.requestAnimationFrame(sync);
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  window.addEventListener('hashchange', schedule);
+  sync();
+})();
+</script></body></html>
