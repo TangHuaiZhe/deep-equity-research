@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>超威半导体（Advanced Micro Devices, Inc.）深度研究报告</title><style>:root {
+  color-scheme: light;
+  color: #142a2c;
+  background: #f3f5f1;
+  font: 16px/1.65 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body { margin: 0 auto; max-width: 86rem; padding: clamp(.75rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.report-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
+.toc { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: .2rem 0 .2rem .85rem; border-left: 1px solid #d5dfda; font-size: .86rem; }
+.toc-title { margin: 0 0 .45rem; font-size: .78rem; letter-spacing: .12em; color: #425957; }
+.toc ul { display: block; list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: .26rem .4rem; border-radius: .3rem; color: #4a615e; text-decoration: none; line-height: 1.4; }
+.toc a:hover { background: #eef3ef; color: #075a59; }
+.toc a[aria-current="true"] { background: #e8f3ed; color: #064741; font-weight: 600; box-shadow: inset .18rem 0 0 #16746b; }
+main { min-width: 0; padding: clamp(.9rem, 4vw, 3rem); background: #fff; }
+h1, h2, h3 { line-height: 1.3; }
+h2 { margin: 2.4rem 0 1rem; padding-bottom: .45rem; border-bottom: 1px solid #d5dfda; scroll-margin-top: 1rem; }
+p, figure { margin: .8rem 0 1rem; }
+a { color: #075a59; text-underline-offset: .17em; }
+img { max-width: 100%; height: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0 1.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem .7rem; text-align: left; border-bottom: 1px solid #d5dfda; }
+th { background: #edf2ee; }
+.table-scroll th, .table-scroll td { min-width: 5rem; }
+.data-chart { border: 1px solid #d5dfda; padding: clamp(.7rem, 3vw, 1.25rem); }
+figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .7rem; }
+.chart-unit, .chart-source { color: #425957; font-size: .85rem; }
+.chart-source { margin-bottom: 0; }
+.bars { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.bars li, .chart-scale { display: grid; grid-template-columns: 7.5em minmax(1.5rem, 1fr) 6em; gap: .55rem; align-items: center; }
+.chart-scale { color: #425957; margin-top: .35rem; }
+.chart-scale span { grid-column: 2; display: flex; justify-content: space-between; border-top: 1px solid #9fb4ac; }
+.track { background: #e6eeea; height: .65rem; position: relative; }
+.track::before { position: absolute; content: ""; width: 1px; height: .95rem; top: -.15rem; left: var(--zero); background: #55746e; }
+.bar { position: absolute; height: 100%; left: var(--left); width: var(--width); background: #16746b; }
+.bar[data-reference="price"] { background: #1a4558; }
+.bar[data-reference="ceiling"] { background: #865728; }
+.chart-value { font-variant-numeric: tabular-nums; text-align: right; }
+.limitations { background: #f7f0e0; border-left: .25rem solid #816339; padding: .8rem 1rem; }
+.limitations ul { margin: .35rem 0 0; }
+.verdict { color: #064741; padding: .5rem .7rem; background: #e8f3ed; }
+blockquote { margin: 1rem 0 1.4rem; padding: .1rem 0 .1rem 1rem; border-left: .25rem solid #16746b; background: #f7faf7; color: #1d3d3c; }
+blockquote p { margin: .5rem 0; }
+pre { overflow: auto; padding: .7rem; background: #f1f4f1; }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; margin: 1.1rem 0 .6rem; padding: 0; }
+.kpi-strip .kpi { padding: .7rem .8rem; border-left: .22rem solid #16746b; background: #f7faf7; }
+.kpi-strip dt { color: #425957; font-size: .82rem; letter-spacing: .04em; }
+.kpi-strip .kpi-value { margin: .1rem 0 .15rem; font-size: 1.32rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #064741; }
+.kpi-strip .kpi-note { margin: 0; color: #55746e; font-size: .76rem; line-height: 1.45; }
+.report-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .85rem; padding: .8rem; background: #edf2ee; }
+.report-scope .scope-price { grid-column: span 3; }
+.report-scope dt { color: #425957; font-size: .85rem; }
+.report-scope dd { margin: 0; }
+details { margin: .7rem 0; }
+summary { cursor: pointer; color: #075a59; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (max-width: 60rem) {
+  .report-shell { grid-template-columns: minmax(0, 1fr); }
+  .report-scope .scope-price { grid-column: span 2; }
+  .toc { position: sticky; top: 0; z-index: 10; max-height: none; overflow-x: auto; overflow-y: hidden; padding: .45rem 0; border-left: 0; border-bottom: 1px solid #d5dfda; background: #f3f5f1; }
+  .toc-title { display: none; }
+  .toc ul { display: flex; gap: .4rem; }
+  .toc li { flex: 0 0 auto; }
+  .toc a { white-space: nowrap; padding: .18rem .55rem; border: 1px solid #d5dfda; border-radius: 999px; }
+  .toc a[aria-current="true"] { border-color: #16746b; box-shadow: none; }
+  h2 { scroll-margin-top: 3.6rem; }
+}
+@media (max-width: 30rem) {
+  .bars li, .chart-scale { grid-template-columns: 6.4em minmax(1rem, 1fr) 4.7em; gap: .35rem; font-size: .86rem; }
+  .table-scroll { font-size: .88rem; }
+  .report-scope .scope-price { grid-column: auto; }
+}
+@media print {
+  .report-shell { display: block; }
+  .toc { position: static; max-height: none; border: 0; }
+  .toc li { display: inline; }
+  .toc a { padding: 0 .4rem 0 0; }
+}
+/* 关键句高亮：底稿里用 ==关键句== 标出，只给判断句用，全篇 6–15 处 */
+mark.key {
+  background: linear-gradient(180deg, #fffdf5 8%, #ffea9e 8%, #ffea9e 92%, #fffdf5 92%);
+  color: #142a2c;
+  font-weight: 600;
+  padding: 0 .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+mark.key a, mark.key .ev { color: #33544f; }
+
+/* 正文证据标签：小号、可点击、不打断阅读 */
+.ev { font-size: .72em; line-height: 1; letter-spacing: .01em; color: #5a7370; text-decoration: none; padding: 0 .1em; border-bottom: 1px dotted #b9c9c4; vertical-align: .12em; white-space: nowrap; }
+.ev:hover, .ev:focus-visible { color: #075a59; background: #eef3ef; border-bottom-color: #16746b; }
+/* 表格内证据：只留一个上标字母，让数字占主导 */
+.ev-mark { font-size: .72em; line-height: 0; vertical-align: super; margin-left: .12em; }
+.ev-mark .ev { font-size: 1em; padding: 0 .05em; border-bottom: none; vertical-align: baseline; color: #7d938e; }
+.ev-mark .ev:hover, .ev-mark .ev:focus-visible { color: #075a59; background: none; }
+td .ev { font-size: .62em; color: #7f9691; border-bottom-color: #cfdad6; }
+.evidence-index { margin: 2rem 0 0; padding: .7rem .9rem; border: 1px solid #d5dfda; background: #f8faf7; font-size: .88rem; }
+.evidence-index summary { cursor: pointer; font-weight: 600; color: #064741; }
+.evidence-index summary:hover { color: #075a59; }
+.evidence-hint { margin: .6rem 0 0; color: #425957; font-size: .84rem; }
+.evidence-index h4 { margin: 1.1rem 0 .35rem; font-size: .92rem; color: #425957; letter-spacing: .02em; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .22rem; }
+.evidence-list li { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: .6rem; padding: .25rem .2rem; border-bottom: 1px dashed #e3eae6; scroll-margin-top: 1rem; }
+.evidence-list li:target { background: #e8f3ed; }
+.evidence-id { color: #55746e; font-variant-numeric: tabular-nums; font-size: .85em; }
+.evidence-src { font-size: .95em; }
+@media (max-width: 30rem) { .evidence-list li { grid-template-columns: 1fr; gap: .05rem; } }
+
+/* 页面顶部返回清单：每篇报告都保留一个回到研究档案的入口 */
+.report-back { margin: 0 0 .9rem; }
+.report-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .85rem;
+  border: 1px solid #d5dfda;
+  border-radius: 999px;
+  background: #fff;
+  color: #075a59;
+  font-size: .88rem;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.report-back a:hover, .report-back a:focus-visible { border-color: #16746b; background: #e8f3ed; color: #064741; }
+@media print {
+  .report-back { display: none; }
+}
+
+.report-fold { margin: .9rem 0; padding: .55rem .8rem; border-left: 3px solid #b9d8d2; background: rgba(7, 90, 89, .035); border-radius: 0 .35rem .35rem 0; }
+.report-fold > summary { color: #064741; cursor: pointer; font-weight: 600; }
+.report-fold > summary:hover { color: #075a59; }
+.report-fold[open] > summary { margin-bottom: .5rem; }</style></head><body><nav class="report-back" aria-label="返回研究档案"><a href="https://tanghuaizhe.github.io/deep-equity-research/">← 返回研究报告清单</a></nav><div class="report-shell"><nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p><ul><li><a href="#section-1">结论速览</a></li><li><a href="#section-2">一、生意与行业</a></li><li><a href="#section-3">二、护城河与经济特征</a></li><li><a href="#section-4">三、财务质量与资本效率</a></li><li><a href="#section-5">四、管理层、治理与资本配置</a></li><li><a href="#section-6">五、增长与关键变量</a></li><li><a href="#section-7">六、估值与安全边际</a></li><li><a href="#section-8">七、巴菲特标准体检</a></li><li><a href="#section-9">八、思维模型审查</a></li><li><a href="#section-10">九、核心赌注、反方与跟踪</a></li><li><a href="#section-11">来源附录</a></li></ul></nav><main><h1>超威半导体（AMD.O）：AI 算力的第二供应商，生意在变好，价格没有留余地</h1>
+<dl class="kpi-strip" aria-label="关键指标"><div class="kpi"><dt>PE（TTM）</dt><dd class="kpi-value">183.2 倍</dd><dd class="kpi-note">总市值 ÷ 最近四个季度归母净利润</dd></div><div class="kpi"><dt>归母净利润（年报）</dt><dd class="kpi-value">43.35 亿美元</dd><dd class="kpi-note">最近一次年度报告（2025 年报）<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NET_PROFIT_PARENT" title="查看证据：F:F-FY2025-NET_PROFIT_PARENT">F</a></sup></dd></div><div class="kpi"><dt>PB</dt><dd class="kpi-value">11.6 倍</dd><dd class="kpi-note">2026 三季报 全部股东权益（总资产−总负债，含少数股东） 683.89 亿美元<sup class="ev-mark"><a class="ev" href="#ev-F-F-2026Q3-TOTAL_ASSETS" title="查看证据：F:F-2026Q3-TOTAL_ASSETS">F</a></sup></dd></div><div class="kpi"><dt>ROE</dt><dd class="kpi-value">7.19%</dd><dd class="kpi-note">2025 年报加权平均<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></dd></div><div class="kpi"><dt>毛利率</dt><dd class="kpi-value">49.52%</dd><dd class="kpi-note">2025 年报<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GROSS_MARGIN" title="查看证据：F:F-FY2025-GROSS_MARGIN">F</a></sup></dd></div><div class="kpi"><dt>资产负债率</dt><dd class="kpi-value">18.1%</dd><dd class="kpi-note">2025-12-27 合并口径<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DEBT_TO_ASSETS" title="查看证据：F:F-FY2025-DEBT_TO_ASSETS">F</a></sup></dd></div></dl><dl class="report-scope" aria-label="研究口径"><div><dt>研究日期</dt><dd>2026年12月30日</dd></div><div><dt>证券</dt><dd>AMD · NASDAQ · 普通股</dd></div><div><dt>最新财报期间</dt><dd>2026-09-26</dd></div><div><dt>财务报告币种</dt><dd>美元</dd></div><div><dt>行情时点</dt><dd>2026年12月28日 16:00（UTC-5）</dd></div><div><dt>当前总市值（按报价合计）</dt><dd>7,940.15 亿美元</dd></div><div class="scope-price"><dt>当前股价（收盘）</dt><dd>484.13 美元</dd></div></dl>
+<h2 id="section-1">结论速览</h2>
+<p class="verdict"><strong>价格判断：缺乏吸引力</strong></p><p>盈利处于高速扩张期但价格已把最好的情形提前兑现：基准情景下 2027–2036 年收入复合增速 13.6%、营业利润率升至 26.5%，折现后权益价值仍只有当前总市值的一半左右；乐观情景（2036 年收入 2,490 亿美元、营业利润率 30%）也不支持现价。主要反方风险是 AI 资本开支持续超预期、AMD 份额提升快于假设，以及折现率下行；这三项同时成立时现价才有支撑。</p><figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong><span class="chart-unit">亿美元</span></figcaption><ul class="bars"><li><span>当前总市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="price" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">7,940.15</span></li><li><span>悲观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:20.825768%"></span></span><span class="chart-value">1,653.6</span></li><li><span>基准权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:41.442893%"></span></span><span class="chart-value">3,290.63</span></li><li><span>乐观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:74.219766%"></span></span><span class="chart-value">5,893.16</span></li><li><span>概率加权权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:44.482830%"></span></span><span class="chart-value">3,532.01</span></li><li><span>最高观察市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="ceiling" style="--left:-0.000000%;--width:29.010025%"></span></span><span class="chart-value">2,303.44</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>7,940.15</small></span></div><p class="chart-source">行情时点 2026年12月28日 16:00（UTC-5） <a class="ev" href="#ev-S-SRC-WIND-PRICE" title="查看证据：S:SRC-WIND-PRICE">S:SRC-WIND-PRICE</a> <a class="ev" href="#ev-S-SRC-QT-GTIMG" title="查看证据：S:SRC-QT-GTIMG">S:SRC-QT-GTIMG</a>。自由现金流折现估值基准日 2026-12-30，模型见第七章。</p></figure><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">基准情景较总市值</th><td>-58.56%</td></tr><tr><th scope="row">悲观情景较总市值</th><td>-79.17%</td></tr><tr><th scope="row">实际安全边际</th><td>-141.3%</td></tr><tr><th scope="row">概率加权期望回报</th><td>-55.52%</td></tr></tbody></table></div>
+<p><strong>概念归属：</strong> 半导体——AI 加速器与服务器 CPU（算力硬件），概念含金量属于<strong>实质受益</strong>：数据中心分部收入 210.39 亿美元、占总收入 59.8%，AI 订单（OpenAI 6GW 协议）已进入真实交付，不是挂靠标签。A 股与港股没有直接对标，通常被放进「AI 算力」链条，与英伟达、台积电、存储厂商同涨同跌。</p>
+<p>投资结论：<strong>不考虑</strong>。生意确实在变好——数据中心收入占比一年内从 48% 升到 60%，GAAP 营业利润率从 10.7% 升到 17.9%；但价格把这些都提前兑现了：三个情景的内在价值全部低于现价，基准情景的安全边际为负，连最乐观情景也低出四分之一。</p>
+<p><strong>巴菲特标准：</strong> 不符合（五维 48/100）。这是生意质量、资本回报与价格的联合判决，不是对 AI 业务的否定。</p>
+<blockquote>
+<p><strong>买入本质上是在赌：</strong> <mark class="key">AMD 能在英伟达把持的 AI 加速器市场里长期守住两成以上份额，同时把 GAAP 营业利润率推到 25% 以上，而现价已经把「做到」当成既定事实。</mark></p>
+</blockquote>
+<blockquote>
+<p><strong>最大预期差：</strong> 市场把 OpenAI 的 6GW 采购协议当成收入确定性，但那是采购意向而非订单，且以 3.2 亿股（占现有股本 19.5%）、行权价 0.01 美元的认股权证作对价——这部分成本不进 non-GAAP 利润，却真实稀释股东。</p>
+</blockquote>
+<blockquote>
+<p><strong>主要赔率来源：</strong> AI 资本开支 2027–2028 年继续超预期，MI450 在超大规模客户处拿到第二个 GW 级订单，同时折现率从 5% 的国债收益率回落。</p>
+</blockquote>
+<blockquote>
+<p><strong>预计验证窗口：</strong> 2027 年 2 月与 4 月的两个财报（Q4 FY2026、Q1 FY2027）——单季数据中心收入能否站上 100 亿与 120 亿美元，non-GAAP 毛利率能否守住 55%。</p>
+</blockquote>
+<blockquote>
+<p><strong>最早失败信号：</strong> 单季数据中心收入环比停止增长，或 GAAP 毛利率跌破 50%，同时存货周转天数继续从 165 天往上走。</p>
+</blockquote>
+<p>概率加权（悲观 25%／基准 50%／乐观 25%）：权益价值约 3,533 亿美元，合每股约 213 美元，较 2026-12-28 收盘价 484.13 美元低约 56%。</p>
+<h2 id="section-2">一、生意与行业</h2>
+<p>一句话：AMD 设计 CPU 与 GPU，交给台积电代工，卖给云厂商、OEM 与游戏主机厂；2026 年之后，它的估值只由一件事决定——能不能成为 AI 加速器的第二供应商。</p>
+<p><strong>股权穿透</strong>（2026 年 DEF 14A）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>事实</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>控股股东</td>
+<td>无控股股东，前两大机构为 Vanguard 8.8%、BlackRock 7.7%</td>
+<td>无实控人</td>
+</tr>
+<tr>
+<td>董事与高管合计持股</td>
+<td>8,107,566 股，不足 1%</td>
+<td>管理层不控盘</td>
+</tr>
+<tr>
+<td>CEO 持股</td>
+<td>Lisa Su 4,305,973 股</td>
+<td>创始人非控股</td>
+</tr>
+<tr>
+<td>股权结构</td>
+<td>单一类别普通股，一股一票，无双层股权</td>
+<td>同股同权</td>
+</tr>
+</tbody>
+</table></div>
+<p>没有国有股东，也不是创始人控制型公司，属于「机构分散持股 + 职业经理人」结构；这意味着重大决策由董事会而非单一大股东决定，也意味着敌意收购在理论上可行。</p>
+<p><strong>收入结构</strong>（百万美元）：数据中心已是唯一引擎。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>分部</th>
+<th>FY2024</th>
+<th>FY2025</th>
+<th>9M2026</th>
+<th>变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据中心（EPYC + Instinct）</td>
+<td>12,579</td>
+<td>16,635</td>
+<td>21,039</td>
+<td>9M2026 同比 +87%，经营利润 6,584</td>
+</tr>
+<tr>
+<td>客户端（Ryzen）</td>
+<td>7,054</td>
+<td>10,640</td>
+<td>8,896</td>
+<td>稳中有升</td>
+</tr>
+<tr>
+<td>游戏（半定制 SoC）</td>
+<td>2,595</td>
+<td>3,910</td>
+<td>2,272</td>
+<td>主机周期下行，Q3 单季 −40%</td>
+</tr>
+<tr>
+<td>嵌入式（原 Xilinx）</td>
+<td>3,557</td>
+<td>3,454</td>
+<td>2,959</td>
+<td>工业去库存后企稳</td>
+</tr>
+</tbody>
+</table></div>
+<p>数据中心占收入比重从 FY2025 的 48.0% 升到 2026 年前三季的 59.8%，这一项决定了全部估值弹性。</p>
+<p><strong>卖什么</strong>：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>产品</th>
+<th>卖给谁</th>
+<th>怎么收费</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instinct MI350／MI450 加速卡 <sup class="ev-mark"><a class="ev" href="#ev-P-P-INSTINCT" title="查看证据：P:P-INSTINCT">P</a></sup></td>
+<td>超大规模云厂商、AI 实验室</td>
+<td>按卡／整机柜销售，ROCm 软件免费</td>
+</tr>
+<tr>
+<td>EPYC 服务器 CPU（Zen 5／Venice）<sup class="ev-mark"><a class="ev" href="#ev-P-P-EPYC" title="查看证据：P:P-EPYC">P</a></sup></td>
+<td>云厂商、OEM／ODM</td>
+<td>按颗销售，与 Intel Xeon 正面竞价</td>
+</tr>
+<tr>
+<td>Ryzen 桌面与移动处理器 <sup class="ev-mark"><a class="ev" href="#ev-P-P-RYZEN" title="查看证据：P:P-RYZEN">P</a></sup></td>
+<td>PC 品牌与渠道</td>
+<td>按颗销售</td>
+</tr>
+<tr>
+<td>半定制 SoC（PS5、Xbox）<sup class="ev-mark"><a class="ev" href="#ev-P-P-SEMICUSTOM" title="查看证据：P:P-SEMICUSTOM">P</a></sup></td>
+<td>索尼、微软</td>
+<td>按芯片与设计服务收费</td>
+</tr>
+<tr>
+<td>嵌入式 FPGA 与自适应 SoC <sup class="ev-mark"><a class="ev" href="#ev-P-P-EMBEDDED" title="查看证据：P:P-EMBEDDED">P</a></sup></td>
+<td>工业、汽车、通信、国防</td>
+<td>按芯片与开发工具授权收费</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>上下游与客户</strong>：上游是单点依赖，下游是少数巨头。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>关系</th>
+<th>对象</th>
+<th>事实</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>供应商</td>
+<td>台积电 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-TSMC" title="查看证据：REL:REL-TSMC">R</a></sup></td>
+<td>7nm 及以下全部晶圆由台积电代工，单一来源，断供即停摆</td>
+</tr>
+<tr>
+<td>供应商</td>
+<td>GlobalFoundries <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-GF" title="查看证据：REL:REL-GF">R</a></sup></td>
+<td>12／14nm 及以上节点主要供应商</td>
+</tr>
+<tr>
+<td>供应商</td>
+<td>联电／三星 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-UMC" title="查看证据：REL:REL-UMC">R</a></sup></td>
+<td>FPGA 等可编程逻辑器件代工</td>
+</tr>
+<tr>
+<td>客户</td>
+<td>OpenAI <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-OPENAI" title="查看证据：REL:REL-OPENAI">R</a></sup></td>
+<td>2025-10 签采购协议，部署 6GW AMD GPU，首期 1GW 用 MI450</td>
+</tr>
+<tr>
+<td>客户</td>
+<td>Meta <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-META" title="查看证据：REL:REL-META">R</a></sup></td>
+<td>2026-02 获发 1.6 亿股认股权证，按采购里程碑归属，采购额未披露</td>
+</tr>
+<tr>
+<td>客户</td>
+<td>索尼 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-SONY" title="查看证据：REL:REL-SONY">R</a></sup></td>
+<td>PS5 半定制 SoC，金额未单独披露</td>
+</tr>
+<tr>
+<td>客户</td>
+<td>微软 <sup class="ev-mark"><a class="ev" href="#ev-REL-REL-MICROSOFT" title="查看证据：REL:REL-MICROSOFT">R</a></sup></td>
+<td>Xbox 半定制 SoC，金额未披露</td>
+</tr>
+</tbody>
+</table></div>
+<p>一个关键事实：FY2025 与 FY2024 年报均披露「无单一客户占营收 10% 以上」，客户集中度在账面上并不高——但数据中心增量几乎全部来自少数几家超大规模厂商，账面分散掩盖了增量的集中。</p>
+<p><strong>与直接对手比</strong>（同口径 XBRL，百万美元）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>英伟达 FY2026</th>
+<th>AMD FY2025</th>
+<th>英特尔 FY2025</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>营业收入</td>
+<td>215,938</td>
+<td>34,639</td>
+<td>52,853</td>
+</tr>
+<tr>
+<td>毛利率</td>
+<td>71.1%</td>
+<td>49.5%</td>
+<td>34.8%</td>
+</tr>
+<tr>
+<td>营业利润率</td>
+<td>60.4%</td>
+<td>10.7%</td>
+<td>−4.2%</td>
+</tr>
+<tr>
+<td>研发费用</td>
+<td>18,497</td>
+<td>8,091</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>AMD 的收入是英伟达的 16%，毛利率低 21.6 个百分点，营业利润率差近 50 个百分点。它不是英伟达的对手，是英伟达的替代选项。</p>
+<h3>1.1 行业背景与发展情况</h3>
+<p><strong>需求端</strong>：AI 训练与推理的算力采购集中在五家超大规模厂商手里，它们同时做三件事——买英伟达 GPU、买 AMD 加速卡做第二供应商、自研 ASIC（谷歌 TPU、亚马逊 Trainium）。第二供应商的存在不是技术偏好，是议价需要：只要 AMD 的产品在同一代际可用，英伟达的报价就有上限。</p>
+<p><strong>供给端</strong>：瓶颈不在设计而在制造。7nm 以下全部依赖台积电，先进封装（CoWoS 类）产能决定出货节奏，HBM 由存储三巨头分配。这意味着 AMD 的收入上限部分由供应商的产能分配决定，而不是由订单决定。</p>
+<p><strong>竞争结构</strong>：英伟达的壁垒是 CUDA 软件栈与整机柜系统（软硬件一体交付），AMD 的应对是 ROCm 加开放互联标准 UALink，试图把竞争拉回硬件性价比。历史上 AMD 在服务器 CPU 上正是靠「性能够用 + 价格更低」从英特尔手里拿走份额，这条路在 GPU 上更陡——软件生态的迁移成本远高于指令集兼容。</p>
+<p><strong>政策</strong>：对华出口管制是收入的直接变量。2025 年 MI308 相关的存货与费用计提约 8 亿美元（Q4 转回 3.6 亿），2025-08 美国政府表示期望对华许可销售收入上缴 15%（尚未立法）。中国（含香港）FY2025 收入 77.51 亿美元，占 22.4%，是可被政策一夜改变的部分。</p>
+<p><strong>周期位置</strong>：半导体是资本开支周期行业，2022–2023 年 AMD 收入从 236 亿降到 227 亿、营业利润从 12.6 亿掉到 4.0 亿，是一份完整的下行样本；2024–2026 年的上行由 AI 基建驱动，强度远超以往。判断 AMD，本质上要判断这轮 AI 资本开支的持续期，而这不在公司可控范围内。</p>
+<h2 id="section-3">二、护城河与经济特征</h2>
+<p>护城河档位：<strong>比较窄</strong>（方向：变宽）。</p>
+<p>按巴菲特 franchise 三条件逐条回答：</p>
+<ul>
+<li><strong>产品被需要</strong>：是。AI 算力是当前最确定的需求，服务器 CPU 是数据中心的必需品。</li>
+<li><strong>客户认为没有相近替代</strong>：否。这是定档的关键。英伟达 GPU 是直接替代，超大规模厂商自研 ASIC 是结构性替代，且主要客户普遍双源采购。客户认的是「能买到第二家」，不是「只能买 AMD」。</li>
+<li><strong>价格不受管制</strong>：是，无价格管制，但受竞争约束，定价权有限。</li>
+</ul>
+<p>三条缺一条即不构成 franchise，只能按「低成本／合格第二供应商」评价，按规则上限就是「比较窄」。<mark class="key">AMD 的护城河来自技术资质与客户的议价需求，而不是转换成本；它是被需要的那一个备选，不是离不开的那一个。</mark></p>
+<p><strong>定价权检验（提价 10% 情景）</strong>：若 MI450 报价提高 10%，在英伟达同代产品仍领先、客户已具备双源与自研选项的条件下，订单会流向英伟达与自研 ASIC；EPYC 侧提价则受英特尔价格战与 ARM 服务器 CPU 双重挤压。历史证据支持这个判断：FY2025 毛利率 49.5%、2026 年前三季 53.5%，提升来自产品结构（数据中心占比上升）而非同款产品提价。结论是提价 10% 会丢份额，定价权不成立。</p>
+<p><strong>资本回报</strong>：这是最难看的一块。ROIC 五年为 82.0%／5.1%／2.0%／3.2%／8.0%，对应资本成本 10.8% 的差为 +71.2／−5.7／−8.8／−7.6／−2.8 个百分点；五年增量投入资本回报 = ΔNOPAT 12.12 亿 ÷ Δ投入资本 517.79 亿 = 2.3%，远低于资本成本。</p>
+<p>原因清楚：2022 年以约 480 亿美元换股收购 Xilinx，商誉 241.77 亿、无形资产 241.18 亿，投入资本从 38.90 亿一步跳到 513.62 亿，而当年 NOPAT 只有 14.17 亿。这笔对价买到的是 FPGA 与自适应计算的产品线，代价是五年资本回报率被压在地板上。</p>
+<p><strong>方向</strong>：变宽。2026 年前三季年化 NOPAT 约 70.5 亿美元、投入资本约 597 亿，ROIC 约 11.8%，首次越过 10.8% 的资本成本——不是护城河变宽，是收入规模终于摊薄了那笔商誉。</p>
+<ul>
+<li><strong>升档条件</strong>：连续两年 ROIC 高出资本成本 10 个百分点以上（即 21% 以上），且提价 10% 情景下份额不丢。</li>
+<li><strong>降档条件</strong>：数据中心份额连续两个季度下滑；或 GAAP 毛利率跌破 45%；或 ROCm 被客户自研软件栈替代、生态回到 CUDA 单极。</li>
+</ul>
+<p><strong>经济特征</strong>：fabless 模式，资本开支仅占收入 2.8%（FY2025 为 9.74 亿），研发强度 23.4%（80.91 亿），是典型的「高研发、低资本、靠设计赢」的生意。经营杠杆极大：收入从 257.85 亿到 351.66 亿（+36%）时，营业利润从 19.00 亿到 62.98 亿（+231%）。这种结构在向上时极美，向下时也极快——2023 年收入只跌 3.9%，营业利润跌了 68.2%。</p>
+<h2 id="section-4">三、财务质量与资本效率</h2>
+<p><strong>五年财务趋势</strong>（由事实包统一渲染，含逐年证据编号）：</p>
+<figure class="data-chart"><figcaption><strong>营收趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:47.443633%"></span></span><span class="chart-value">16,434</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:68.134184%"></span></span><span class="chart-value">23,601</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:65.475331%"></span></span><span class="chart-value">22,680</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:74.439216%"></span></span><span class="chart-value">25,785</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">34,639</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>34,639</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-REVENUE" title="查看证据：F:F-FY2021-REVENUE">F:FY2021-REVENUE</a> <a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F:FY2022-REVENUE</a> <a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F:FY2023-REVENUE</a> <a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F:FY2024-REVENUE</a> <a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F:FY2025-REVENUE</a></p></figure><figure class="data-chart"><figcaption><strong>净资产收益率趋势</strong><span class="chart-unit">%</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">47.43</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:8.939490%"></span></span><span class="chart-value">4.24</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:3.246890%"></span></span><span class="chart-value">1.54</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:6.093190%"></span></span><span class="chart-value">2.89</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:15.159182%"></span></span><span class="chart-value">7.19</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0.00</small><small>47.43</small></span></div><p class="chart-source">完整财年，年报披露的加权平均口径。<a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F:FY2021-ROE</a> <a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F:FY2022-ROE</a> <a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F:FY2023-ROE</a> <a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a> <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a></p></figure><figure class="data-chart"><figcaption><strong>归母净利润趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:72.941176%"></span></span><span class="chart-value">3,162</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:30.449827%"></span></span><span class="chart-value">1,320</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:19.700115%"></span></span><span class="chart-value">854</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:37.854671%"></span></span><span class="chart-value">1,641</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">4,335</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>4,335</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-NET_PROFIT_PARENT" title="查看证据：F:F-FY2021-NET_PROFIT_PARENT">F:FY2021-NET_PROFIT_PARENT</a> <a class="ev" href="#ev-F-F-FY2022-NET_PROFIT_PARENT" title="查看证据：F:F-FY2022-NET_PROFIT_PARENT">F:FY2022-NET_PROFIT_PARENT</a> <a class="ev" href="#ev-F-F-FY2023-NET_PROFIT_PARENT" title="查看证据：F:F-FY2023-NET_PROFIT_PARENT">F:FY2023-NET_PROFIT_PARENT</a> <a class="ev" href="#ev-F-F-FY2024-NET_PROFIT_PARENT" title="查看证据：F:F-FY2024-NET_PROFIT_PARENT">F:FY2024-NET_PROFIT_PARENT</a> <a class="ev" href="#ev-F-F-FY2025-NET_PROFIT_PARENT" title="查看证据：F:F-FY2025-NET_PROFIT_PARENT">F:FY2025-NET_PROFIT_PARENT</a></p></figure><figure class="data-chart"><figcaption><strong>经营活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:45.673888%"></span></span><span class="chart-value">3,521</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:46.244649%"></span></span><span class="chart-value">3,565</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:21.624076%"></span></span><span class="chart-value">1,667</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:39.447399%"></span></span><span class="chart-value">3,041</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">7,709</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>7,709</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F:FY2021-CFO</a> <a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a> <a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a> <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a> <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a></p></figure><figure class="data-chart"><figcaption><strong>投资活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:73.459904%"><span class="bar" data-reference="scenario" style="--left:64.352098%;--width:9.107807%"></span></span><span class="chart-value">-686</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:73.459904%"><span class="bar" data-reference="scenario" style="--left:73.459904%;--width:26.540096%"></span></span><span class="chart-value">1,999</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:73.459904%"><span class="bar" data-reference="scenario" style="--left:54.567180%;--width:18.892724%"></span></span><span class="chart-value">-1,423</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:73.459904%"><span class="bar" data-reference="scenario" style="--left:58.842273%;--width:14.617631%"></span></span><span class="chart-value">-1,101</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:73.459904%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:73.459904%"></span></span><span class="chart-value">-5,533</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-5,533</small><small>1,999</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F:FY2021-CFI</a> <a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F:FY2022-CFI</a> <a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F:FY2023-CFI</a> <a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a> <a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a></p></figure><figure class="data-chart"><figcaption><strong>筹资活动现金流趋势</strong><span class="chart-unit">百万美元</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:41.942402%;--width:58.057598%"></span></span><span class="chart-value">-1,895</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:100.000000%"></span></span><span class="chart-value">-3,264</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:64.889706%;--width:35.110294%"></span></span><span class="chart-value">-1,146</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:36.825980%;--width:63.174020%"></span></span><span class="chart-value">-2,062</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:86.795343%;--width:13.204657%"></span></span><span class="chart-value">-431</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-3,264</small><small>0</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F:FY2021-CFF</a> <a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F:FY2022-CFF</a> <a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a> <a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F:FY2024-CFF</a> <a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a></p></figure><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th><th scope="col">2021 财年</th><th scope="col">2022 财年</th><th scope="col">2023 财年</th><th scope="col">2024 财年</th><th scope="col">2025 财年</th></tr></thead><tbody><tr><th scope="row">营收（百万美元）</th><td>16,434 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-REVENUE" title="查看证据：F:F-FY2021-REVENUE">F</a></sup></td><td>23,601 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F</a></sup></td><td>22,680 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F</a></sup></td><td>25,785 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F</a></sup></td><td>34,639 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F</a></sup></td></tr><tr><th scope="row">营收同比</th><td>未取得</td><td>43.61% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVENUE_YOY" title="查看证据：F:F-FY2022-REVENUE_YOY">F</a></sup></td><td>-3.9% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVENUE_YOY" title="查看证据：F:F-FY2023-REVENUE_YOY">F</a></sup></td><td>13.69% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVENUE_YOY" title="查看证据：F:F-FY2024-REVENUE_YOY">F</a></sup></td><td>34.34% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE_YOY" title="查看证据：F:F-FY2025-REVENUE_YOY">F</a></sup></td></tr><tr><th scope="row">毛利率</th><td>48.25% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-GROSS_MARGIN" title="查看证据：F:F-FY2021-GROSS_MARGIN">F</a></sup></td><td>44.93% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-GROSS_MARGIN" title="查看证据：F:F-FY2022-GROSS_MARGIN">F</a></sup></td><td>46.12% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-GROSS_MARGIN" title="查看证据：F:F-FY2023-GROSS_MARGIN">F</a></sup></td><td>49.35% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-GROSS_MARGIN" title="查看证据：F:F-FY2024-GROSS_MARGIN">F</a></sup></td><td>49.52% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GROSS_MARGIN" title="查看证据：F:F-FY2025-GROSS_MARGIN">F</a></sup></td></tr><tr><th scope="row">净利率</th><td>19.24% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NET_MARGIN" title="查看证据：F:F-FY2021-NET_MARGIN">F</a></sup></td><td>5.59% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NET_MARGIN" title="查看证据：F:F-FY2022-NET_MARGIN">F</a></sup></td><td>3.77% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NET_MARGIN" title="查看证据：F:F-FY2023-NET_MARGIN">F</a></sup></td><td>6.36% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NET_MARGIN" title="查看证据：F:F-FY2024-NET_MARGIN">F</a></sup></td><td>12.51% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NET_MARGIN" title="查看证据：F:F-FY2025-NET_MARGIN">F</a></sup></td></tr><tr><th scope="row">净资产收益率</th><td>47.43% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F</a></sup></td><td>4.24% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F</a></sup></td><td>1.54% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F</a></sup></td><td>2.89% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F</a></sup></td><td>7.19% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></td></tr><tr><th scope="row">资产负债率</th><td>39.63% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-DEBT_TO_ASSETS" title="查看证据：F:F-FY2021-DEBT_TO_ASSETS">F</a></sup></td><td>18.98% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-DEBT_TO_ASSETS" title="查看证据：F:F-FY2022-DEBT_TO_ASSETS">F</a></sup></td><td>17.67% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-DEBT_TO_ASSETS" title="查看证据：F:F-FY2023-DEBT_TO_ASSETS">F</a></sup></td><td>16.84% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-DEBT_TO_ASSETS" title="查看证据：F:F-FY2024-DEBT_TO_ASSETS">F</a></sup></td><td>18.1% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DEBT_TO_ASSETS" title="查看证据：F:F-FY2025-DEBT_TO_ASSETS">F</a></sup></td></tr><tr><th scope="row">归母净利润（百万美元）</th><td>3,162 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NET_PROFIT_PARENT" title="查看证据：F:F-FY2021-NET_PROFIT_PARENT">F</a></sup></td><td>1,320 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NET_PROFIT_PARENT" title="查看证据：F:F-FY2022-NET_PROFIT_PARENT">F</a></sup></td><td>854 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NET_PROFIT_PARENT" title="查看证据：F:F-FY2023-NET_PROFIT_PARENT">F</a></sup></td><td>1,641 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NET_PROFIT_PARENT" title="查看证据：F:F-FY2024-NET_PROFIT_PARENT">F</a></sup></td><td>4,335 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NET_PROFIT_PARENT" title="查看证据：F:F-FY2025-NET_PROFIT_PARENT">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ADJUSTED" title="查看证据：F:F-FY2021-ADJUSTED">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ADJUSTED" title="查看证据：F:F-FY2022-ADJUSTED">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ADJUSTED" title="查看证据：F:F-FY2023-ADJUSTED">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ADJUSTED" title="查看证据：F:F-FY2024-ADJUSTED">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ADJUSTED" title="查看证据：F:F-FY2025-ADJUSTED">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润同比</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ADJ_YOY" title="查看证据：F:F-FY2021-ADJ_YOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ADJ_YOY" title="查看证据：F:F-FY2022-ADJ_YOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ADJ_YOY" title="查看证据：F:F-FY2023-ADJ_YOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ADJ_YOY" title="查看证据：F:F-FY2024-ADJ_YOY">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ADJ_YOY" title="查看证据：F:F-FY2025-ADJ_YOY">F</a></sup></td></tr><tr><th scope="row">经营活动现金流（百万美元）</th><td>3,521 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F</a></sup></td><td>3,565 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F</a></sup></td><td>1,667 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F</a></sup></td><td>3,041 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F</a></sup></td><td>7,709 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F</a></sup></td></tr><tr><th scope="row">投资活动现金流（百万美元）</th><td>-686 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F</a></sup></td><td>1,999 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F</a></sup></td><td>-1,423 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F</a></sup></td><td>-1,101 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F</a></sup></td><td>-5,533 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F</a></sup></td></tr><tr><th scope="row">筹资活动现金流（百万美元）</th><td>-1,895 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F</a></sup></td><td>-3,264 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F</a></sup></td><td>-1,146 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F</a></sup></td><td>-2,062 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F</a></sup></td><td>-431 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F</a></sup></td></tr></tbody></table></div>
+<p><strong>口径提示</strong>：AMD 不按中国口径披露扣非净利润，本报告以 GAAP 净利润与经营现金流替代，故「扣非净利润」一栏为不适用。</p>
+<p><strong>现金流质量</strong>：五年累计经营现金流 195.03 亿 vs 累计净利润 113.12 亿，比值 1.72；自由现金流累计 165.96 亿，占累计收入 13.6%。利润是真金白银，这一点 AMD 没有瑕疵。<mark class="key">利润质量不是这家公司的问题，资本回报才是；钱赚到了，只是相对于付出去的 480 亿美元对价还太少。</mark></p>
+<p><strong>所有者盈余</strong>（FY2026 估算，百万美元）：净利润 9,560 + 折旧摊销 3,060 − 维持性资本开支 1,400 − 正常化营运资金增加 1,200 ≈ 10,020。折算成所有者盈余收益率只有 1.26%（10,020 ÷ 794,015），低于美国 10 年期国债 5.04%——按巴菲特的口径，现价买到的不是生意，是一个需要持续兑现的增长承诺。</p>
+<p><strong>SBC 与稀释</strong>：股权激励 FY2025 为 16.38 亿（占收入 4.7%），2026 年前三季 15.13 亿（4.3%），已在 non-GAAP 调整中被剔除。加上两家客户的 3.2 亿股认股权证（占现有股本 19.5%），实际稀释压力远大于报表 EPS 显示的水平。</p>
+<h3>3.1 财务美化与造假风险标注</h3>
+<p><strong>财务美化与造假风险标注：</strong> 关注（1 项）：无形资产与商誉 <a class="ev" href="#ev-F-F-2026Q3-GOODWILL" title="查看证据：F:F-2026Q3-GOODWILL">F:2026Q3-GOODWILL</a> <a class="ev" href="#ev-F-F-2026Q3-INTANGIBLES" title="查看证据：F:F-2026Q3-INTANGIBLES">F:2026Q3-INTANGIBLES</a>。剔除 2026 年前三季收购无形资产摊销 16.29 亿美元后，净利润由 61.08 亿升至 77.37 亿（+26.7%），ROE 由 8.9% 升至 11.3%；该项为非现金支出，不影响经营现金流，但会持续至 2032 年前后。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>触发项</th>
+<th>数值</th>
+<th>阈值</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无形资产 + 商誉 ÷ 权益</td>
+<td>(254.70 + 151.01) ÷ 683.89 = 59.3% <sup class="ev-mark"><a class="ev" href="#ev-F-F-2026Q3-GOODWILL" title="查看证据：F:F-2026Q3-GOODWILL">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-2026Q3-INTANGIBLES" title="查看证据：F:F-2026Q3-INTANGIBLES">F</a></sup></td>
+<td>&gt;40%</td>
+<td>关注</td>
+</tr>
+<tr>
+<td>非经常性损益依赖</td>
+<td>MI308 计提 8 亿、Q4 转回 3.6 亿，净影响约占税前利润 10%；2026Q3 实际税率 −29.6%（税收益 5.55 亿）</td>
+<td>占归母 &gt;10%</td>
+<td>关注（已并入上一行结论说明）</td>
+</tr>
+<tr>
+<td>审计与治理</td>
+<td>德勤无保留意见，无重述、无审计师变更、无关联交易 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-SEC-10K-FY2025" title="查看证据：S:SRC-SEC-10K-FY2025">S</a></sup></td>
+<td>非标即异常</td>
+<td>正常</td>
+</tr>
+</tbody>
+</table></div>
+<p>同业的并购型半导体公司商誉占比普遍更高（博通长期在 50% 以上），59.3% 属于行业惯例内的高位。真正需要盯的不是比例，而是商誉减值测试所依赖的数据中心现金流假设——如果 2027 年增速不及预期，减值会一次性击穿当年利润。</p>
+<details class="report-fold"><summary>财务美化十项逐项核对</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>项目</th>
+<th>数值</th>
+<th>阈值</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>研发费用资本化</td>
+<td>研发全部费用化，资本化金额为 0</td>
+<td>有资本化即关注</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>2</td>
+<td>无形资产与商誉</td>
+<td>(25,470 + 15,101) ÷ 68,389 = 59.3%</td>
+<td>&gt;40% 关注</td>
+<td>关注</td>
+</tr>
+<tr>
+<td>3</td>
+<td>非经常性损益依赖</td>
+<td>MI308 计提 8 亿、转回 3.6 亿，净影响约占税前利润 10%；Q3 实际税率 −29.6% 来自税收益 5.55 亿</td>
+<td>&gt;10% 关注</td>
+<td>关注</td>
+</tr>
+<tr>
+<td>4</td>
+<td>应收与营收背离</td>
+<td>FY2025 应收 +2.0% vs 营收 +34.3%；9M2026 应收 9,209 vs 6,315（+45.8%）vs 营收 +44.3%</td>
+<td>应收增速 &gt; 营收 1.5 倍</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>5</td>
+<td>存货与营收背离</td>
+<td>FY2025 存货 +38.1% vs 营收 +34.3%；9M2026 11,463 vs 7,920（+44.7%）；周转天数 160 → 165 天</td>
+<td>存货增速 &gt; 营收 1.5 倍</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>6</td>
+<td>现金流与利润背离</td>
+<td>近三年累计 CFO 12,417 ÷ 归母 6,830 = 1.82；9M2026 为 6,523 ÷ 6,108</td>
+<td>净现比 &lt;0.6 连续三年</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>7</td>
+<td>存贷双高</td>
+<td>货币资金 + 短投 15,776（总资产 16.6%），有息负债 7,079（7.5%）</td>
+<td>两者同时 &gt;15%</td>
+<td>正常（但见第四章资本配置疑问）</td>
+</tr>
+<tr>
+<td>8</td>
+<td>其他应收与预付</td>
+<td>10-Q 未单列其他应收款明细，其他流动资产未拆分</td>
+<td>需明细</td>
+<td>无法判断（缺明细）</td>
+</tr>
+<tr>
+<td>9</td>
+<td>在建工程与折旧</td>
+<td>fabless，固定资产占总资产不足 5%，无大额在建工程</td>
+<td>—</td>
+<td>不适用</td>
+</tr>
+<tr>
+<td>10</td>
+<td>审计监管与治理</td>
+<td>德勤标准无保留；无重述、无处罚、无关联交易、无审计师变更</td>
+<td>非标即异常</td>
+<td>正常</td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<h2 id="section-5">四、管理层、治理与资本配置</h2>
+<p class="verdict"><strong>增减持筛选：未触发不考虑规则</strong></p>
+<p><strong>治理结构</strong>：单一类别股票、一股一票、无控股股东，董事与高管合计持股 8,107,566 股、不足 1%。CEO Lisa Su 持股 4,305,973 股，2025 年总薪酬 55,161,779 美元，员工薪酬中位数 161,780 美元，薪酬比 341:1。薪酬结构以业绩股为主，与股东利益方向一致，但绝对水平在半导体同业中偏高。</p>
+<p><strong>资本配置</strong>：这是本章最需要打问号的地方。</p>
+<ul>
+<li>回购授权 140 亿美元、剩余 92 亿，但 2026 年前三季只回购 2.21 亿美元（110 万股），同期为税务代扣回购 18.36 亿美元。在 PE 超过 100 倍时少回购是理性，但授权与实际执行的落差说明董事会也在等价格。</li>
+<li>2026-08-17 在手持 157.76 亿美元现金的情况下发行 47.5 亿美元债券（四档，票面 4.600%–5.500%）。低息长债置换股权融资在财务上说得通，但也说明公司预期资本开支与并购需求会持续放大。</li>
+<li>并购：Taalas（专用推理芯片）现金加股票约 29 亿美元，含最高 14 亿或有对价；World Labs（空间智能）全股票约 82 亿美元。后者用 82 亿美元买一个尚无收入的前沿实验室，是典型的「为叙事付费」，与 2022 年 Xilinx 那笔 480 亿美元同源。</li>
+<li>表外承诺：数据中心租约担保最大敞口 77 亿美元（剩余期限最长 15 年），商业伙伴债务担保 7.5 亿美元（≤6 个月）。期末无违约、无支付，但这是一条不该被忽略的长期负债。</li>
+</ul>
+<p><strong>认股权证</strong>：两家客户各 1.6 亿股、合计 3.2 亿股、行权价 0.01 美元、五年期，按采购里程碑与股价目标归属；授予日公允价值 14.25 美元／股，期末 178.58 美元／股，权证负债 12 亿美元，未确认授予日公允价值 45 亿美元将按合格收入比例冲减收入。Q3 与前三季各确认 12 亿美元非现金费用。<mark class="key">用 19.5% 的股本去买客户的订单，本质是把股东的钱提前支付给客户，这笔成本不会出现在 non-GAAP 利润里。</mark></p>
+<p><strong>内部人交易</strong>：2021-12-01 至 2026-12-17 窗口内，344 份 Form 4、878 条非衍生交易中，公开市场买入只有 2 笔，均为首席商务官 Guido Philip（2025-02-07 以 107.56 美元买 4,645 股；2025-05-20 以 113.56 美元买 8,800 股），合计不足 150 万美元；卖出侧 2026 年就有 1,030,334 股、约 4.07 亿美元，其中 CEO 68 万股、约 2.64 亿美元。这不是治理瑕疵，但它说明最了解公司的人在这个价位选择减持。</p>
+<details class="report-fold"><summary>内部人逐笔（按金额降序，22 笔）</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>日期</th>
+<th>姓名</th>
+<th>职务</th>
+<th>方向</th>
+<th>股数</th>
+<th>价格（美元）</th>
+<th>金额（百万美元）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2025-08-21</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>138,093</td>
+<td>163.76</td>
+<td>22.6 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-003" title="查看证据：INS:INS-003">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-11-16</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>31,761</td>
+<td>503.41</td>
+<td>16.0 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-004" title="查看证据：INS:INS-004">I</a></sup></td>
+</tr>
+<tr>
+<td>2023-06-06</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>113,106</td>
+<td>123.56</td>
+<td>14.0 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-005" title="查看证据：INS:INS-005">I</a></sup></td>
+</tr>
+<tr>
+<td>2023-06-06</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>110,748</td>
+<td>122.47</td>
+<td>13.6 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-006" title="查看证据：INS:INS-006">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-12-15</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>32,080</td>
+<td>411.08</td>
+<td>13.2 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-007" title="查看证据：INS:INS-007">I</a></sup></td>
+</tr>
+<tr>
+<td>2022-08-18</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>125,000</td>
+<td>100.02</td>
+<td>12.5 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-008" title="查看证据：INS:INS-008">I</a></sup></td>
+</tr>
+<tr>
+<td>2024-05-08</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>80,288</td>
+<td>153.23</td>
+<td>12.3 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-009" title="查看证据：INS:INS-009">I</a></sup></td>
+</tr>
+<tr>
+<td>2022-02-15</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>100,000</td>
+<td>120.00</td>
+<td>12.0 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-010" title="查看证据：INS:INS-010">I</a></sup></td>
+</tr>
+<tr>
+<td>2024-02-21</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>71,817</td>
+<td>163.52</td>
+<td>11.7 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-011" title="查看证据：INS:INS-011">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-04-24</td>
+<td>Papermaster Mark D</td>
+<td>CTO 兼 EVP</td>
+<td>卖出</td>
+<td>31,320</td>
+<td>350.00</td>
+<td>11.0 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-012" title="查看证据：INS:INS-012">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-05-08</td>
+<td>Grasby Paul Darren</td>
+<td>EVP 兼 CSO</td>
+<td>卖出</td>
+<td>24,376</td>
+<td>444.39</td>
+<td>10.8 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-013" title="查看证据：INS:INS-013">I</a></sup></td>
+</tr>
+<tr>
+<td>2025-08-21</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>65,787</td>
+<td>164.65</td>
+<td>10.8 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-014" title="查看证据：INS:INS-014">I</a></sup></td>
+</tr>
+<tr>
+<td>2024-03-13</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>52,051</td>
+<td>195.23</td>
+<td>10.2 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-015" title="查看证据：INS:INS-015">I</a></sup></td>
+</tr>
+<tr>
+<td>2024-06-05</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>59,453</td>
+<td>165.30</td>
+<td>9.8 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-016" title="查看证据：INS:INS-016">I</a></sup></td>
+</tr>
+<tr>
+<td>2023-06-09</td>
+<td>Wolin Harry A</td>
+<td>SVP、总法律顾问</td>
+<td>卖出</td>
+<td>74,473</td>
+<td>125.98</td>
+<td>9.4 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-017" title="查看证据：INS:INS-017">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-05-13</td>
+<td>Su Lisa T</td>
+<td>董事长、总裁兼 CEO</td>
+<td>卖出</td>
+<td>20,776</td>
+<td>448.29</td>
+<td>9.3 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-018" title="查看证据：INS:INS-018">I</a></sup></td>
+</tr>
+<tr>
+<td>2024-02-02</td>
+<td>Peng Victor</td>
+<td>总裁</td>
+<td>卖出</td>
+<td>53,049</td>
+<td>173.98</td>
+<td>9.2 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-019" title="查看证据：INS:INS-019">I</a></sup></td>
+</tr>
+<tr>
+<td>2021-11-30</td>
+<td>Kumar Devinder</td>
+<td>EVP 兼 CFO</td>
+<td>卖出</td>
+<td>52,527</td>
+<td>162.01</td>
+<td>8.5 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-020" title="查看证据：INS:INS-020">I</a></sup></td>
+</tr>
+<tr>
+<td>2023-06-09</td>
+<td>Peng Victor</td>
+<td>总裁</td>
+<td>卖出</td>
+<td>66,214</td>
+<td>123.93</td>
+<td>8.2 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-021" title="查看证据：INS:INS-021">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-08-17</td>
+<td>Grasby Paul Darren</td>
+<td>EVP 兼 CSO</td>
+<td>卖出</td>
+<td>15,000</td>
+<td>514.91</td>
+<td>7.7 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-022" title="查看证据：INS:INS-022">I</a></sup></td>
+</tr>
+<tr>
+<td>2025-05-20</td>
+<td>Guido Philip</td>
+<td>EVP 兼 CCO</td>
+<td>买入</td>
+<td>8,800</td>
+<td>113.56</td>
+<td>1.0 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-002" title="查看证据：INS:INS-002">I</a></sup></td>
+</tr>
+<tr>
+<td>2025-02-07</td>
+<td>Guido Philip</td>
+<td>EVP 兼 CCO</td>
+<td>买入</td>
+<td>4,645</td>
+<td>107.56</td>
+<td>0.5 <sup class="ev-mark"><a class="ev" href="#ev-INS-INS-001" title="查看证据：INS:INS-001">I</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<h2 id="section-6">五、增长与关键变量</h2>
+<p><strong>增长来自哪</strong>：2026 年前三季收入 351.66 亿、同比 +44.3%，增量几乎全部由数据中心贡献——数据中心前三季 210.39 亿（+87%），Q3 单季 85.46 亿（+97%，经营利润 28.82 亿）。客户端与嵌入式持平，游戏在下行（Q3 −40%）。这不是全面复苏，是单一引擎拉动。</p>
+<p><strong>指引与预期</strong>：Q4 FY2026 指引收入约 170 亿美元（±3%，同比 +66%、环比 +27%），non-GAAP 毛利率约 55%。由此 FY2026 全年约 521.7 亿美元。卖方一致预期（Wind，56 家）2027 年 952.30 亿、2028 年 1,346.45 亿，净利润 248.73 亿与 394.25 亿，目标价 622.56 美元。本报告基准取 2027 年 880 亿、2028 年 1,100 亿，比一致预期低 8%–18%——差距全部在「第二供应商能拿多少份额」这一项上。</p>
+<p><strong>三个关键变量</strong>：</p>
+<ol>
+<li><strong>AI 资本开支的持续期</strong>。AMD 的收入弹性来自客户的采购预算，而非自身份额。若超大规模厂商 2027 年资本开支增速从 40% 降到 10%，AMD 数据中心收入增速会成倍下降。</li>
+<li><strong>MI450 的第二个 GW 级订单</strong>。OpenAI 的 6GW 是唯一已披露的大额承诺，首期 1GW 用 MI450；Meta 只有权证、没有采购额。单一客户依赖度在 2027 年可能超过 20%。</li>
+<li><strong>毛利率能否守住 55%</strong>。HBM 与先进封装成本由供应商定价，AMD 是价格接受方。毛利率每降 1 个百分点，基准情景权益价值约减少 200 亿美元。</li>
+</ol>
+<p><mark class="key">增长故事的可信度不取决于 AMD 能造多好的芯片，而取决于客户愿意为「第二供应商」付多少钱——这是一个由买方决定的价格。</mark></p>
+<h2 id="section-7">六、估值与安全边际</h2>
+<p>企业自由现金流折现。估值基准日 2026-12-30。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">情景</th><th scope="col">折现率</th><th scope="col">权益价值（亿美元）</th></tr></thead><tbody><tr><th scope="row">悲观</th><td>11.8%</td><td>1,653.6</td></tr><tr><th scope="row">基准</th><td>10.8%</td><td>3,290.63</td></tr><tr><th scope="row">乐观</th><td>9.8%</td><td>5,893.16</td></tr></tbody></table></div><p>安全边际采用基准情景，要求折价 30%。AMD 处于 AI 加速器份额争夺期，收入路径对超大规模厂商资本开支高度敏感，2027–2028 年增速假设误差可达 ±20 个百分点；叠加客户认股权证（3.2 亿股）与 77 亿美元租约担保的表外风险，要求 30% 安全边际</p><details><summary>悲观情景逐期折现和权益桥接</summary><p>永续增速 2.5%，首期现金流 203.01 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">0.5</th><td>73.62</td><td>69.63</td></tr><tr><th scope="row">1.5</th><td>98.25</td><td>83.11</td></tr><tr><th scope="row">2.5</th><td>120.4</td><td>91.1</td></tr><tr><th scope="row">3.5</th><td>138.36</td><td>93.64</td></tr><tr><th scope="row">4.5</th><td>154.72</td><td>93.66</td></tr><tr><th scope="row">5.5</th><td>165.19</td><td>89.45</td></tr><tr><th scope="row">6.5</th><td>174.73</td><td>84.62</td></tr><tr><th scope="row">7.5</th><td>183.47</td><td>79.48</td></tr><tr><th scope="row">8.5</th><td>192.23</td><td>74.48</td></tr><tr><th scope="row">9.5</th><td>199.92</td><td>69.29</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>2,182.86</td></tr><tr><th scope="row">终值现值</th><td>756.53</td></tr><tr><th scope="row">现金流合计现值</th><td>1,585</td></tr><tr><th scope="row">终值现值占比</th><td>47.73%</td></tr><tr><th scope="row">现金及现金等价物 7,404 + 短期投资 8,372（2026-09-26）（2026Q3 资产负债表）</th><td>157.76</td></tr><tr><th scope="row">长期借款净额 7,079（2026-09-26）（2026Q3 资产负债表）</th><td>-70.79</td></tr><tr><th scope="row">长期经营租赁负债 1,837（2026-09-26）（2026Q3 资产负债表）</th><td>-18.37</td></tr><tr><th scope="row">普通股权益价值</th><td>1,653.6</td></tr><tr><th scope="row">权益价值较总市值</th><td>-79.17%</td></tr></tbody></table></div></details><details><summary>基准情景逐期折现和权益桥接</summary><p>永续增速 3%，首期现金流 335.13 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">0.5</th><td>113.83</td><td>108.14</td></tr><tr><th scope="row">1.5</th><td>192.72</td><td>165.24</td></tr><tr><th scope="row">2.5</th><td>242.38</td><td>187.56</td></tr><tr><th scope="row">3.5</th><td>272.96</td><td>190.64</td></tr><tr><th scope="row">4.5</th><td>291.9</td><td>183.99</td></tr><tr><th scope="row">5.5</th><td>305.93</td><td>174.04</td></tr><tr><th scope="row">6.5</th><td>316.05</td><td>162.27</td></tr><tr><th scope="row">7.5</th><td>330.9</td><td>153.34</td></tr><tr><th scope="row">8.5</th><td>343.8</td><td>143.79</td></tr><tr><th scope="row">9.5</th><td>347.69</td><td>131.24</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>4,296.55</td></tr><tr><th scope="row">终值现值</th><td>1,621.78</td></tr><tr><th scope="row">现金流合计现值</th><td>3,222.03</td></tr><tr><th scope="row">终值现值占比</th><td>50.33%</td></tr><tr><th scope="row">现金及现金等价物 7,404 + 短期投资 8,372（2026-09-26）（2026Q3 资产负债表）</th><td>157.76</td></tr><tr><th scope="row">长期借款净额 7,079（2026-09-26）（2026Q3 资产负债表）</th><td>-70.79</td></tr><tr><th scope="row">长期经营租赁负债 1,837（2026-09-26）（2026Q3 资产负债表）</th><td>-18.37</td></tr><tr><th scope="row">普通股权益价值</th><td>3,290.63</td></tr><tr><th scope="row">权益价值较总市值</th><td>-58.56%</td></tr></tbody></table></div></details><details><summary>乐观情景逐期折现和权益桥接</summary><p>永续增速 3.5%，首期现金流 509 亿美元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿美元）</th><th scope="col">现金流现值（亿美元）</th></tr></thead><tbody><tr><th scope="row">0.5</th><td>137.61</td><td>131.32</td></tr><tr><th scope="row">1.5</th><td>252.26</td><td>219.26</td></tr><tr><th scope="row">2.5</th><td>343.26</td><td>271.72</td></tr><tr><th scope="row">3.5</th><td>406.55</td><td>293.09</td></tr><tr><th scope="row">4.5</th><td>452.35</td><td>297.01</td></tr><tr><th scope="row">5.5</th><td>480.9</td><td>287.57</td></tr><tr><th scope="row">6.5</th><td>502.42</td><td>273.62</td></tr><tr><th scope="row">7.5</th><td>518.35</td><td>257.1</td></tr><tr><th scope="row">8.5</th><td>540.13</td><td>243.99</td></tr><tr><th scope="row">9.5</th><td>549.16</td><td>225.93</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>8,079.37</td></tr><tr><th scope="row">终值现值</th><td>3,323.95</td></tr><tr><th scope="row">现金流合计现值</th><td>5,824.56</td></tr><tr><th scope="row">终值现值占比</th><td>57.07%</td></tr><tr><th scope="row">现金及现金等价物 7,404 + 短期投资 8,372（2026-09-26）（2026Q3 资产负债表）</th><td>157.76</td></tr><tr><th scope="row">长期借款净额 7,079（2026-09-26）（2026Q3 资产负债表）</th><td>-70.79</td></tr><tr><th scope="row">长期经营租赁负债 1,837（2026-09-26）（2026Q3 资产负债表）</th><td>-18.37</td></tr><tr><th scope="row">普通股权益价值</th><td>5,893.16</td></tr><tr><th scope="row">权益价值较总市值</th><td>-25.78%</td></tr></tbody></table></div></details>
+<p><strong>模型假设</strong>（基准情景，百万美元）：2027 年收入 88,000（+69%）、2028 年 110,000（+25%），此后逐年降至 2036 年 186,000（2027–2036 年复合增速 13.6%）；GAAP 营业利润率 2027 年 23%、2029 年见顶 26.5%、2036 年回落至 24.5%；税率 16%、折旧摊销 3.0% 收入、资本开支 4.5% 收入、增量营运资本 12% 增量收入；永续期 ROIC 20%、永续增速 3.0%；WACC 10.8%（美国 10 年期国债 5.04% 为无风险下限，股权风险溢价 4.5%，贝塔 1.35）。权益桥接：现金及短投 +157.76 亿、长期借款 −70.79 亿、经营租赁负债 −18.37 亿。</p>
+<p>三情景权益价值：悲观 1,654 亿（每股 99.8 美元）、基准 3,291 亿（198.6 美元）、乐观 5,893 亿（355.7 美元）；概率加权 3,533 亿（213.2 美元）。三者全部低于 7,940 亿美元的现价，基准低 58.6%，乐观仍低 25.8%。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现率＼永续增速</th><th scope="col">2%</th><th scope="col">2.5%</th><th scope="col">3%</th><th scope="col">3.5%</th><th scope="col">4%</th></tr></thead><tbody><tr><th scope="row">折现率 8.3%</th><td>4,357.05</td><td>4,572.06</td><td>4,827.63</td><td>5,136.44</td><td>5,517.07</td></tr><tr><th scope="row">折现率 9.8%</th><td>3,510.23</td><td>3,631.3</td><td>3,770.18</td><td>3,931.1</td><td>4,119.76</td></tr><tr><th scope="row">折现率 10.8%</th><td>3,106.34</td><td>3,192.93</td><td>3,290.63</td><td>3,401.71</td><td>3,529.13</td></tr><tr><th scope="row">折现率 12.3%</th><td>2,647.95</td><td>2,703.09</td><td>2,764.17</td><td>2,832.19</td><td>2,908.4</td></tr><tr><th scope="row">折现率 13.8%</th><td>2,306.55</td><td>2,343.35</td><td>2,383.56</td><td>2,427.68</td><td>2,476.29</td></tr></tbody></table></div><p class="chart-source">单位：亿美元；由 valuation 同一组现金流、终值参数和权益调整重算。</p>
+<p>反向 DCF：在折现率 10.8%、永续增速 3% 下，目标权益价值 7,940.15 亿美元 对应终值后首期自由现金流约 <strong>1,295.93</strong> 亿美元。该值由当前市值、显性期现金流和权益桥接反推，不应手工复制百万美元原数。</p>
+<p>把反向结果翻译成经营语言：要撑住现价，在基准收入路径下 GAAP 营业利润率须达到 58%（接近英伟达 FY2026 的 60.4%），或者收入规模放大到基准的约 3.9 倍（2036 年约 7,200 亿美元，是英伟达 FY2026 收入的 3.3 倍）。两者都不属于「难以实现」，而属于「需要行业格局彻底改写」。</p>
+<p><mark class="key">估值结论：即便按最乐观情景，现价也已经把 2036 年的好消息全部贴现完毕；安全边际为负，价格不构成买入理由。</mark></p>
+<p><strong>价格条件</strong>：基准内在价值 3,291 亿美元 → 要求 30% 安全边际对应总市值 ≤ 2,304 亿美元（约合每股 139 美元），现价 7,940 亿美元需回撤 71%。这不是目标价，是一个「如果跌到这里才值得开始谈」的门槛。</p>
+<p><strong>压力测试</strong>：若折现率降到 8.3%（相当于无风险利率回到 3% 附近），基准权益价值升至 4,828 亿美元，仍比现价低 39%。折现率不是结论的分水岭。</p>
+<h2 id="section-8">七、巴菲特标准体检</h2>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>闸门</th>
+<th>结果</th>
+<th>关键证据</th>
+<th>缺口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 能力圈（自检）</td>
+<td>可理解性：中等难度（6/10）</td>
+<td>一句话生意清楚；但技术路线（GPU 代际、封装、互联标准）与客户集中度变化快，关键变量只能跟踪不能预判；有 5 个以上完整财年记录</td>
+<td>是否在你的能力圈内，请自行判断</td>
+</tr>
+<tr>
+<td>2 生意质量</td>
+<td>护城河：比较窄；<strong>否决</strong></td>
+<td>五年 ROIC 四年低于 10.8% 的资本成本；五年增量 ROIC 2.3%；2026 年前三季 ROIC 回升至 11.8%，但只一年</td>
+<td>修复路径尚未被两个完整年度验证</td>
+</tr>
+<tr>
+<td>3 管理层治理</td>
+<td>通过</td>
+<td>无控股股东、无诚信瑕疵、无关联交易；留存一美元测试：五年 Δ市值 ÷ 累计留存收益远大于 1（主要来自估值抬升）；但 2026 年内部人净卖出 4.07 亿美元</td>
+<td>回购执行率低、World Labs 82 亿美元全股票收购定价激进</td>
+</tr>
+<tr>
+<td>4 价格</td>
+<td>不通过</td>
+<td>安全边际 −59%（基准 3,291 亿 vs 市值 7,940 亿）</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>五维评分：48/100（可理解性 6/10 · 生意质量 12/25 · 资本回报 11/20 · 管理层 16/20 · 价格 3/25）</strong></p>
+<p><strong>owner earnings 拆解</strong>（百万美元）：净利润 9,560 + 折旧摊销 3,060 − 维持性资本开支 1,400 − 营运资金增加 1,200 = 10,020。</p>
+<p><strong>owner earnings DCF</strong>：前五年增速 12%（低于 FCFF 基准的收入增速，因为所有者盈余不含利润率扩张）、后五年 6%、永续 3%、折现率 10.5%（美债 5.04% + 5.5 个百分点风险溢价，偏高以反映单一客户风险）、净现金 +68.60 亿 → 权益价值约 2,372 亿美元，合每股 143 美元。这个数比 FCFF 基准（3,291 亿）低 28%，差异来源是 FCFF 模型内含营业利润率从 17.9% 升到 26.5% 的经营杠杆，而所有者盈余只按 2026 年的现金创造能力线性外推。两者不是矛盾，是同一件事的上下界：不靠利润率扩张值 2,372 亿，靠利润率扩张值 3,291 亿，现价都在其上方一倍以上。</p>
+<p><strong>反向 DCF</strong>：现价隐含的终值自由现金流约为基准假设的近 4 倍，要求 2036 年营业利润率 58%，或收入规模放大到基准的约 3.9 倍。历史上没有半导体公司在 3,000 亿美元收入体量上做到过 58% 的 GAAP 营业利润率。</p>
+<p><strong>安全边际与价格条件</strong>：基准内在价值 3,291 亿美元，要求 30% 安全边际 → 总市值 ≤ 2,304 亿美元，现价 7,940 亿美元，回撤 71% 才进入可讨论区间。</p>
+<p><strong>结论</strong>：好生意的一半（收入质量高、现金流真、护城河在变宽），坏生意的一半（资本回报被 480 亿美元并购价压住），加上一个不允许犯错的价格。<strong>能力圈自检只给可理解性分级，是否在你的能力圈内由你判断。</strong></p>
+<h3>7.1 巴菲特十二条准则速览</h3>
+<details class="report-fold"><summary>巴菲特十二条准则逐条核对</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>准则</th>
+<th>判断</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>生意是否简单可理解</td>
+<td>中等</td>
+<td>设计 + 代工 + 销售，链条清楚；技术代际判断难</td>
+</tr>
+<tr>
+<td>2</td>
+<td>是否有长期经营历史</td>
+<td>是</td>
+<td>1972 年上市，五个完整财年可核</td>
+</tr>
+<tr>
+<td>3</td>
+<td>护城河</td>
+<td>比较窄</td>
+<td>技术资质 + 客户双源需求，无转换成本</td>
+</tr>
+<tr>
+<td>4</td>
+<td>定价权</td>
+<td>弱</td>
+<td>提价 10% 会丢份额</td>
+</tr>
+<tr>
+<td>5</td>
+<td>ROIC 高于资本成本</td>
+<td>否（2026 年刚越过）</td>
+<td>五年 82.0/5.1/2.0/3.2/8.0% vs 10.8%</td>
+</tr>
+<tr>
+<td>6</td>
+<td>增量资本回报</td>
+<td>否</td>
+<td>ΔNOPAT 12.12 亿 ÷ ΔIC 517.79 亿 = 2.3%</td>
+</tr>
+<tr>
+<td>7</td>
+<td>利润是否真实</td>
+<td>是</td>
+<td>五年累计 CFO/净利 1.72；应收存货与收入同步</td>
+</tr>
+<tr>
+<td>8</td>
+<td>管理层是否诚信</td>
+<td>是</td>
+<td>无重述、无处罚、无关联交易</td>
+</tr>
+<tr>
+<td>9</td>
+<td>资本配置</td>
+<td>一般</td>
+<td>回购执行低、并购定价激进、发债与现金并存</td>
+</tr>
+<tr>
+<td>10</td>
+<td>股东利益一致性</td>
+<td>较好</td>
+<td>一股一票、激励以业绩股为主</td>
+</tr>
+<tr>
+<td>11</td>
+<td>安全边际</td>
+<td>否</td>
+<td>−59%，三情景全部低于现价</td>
+</tr>
+<tr>
+<td>12</td>
+<td>价格是否留有余地</td>
+<td>否</td>
+<td>最乐观情景仍低于现价 26%</td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<h2 id="section-9">八、思维模型审查</h2>
+<p><strong>思维模型审查结论：</strong> 不改变投资结论。最脆弱假设：「第二供应商的份额能长期维持且不被价格战侵蚀」——这一条同时支撑收入路径与毛利率假设，一旦破裂，估值与结论同向恶化。</p>
+<h3>8.1 基本面审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>095 竞争优势与护城河</td>
+<td>Material</td>
+<td>超额利润来自技术资质与客户议价需求，不来自转换成本；ROIC 五年四度低于资本成本 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROIC" title="查看证据：F:F-FY2025-ROIC">F</a></sup></td>
+<td>支持「比较窄」定档</td>
+<td>连续两年 ROIC &gt;21% 且提价不丢份额</td>
+</tr>
+<tr>
+<td>050 定价权、消费者剩余与价值捕获</td>
+<td>Material</td>
+<td>客户创造的 AI 算力价值中，AMD 只能留下硬件毛利，生态溢价归英伟达；毛利率提升靠结构而非提价</td>
+<td>压低长期利润率上限至 26.5%</td>
+<td>同款产品连续两年提价且份额不降</td>
+</tr>
+<tr>
+<td>044 激励相容与委托代理</td>
+<td>Material</td>
+<td>3.2 亿股权证换取采购承诺，管理层以股东稀释换取收入确定性；CEO 2026 年减持 68 万股 <sup class="ev-mark"><a class="ev" href="#ev-F-F-WARRANT-SHARES" title="查看证据：F:F-WARRANT-SHARES">F</a></sup></td>
+<td>支持对 non-GAAP 利润打折</td>
+<td>权证归属条件被下调或提前归属</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.2 行业审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>063 生态位与竞争排斥</td>
+<td>Material</td>
+<td>AMD 占据「第二供应商」生态位，与英伟达重叠度高但差异化足够（开放互联、性价比）；自研 ASIC 从下方挤压，数据中心收入 210.39 亿美元 <sup class="ev-mark"><a class="ev" href="#ev-F-F-9M2026-SEG-DATA_CENTER" title="查看证据：F:F-9M2026-SEG-DATA_CENTER">F</a></sup> 全部来自这一生态位</td>
+<td>支持份额上限 20%–25% 的假设</td>
+<td>超大规模厂商自研 ASIC 占比超过 40%</td>
+</tr>
+<tr>
+<td>091 资本周期</td>
+<td>Secondary</td>
+<td>客户资本开支处于上行后段，HBM 与封装扩产将在 2027–2028 年释放，供给宽松后价格先松；AMD 毛利率 53.5% <sup class="ev-mark"><a class="ev" href="#ev-F-F-9M2026-GROSS_PROFIT" title="查看证据：F:F-9M2026-GROSS_PROFIT">F</a></sup> 已是历史高位</td>
+<td>支持 2028 年后增速回落</td>
+<td>云厂商资本开支指引连续两季上调超 20%</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.3 未来审查</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>031 基础概率与基准率</td>
+<td>Material</td>
+<td>半导体公司市值超过 5,000 亿美元后十年年化回报的中位数远低于市场平均；AMD 现价对应总市值 7,940 亿美元、PB 11.6 倍 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-WIND-PRICE" title="查看证据：S:SRC-WIND-PRICE">S</a></sup>，高估值是负向基准率</td>
+<td>支持「价格已透支」</td>
+<td>出现连续三年收入增速 &gt;50% 且毛利率上升的样本</td>
+</tr>
+<tr>
+<td>035 均值回归</td>
+<td>Secondary</td>
+<td>英伟达 60.4% 的营业利润率是行业极值 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-NVDA-10K" title="查看证据：S:SRC-NVDA-10K">S</a></sup>，任何竞争加剧都会向 30%–40% 回归，AMD 26.5% 的上限受同一引力</td>
+<td>支持利润率假设不再上调</td>
+<td>行业毛利率连续三年扩张</td>
+</tr>
+<tr>
+<td>097 情景规划与压力测试</td>
+<td>Secondary</td>
+<td>折现率降到 8.3%、永续增速 3% 时基准价值 4,828 亿，仍低于现价 39%（敏感性表 8.3% 一行）；三情景价值 <sup class="ev-mark"><a class="ev" href="#ev-S-SRC-WIND-PRICE" title="查看证据：S:SRC-WIND-PRICE">S</a></sup> 对参数不敏感</td>
+<td>强化「价格不构成买入理由」</td>
+<td>任一情景价值超过现价</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.4 关键未知与偏差自检</h3>
+<p><strong>关键未知</strong>：（1）OpenAI 6GW 协议的分年落地节奏与单价，10-Q 未披露；（2）Meta 权证对应的采购承诺金额，未披露；（3）MI450 相对英伟达下一代产品的实测性能差距，无公开可比数据；（4）对华许可销售的 15% 上缴是否立法。</p>
+<p><strong>偏差自检</strong>：本报告最可能犯的偏差是<strong>锚定历史资本回报</strong>——用 2022 年 Xilinx 的对价去否定 2026 年之后的生意，而事实上 ROIC 已在 2026 年越过资本成本；第二个偏差是<strong>折现率选择偏差</strong>，5.04% 的美债收益率处于历史高位，若利率回落到 3% 附近，估值中枢会上移约 47%。这两个偏差都指向同一个方向：本报告的结论可能过于悲观，但即便两者同时修正，现价仍无安全边际。</p>
+<h2 id="section-10">九、核心赌注、反方与跟踪</h2>
+<p><strong>核心赌注一句话：</strong> <mark class="key">这笔投资的成败不取决于 AMD 能不能做出好芯片，而取决于市场愿不愿意继续为「第二供应商」支付超过英伟达的估值溢价。</mark></p>
+<p><strong>空头会怎么说</strong>：</p>
+<ol>
+<li><strong>份额天花板</strong>：第二供应商的经济学决定了份额上限。客户给 AMD 的订单刚好够让英伟达降价，不会更多。20% 的份额对应 2028 年数据中心收入约 900 亿美元，而现价隐含的是 1,300 亿以上。</li>
+<li><strong>利润率不可持续</strong>：55% 的 non-GAAP 毛利率建立在 HBM 供给紧张、英伟达不降价的前提上。一旦 HBM 产能释放，价格战会先打毛利率。</li>
+<li><strong>股权换收入</strong>：3.2 亿股（19.5%）的权证、82 亿美元买 World Labs、29 亿美元买 Taalas——管理层正在用股东的钱买增长叙事，这与 2022 年 480 亿美元买 Xilinx 是同一套剧本。</li>
+</ol>
+<p><strong>证伪日历</strong>（若下列任一发生，本报告的「不考虑」结论需要重审）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>时点</th>
+<th>观察项</th>
+<th>触发重审的条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2027-02（Q4 FY2026 财报）</td>
+<td>数据中心单季收入、non-GAAP 毛利率</td>
+<td>数据中心 &gt;100 亿且毛利率 &gt;57%</td>
+</tr>
+<tr>
+<td>2027-04（Q1 FY2027）</td>
+<td>MI450 出货与客户结构</td>
+<td>出现第二个 GW 级客户且披露采购额</td>
+</tr>
+<tr>
+<td>2027-07（Q2 FY2027）</td>
+<td>存货周转天数、应收增速</td>
+<td>周转天数回落至 150 天以下且收入增速 &gt;60%</td>
+</tr>
+<tr>
+<td>持续</td>
+<td>对华许可政策、15% 上缴立法进展</td>
+<td>政策放松且中国区收入占比回升至 30%</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>红线</strong>（触发即下调护城河档位至「没有」）：GAAP 毛利率跌破 45%；数据中心份额连续两季下滑；商誉减值超过 50 亿美元。</p>
+<h3>9.1 理解检验：五个关键问题</h3>
+<details class="report-fold"><summary>理解检验五问</summary>
+<ol>
+<li>AMD 的收入增长里，有多少来自份额提升、多少来自行业规模扩张？——本报告判断 2026–2027 年主要是份额（从接近零到 10% 左右），2028 年后取决于行业规模。</li>
+<li>如果英伟达降价 20%，AMD 的毛利率会掉到多少？——按成本结构推算约 45%–48%，届时基准情景的 26.5% 营业利润率不成立。</li>
+<li>3.2 亿股认股权证全部归属后，每股价值被摊薄多少？——按 16.40 亿股增至 19.60 亿股计，摊薄约 16%，本报告每股价值未做该调整，属偏乐观处理。</li>
+<li>为什么给 30% 安全边际而不是 20%？——单一客户依赖 + 表外担保 77 亿 + 政策变量，三者叠加需要更厚的缓冲。</li>
+<li>这笔生意十年后还在吗？——服务器 CPU 会在；AI 加速器会不会回到「通用 GPU + 自研 ASIC」两极、把第二供应商挤掉，是本报告无法回答的问题。</li>
+</ol>
+</details>
+<h2 id="section-11">来源附录</h2>
+<p><strong>一手披露</strong>：AMD FY2025 Form 10-K（2026-02-04 提交）<a class="ev" href="#ev-S-SRC-SEC-10K-FY2025" title="查看证据：S:SRC-SEC-10K-FY2025">S:SRC-SEC-10K-FY2025</a>；FY2024 10-K <a class="ev" href="#ev-S-SRC-SEC-10K-FY2024" title="查看证据：S:SRC-SEC-10K-FY2024">S:SRC-SEC-10K-FY2024</a>；FY2023 10-K <a class="ev" href="#ev-S-SRC-SEC-10K-FY2023" title="查看证据：S:SRC-SEC-10K-FY2023">S:SRC-SEC-10K-FY2023</a>；FY2022 10-K <a class="ev" href="#ev-S-SRC-SEC-10K-FY2022" title="查看证据：S:SRC-SEC-10K-FY2022">S:SRC-SEC-10K-FY2022</a>；FY2021 10-K <a class="ev" href="#ev-S-SRC-SEC-10K-FY2021" title="查看证据：S:SRC-SEC-10K-FY2021">S:SRC-SEC-10K-FY2021</a>；2026Q3 Form 10-Q（期末 2026-09-26）<a class="ev" href="#ev-S-SRC-SEC-10Q-2026Q3" title="查看证据：S:SRC-SEC-10Q-2026Q3">S:SRC-SEC-10Q-2026Q3</a>；2025Q3 Form 10-Q <a class="ev" href="#ev-S-SRC-SEC-10Q-2025Q3" title="查看证据：S:SRC-SEC-10Q-2025Q3">S:SRC-SEC-10Q-2025Q3</a>；2026-11-03 业绩 8-K 及附件 <a class="ev" href="#ev-S-SRC-SEC-8K-Q3FY26" title="查看证据：S:SRC-SEC-8K-Q3FY26">S:SRC-SEC-8K-Q3FY26</a>；2026 年 DEF 14A <a class="ev" href="#ev-S-SRC-SEC-DEF14A-2026" title="查看证据：S:SRC-SEC-DEF14A-2026">S:SRC-SEC-DEF14A-2026</a>；2021-12 至 2026-12 的 Form 4 共 344 份 <a class="ev" href="#ev-S-SRC-SEC-FORM4" title="查看证据：S:SRC-SEC-FORM4">S:SRC-SEC-FORM4</a>。</p>
+<p><strong>同业对照</strong>：英伟达 FY2026 Form 10-K（2026-01-25 期末）<a class="ev" href="#ev-S-SRC-NVDA-10K" title="查看证据：S:SRC-NVDA-10K">S:SRC-NVDA-10K</a>；英特尔 FY2025 Form 10-K <a class="ev" href="#ev-S-SRC-INTC-10K" title="查看证据：S:SRC-INTC-10K">S:SRC-INTC-10K</a>。</p>
+<p><strong>行情与利率</strong>：Wind 行情快照（2026-12-28 收盘 484.13 美元）<a class="ev" href="#ev-S-SRC-WIND-PRICE" title="查看证据：S:SRC-WIND-PRICE">S:SRC-WIND-PRICE</a>；腾讯行情 usAMD（2026-12-29 盘中 477.23 美元）<a class="ev" href="#ev-S-SRC-QT-GTIMG" title="查看证据：S:SRC-QT-GTIMG">S:SRC-QT-GTIMG</a>；美国 10 年期国债收益率 5.04%（2026-12-28，美国财政部日度收益率曲线）<a class="ev" href="#ev-S-SRC-TREASURY" title="查看证据：S:SRC-TREASURY">S:SRC-TREASURY</a>。</p>
+<p><strong>财务数据来源</strong>：Wind 公司财务分析（FY2021–FY2025、9M FY2026）<a class="ev" href="#ev-S-SRC-WIND-FIN" title="查看证据：S:SRC-WIND-FIN">S:SRC-WIND-FIN</a>，与 10-K／10-Q 原文交叉核对，FY2025 资本开支采用 10-K 的 9.74 亿美元（Wind 为 10.12 亿，差异 0.38 亿不影响结论）。</p>
+<p><strong>卖方预测</strong>（用于对照，不作为事实）：开源证券 2026-12-29 买入，FY2027／FY2028 收入 1,032.68／1,531.92 亿美元 [FC-01][FC-02]；国海证券 2026-11-15 买入，986.00／1,412.00 亿 [FC-03][FC-04]；华兴证券 2026-11-13 买入，806.95／1,110.90 亿，目标价 631 美元 [FC-05][FC-06]；交银国际 2026-11-10 买入，942.22／1,339.29 亿，目标价 580 美元 [FC-07][FC-08]；Wind 一致预期（56 家）FY2026／FY2027／FY2028 收入 521.45／952.30／1,346.45 亿美元 [FC-W01][FC-W02][FC-W03]，净利润 99.83／248.73／394.25 亿美元 [FC-W04][FC-W05][FC-W06]。</p>
+<p><strong>口径说明</strong>：全文美元计价，未做人民币换算；FY2026 为 2026-09-26 结束的前三季加速第四季指引；每股价值按 16.57 亿稀释股计算，总市值按 16.40 亿股 × 484.13 美元计算；所有者盈余为分析估算，已在正文标注构成。</p>
+<details class="evidence-index" id="evidence-index"><summary>证据索引：313 条记录（点击展开）</summary><p class="evidence-hint">正文中的方括号标签是小号链接，点击后跳到这里的对应记录；事实、产品与关系记录都标注了来源编号，来源编号可继续点击查看原始出处。</p><h4>事实记录（F）</h4><ul class="evidence-list"><li id="ev-F-F-FY2021-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-FY2021-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（FY2021）2,706 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-ADJUSTED"><span class="evidence-id">F:F-FY2021-ADJUSTED</span><span>扣非净利润（美股不适用）（FY2021）无有效数值</span></li><li id="ev-F-F-FY2021-ADJ_YOY"><span class="evidence-id">F:F-FY2021-ADJ_YOY</span><span>扣非净利润同比（FY2021）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2021-BUYBACK"><span class="evidence-id">F:F-FY2021-BUYBACK</span><span>回购普通股支出（FY2021）1,762 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-CAPEX"><span class="evidence-id">F:F-FY2021-CAPEX</span><span>购置固定资产支出（资本开支）（FY2021）301 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-CASH"><span class="evidence-id">F:F-FY2021-CASH</span><span>现金及现金等价物（FY2021）2,535 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-CFF"><span class="evidence-id">F:F-FY2021-CFF</span><span>筹资活动现金流量净额（FY2021）-1,895 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-CFI"><span class="evidence-id">F:F-FY2021-CFI</span><span>投资活动现金流量净额（FY2021）-686 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-CFO"><span class="evidence-id">F:F-FY2021-CFO</span><span>经营活动现金流量净额（FY2021）3,521 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2021-DEBT_TO_ASSETS</span><span>资产负债率（FY2021）39.63% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-EPS_DILUTED"><span class="evidence-id">F:F-FY2021-EPS_DILUTED</span><span>稀释每股收益（FY2021）2.57 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-EQUITY_TOTAL"><span class="evidence-id">F:F-FY2021-EQUITY_TOTAL</span><span>股东权益合计（FY2021）7,497 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-GOODWILL"><span class="evidence-id">F:F-FY2021-GOODWILL</span><span>商誉（FY2021）289 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-GROSS_MARGIN"><span class="evidence-id">F:F-FY2021-GROSS_MARGIN</span><span>毛利率（FY2021）48.25% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-GROSS_PROFIT"><span class="evidence-id">F:F-FY2021-GROSS_PROFIT</span><span>毛利润（FY2021）7,929 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-IC"><span class="evidence-id">F:F-FY2021-IC</span><span>投入资本（权益+有息负债−现金及短期投资）（FY2021）3,890 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-INCOME_TAX"><span class="evidence-id">F:F-FY2021-INCOME_TAX</span><span>所得税费用（FY2021）513 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-INTANGIBLES"><span class="evidence-id">F:F-FY2021-INTANGIBLES</span><span>无形资产净额（FY2021）0 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-FY2021-INTEREST_BEARING_DEBT</span><span>有息负债（FY2021）1 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-INTEREST_EXPENSE"><span class="evidence-id">F:F-FY2021-INTEREST_EXPENSE</span><span>利息费用（FY2021）34 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-INVENTORY"><span class="evidence-id">F:F-FY2021-INVENTORY</span><span>存货净额（FY2021）1,955 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-NET_MARGIN"><span class="evidence-id">F:F-FY2021-NET_MARGIN</span><span>净利率（FY2021）19.24% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-NET_PROFIT_PARENT"><span class="evidence-id">F:F-FY2021-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（FY2021）3,162 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-NOPAT"><span class="evidence-id">F:F-FY2021-NOPAT</span><span>税后经营利润（NOPAT）（FY2021）3,191.3 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2021-OPERATING_COST"><span class="evidence-id">F:F-FY2021-OPERATING_COST</span><span>营业成本（FY2021）8,505 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-OPERATING_INCOME"><span class="evidence-id">F:F-FY2021-OPERATING_INCOME</span><span>营业利润（FY2021）3,648 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-PRETAX_PROFIT"><span class="evidence-id">F:F-FY2021-PRETAX_PROFIT</span><span>税前利润（FY2021）3,675 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-RD_EXPENSE"><span class="evidence-id">F:F-FY2021-RD_EXPENSE</span><span>研发费用（FY2021）2,845 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-REVENUE"><span class="evidence-id">F:F-FY2021-REVENUE</span><span>营业收入（FY2021）16,434 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-ROE"><span class="evidence-id">F:F-FY2021-ROE</span><span>净资产收益率（ROE）（FY2021）47.43% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-ROIC"><span class="evidence-id">F:F-FY2021-ROIC</span><span>投入资本回报率（ROIC）（FY2021）82.04% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2021-SBC"><span class="evidence-id">F:F-FY2021-SBC</span><span>股份支付费用（FY2021）379 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-SGA"><span class="evidence-id">F:F-FY2021-SGA</span><span>销售、一般及管理费用（FY2021）1,448 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-FY2021-SHORT_TERM_INVESTMENTS</span><span>短期投资（FY2021）1,073 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-TOTAL_ASSETS"><span class="evidence-id">F:F-FY2021-TOTAL_ASSETS</span><span>总资产（FY2021）12,419 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2021-TOTAL_LIABILITIES"><span class="evidence-id">F:F-FY2021-TOTAL_LIABILITIES</span><span>总负债（FY2021）4,922 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2021">SRC-SEC-10K-FY2021</a></span></li><li id="ev-F-F-FY2022-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-FY2022-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（FY2022）4,126 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-ADJUSTED"><span class="evidence-id">F:F-FY2022-ADJUSTED</span><span>扣非净利润（美股不适用）（FY2022）无有效数值</span></li><li id="ev-F-F-FY2022-ADJ_YOY"><span class="evidence-id">F:F-FY2022-ADJ_YOY</span><span>扣非净利润同比（FY2022）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2022-BUYBACK"><span class="evidence-id">F:F-FY2022-BUYBACK</span><span>回购普通股支出（FY2022）3,702 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-CAPEX"><span class="evidence-id">F:F-FY2022-CAPEX</span><span>购置固定资产支出（资本开支）（FY2022）450 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-CASH"><span class="evidence-id">F:F-FY2022-CASH</span><span>现金及现金等价物（FY2022）4,835 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-CFF"><span class="evidence-id">F:F-FY2022-CFF</span><span>筹资活动现金流量净额（FY2022）-3,264 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-CFI"><span class="evidence-id">F:F-FY2022-CFI</span><span>投资活动现金流量净额（FY2022）1,999 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-CFO"><span class="evidence-id">F:F-FY2022-CFO</span><span>经营活动现金流量净额（FY2022）3,565 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2022-DEBT_TO_ASSETS</span><span>资产负债率（FY2022）18.98% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-EPS_DILUTED"><span class="evidence-id">F:F-FY2022-EPS_DILUTED</span><span>稀释每股收益（FY2022）0.84 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-EQUITY_TOTAL"><span class="evidence-id">F:F-FY2022-EQUITY_TOTAL</span><span>股东权益合计（FY2022）54,750 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-GOODWILL"><span class="evidence-id">F:F-FY2022-GOODWILL</span><span>商誉（FY2022）24,177 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-GROSS_MARGIN"><span class="evidence-id">F:F-FY2022-GROSS_MARGIN</span><span>毛利率（FY2022）44.93% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-GROSS_PROFIT"><span class="evidence-id">F:F-FY2022-GROSS_PROFIT</span><span>毛利润（FY2022）10,603 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-IC"><span class="evidence-id">F:F-FY2022-IC</span><span>投入资本（权益+有息负债−现金及短期投资）（FY2022）51,362 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-INCOME_TAX"><span class="evidence-id">F:F-FY2022-INCOME_TAX</span><span>所得税费用（FY2022）-122 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-INTANGIBLES"><span class="evidence-id">F:F-FY2022-INTANGIBLES</span><span>无形资产净额（FY2022）24,118 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-FY2022-INTEREST_BEARING_DEBT</span><span>有息负债（FY2022）2,467 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-INTEREST_EXPENSE"><span class="evidence-id">F:F-FY2022-INTEREST_EXPENSE</span><span>利息费用（FY2022）88 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-INVENTORY"><span class="evidence-id">F:F-FY2022-INVENTORY</span><span>存货净额（FY2022）3,771 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-NET_MARGIN"><span class="evidence-id">F:F-FY2022-NET_MARGIN</span><span>净利率（FY2022）5.59% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-NET_PROFIT_PARENT"><span class="evidence-id">F:F-FY2022-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（FY2022）1,320 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-NOPAT"><span class="evidence-id">F:F-FY2022-NOPAT</span><span>税后经营利润（NOPAT）（FY2022）1,417 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2022-OPERATING_COST"><span class="evidence-id">F:F-FY2022-OPERATING_COST</span><span>营业成本（FY2022）12,998 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-OPERATING_INCOME"><span class="evidence-id">F:F-FY2022-OPERATING_INCOME</span><span>营业利润（FY2022）1,264 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-PRETAX_PROFIT"><span class="evidence-id">F:F-FY2022-PRETAX_PROFIT</span><span>税前利润（FY2022）1,198 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-RD_EXPENSE"><span class="evidence-id">F:F-FY2022-RD_EXPENSE</span><span>研发费用（FY2022）5,005 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-REVENUE"><span class="evidence-id">F:F-FY2022-REVENUE</span><span>营业收入（FY2022）23,601 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-REVENUE_YOY"><span class="evidence-id">F:F-FY2022-REVENUE_YOY</span><span>营收同比（FY2022）43.61% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2022-ROE"><span class="evidence-id">F:F-FY2022-ROE</span><span>净资产收益率（ROE）（FY2022）4.24% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-ROIC"><span class="evidence-id">F:F-FY2022-ROIC</span><span>投入资本回报率（ROIC）（FY2022）5.13% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2022-SBC"><span class="evidence-id">F:F-FY2022-SBC</span><span>股份支付费用（FY2022）1,081 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-SGA"><span class="evidence-id">F:F-FY2022-SGA</span><span>销售、一般及管理费用（FY2022）2,336 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-FY2022-SHORT_TERM_INVESTMENTS</span><span>短期投资（FY2022）1,020 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-TOTAL_ASSETS"><span class="evidence-id">F:F-FY2022-TOTAL_ASSETS</span><span>总资产（FY2022）67,580 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2022-TOTAL_LIABILITIES"><span class="evidence-id">F:F-FY2022-TOTAL_LIABILITIES</span><span>总负债（FY2022）12,830 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2022">SRC-SEC-10K-FY2022</a></span></li><li id="ev-F-F-FY2023-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-FY2023-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（FY2023）4,323 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-ADJUSTED"><span class="evidence-id">F:F-FY2023-ADJUSTED</span><span>扣非净利润（美股不适用）（FY2023）无有效数值</span></li><li id="ev-F-F-FY2023-ADJ_YOY"><span class="evidence-id">F:F-FY2023-ADJ_YOY</span><span>扣非净利润同比（FY2023）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2023-BUYBACK"><span class="evidence-id">F:F-FY2023-BUYBACK</span><span>回购普通股支出（FY2023）985 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-CAPEX"><span class="evidence-id">F:F-FY2023-CAPEX</span><span>购置固定资产支出（资本开支）（FY2023）546 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-CASH"><span class="evidence-id">F:F-FY2023-CASH</span><span>现金及现金等价物（FY2023）3,933 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-CFF"><span class="evidence-id">F:F-FY2023-CFF</span><span>筹资活动现金流量净额（FY2023）-1,146 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-CFI"><span class="evidence-id">F:F-FY2023-CFI</span><span>投资活动现金流量净额（FY2023）-1,423 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-CFO"><span class="evidence-id">F:F-FY2023-CFO</span><span>经营活动现金流量净额（FY2023）1,667 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2023-DEBT_TO_ASSETS</span><span>资产负债率（FY2023）17.67% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-EPS_DILUTED"><span class="evidence-id">F:F-FY2023-EPS_DILUTED</span><span>稀释每股收益（FY2023）0.53 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-EQUITY_TOTAL"><span class="evidence-id">F:F-FY2023-EQUITY_TOTAL</span><span>股东权益合计（FY2023）55,892 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-GOODWILL"><span class="evidence-id">F:F-FY2023-GOODWILL</span><span>商誉（FY2023）24,262 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-GROSS_MARGIN"><span class="evidence-id">F:F-FY2023-GROSS_MARGIN</span><span>毛利率（FY2023）46.12% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-GROSS_PROFIT"><span class="evidence-id">F:F-FY2023-GROSS_PROFIT</span><span>毛利润（FY2023）10,460 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-IC"><span class="evidence-id">F:F-FY2023-IC</span><span>投入资本（权益+有息负债−现金及短期投资）（FY2023）52,587 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-INCOME_TAX"><span class="evidence-id">F:F-FY2023-INCOME_TAX</span><span>所得税费用（FY2023）-346 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-INTANGIBLES"><span class="evidence-id">F:F-FY2023-INTANGIBLES</span><span>无形资产净额（FY2023）21,363 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-FY2023-INTEREST_BEARING_DEBT</span><span>有息负债（FY2023）2,468 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-INTEREST_EXPENSE"><span class="evidence-id">F:F-FY2023-INTEREST_EXPENSE</span><span>利息费用（FY2023）106 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-INVENTORY"><span class="evidence-id">F:F-FY2023-INVENTORY</span><span>存货净额（FY2023）4,351 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-NET_MARGIN"><span class="evidence-id">F:F-FY2023-NET_MARGIN</span><span>净利率（FY2023）3.77% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-NET_PROFIT_PARENT"><span class="evidence-id">F:F-FY2023-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（FY2023）854 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-NOPAT"><span class="evidence-id">F:F-FY2023-NOPAT</span><span>税后经营利润（NOPAT）（FY2023）1,032.2 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2023-OPERATING_COST"><span class="evidence-id">F:F-FY2023-OPERATING_COST</span><span>营业成本（FY2023）12,220 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-OPERATING_INCOME"><span class="evidence-id">F:F-FY2023-OPERATING_INCOME</span><span>营业利润（FY2023）401 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-PRETAX_PROFIT"><span class="evidence-id">F:F-FY2023-PRETAX_PROFIT</span><span>税前利润（FY2023）508 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-RD_EXPENSE"><span class="evidence-id">F:F-FY2023-RD_EXPENSE</span><span>研发费用（FY2023）5,872 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-REVENUE"><span class="evidence-id">F:F-FY2023-REVENUE</span><span>营业收入（FY2023）22,680 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-REVENUE_YOY"><span class="evidence-id">F:F-FY2023-REVENUE_YOY</span><span>营收同比（FY2023）-3.9% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2023-ROE"><span class="evidence-id">F:F-FY2023-ROE</span><span>净资产收益率（ROE）（FY2023）1.54% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-ROIC"><span class="evidence-id">F:F-FY2023-ROIC</span><span>投入资本回报率（ROIC）（FY2023）1.99% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2023-SBC"><span class="evidence-id">F:F-FY2023-SBC</span><span>股份支付费用（FY2023）1,384 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-SGA"><span class="evidence-id">F:F-FY2023-SGA</span><span>销售、一般及管理费用（FY2023）2,318 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-FY2023-SHORT_TERM_INVESTMENTS</span><span>短期投资（FY2023）1,840 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-TOTAL_ASSETS"><span class="evidence-id">F:F-FY2023-TOTAL_ASSETS</span><span>总资产（FY2023）67,885 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2023-TOTAL_LIABILITIES"><span class="evidence-id">F:F-FY2023-TOTAL_LIABILITIES</span><span>总负债（FY2023）11,993 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2023">SRC-SEC-10K-FY2023</a></span></li><li id="ev-F-F-FY2024-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-FY2024-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（FY2024）6,192 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-ADJUSTED"><span class="evidence-id">F:F-FY2024-ADJUSTED</span><span>扣非净利润（美股不适用）（FY2024）无有效数值</span></li><li id="ev-F-F-FY2024-ADJ_YOY"><span class="evidence-id">F:F-FY2024-ADJ_YOY</span><span>扣非净利润同比（FY2024）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2024-BUYBACK"><span class="evidence-id">F:F-FY2024-BUYBACK</span><span>回购普通股支出（FY2024）862 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-CAPEX"><span class="evidence-id">F:F-FY2024-CAPEX</span><span>购置固定资产支出（资本开支）（FY2024）636 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-CASH"><span class="evidence-id">F:F-FY2024-CASH</span><span>现金及现金等价物（FY2024）3,787 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-CFF"><span class="evidence-id">F:F-FY2024-CFF</span><span>筹资活动现金流量净额（FY2024）-2,062 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-CFI"><span class="evidence-id">F:F-FY2024-CFI</span><span>投资活动现金流量净额（FY2024）-1,101 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-CFO"><span class="evidence-id">F:F-FY2024-CFO</span><span>经营活动现金流量净额（FY2024）3,041 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2024-DEBT_TO_ASSETS</span><span>资产负债率（FY2024）16.84% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-EPS_DILUTED"><span class="evidence-id">F:F-FY2024-EPS_DILUTED</span><span>稀释每股收益（FY2024）1 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-EQUITY_TOTAL"><span class="evidence-id">F:F-FY2024-EQUITY_TOTAL</span><span>股东权益合计（FY2024）57,568 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-GOODWILL"><span class="evidence-id">F:F-FY2024-GOODWILL</span><span>商誉（FY2024）24,839 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-GROSS_MARGIN"><span class="evidence-id">F:F-FY2024-GROSS_MARGIN</span><span>毛利率（FY2024）49.35% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-GROSS_PROFIT"><span class="evidence-id">F:F-FY2024-GROSS_PROFIT</span><span>毛利润（FY2024）12,725 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-IC"><span class="evidence-id">F:F-FY2024-IC</span><span>投入资本（权益+有息负债−现金及短期投资）（FY2024）54,157 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-INCOME_TAX"><span class="evidence-id">F:F-FY2024-INCOME_TAX</span><span>所得税费用（FY2024）381 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-INTANGIBLES"><span class="evidence-id">F:F-FY2024-INTANGIBLES</span><span>无形资产净额（FY2024）18,930 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-FY2024-INTEREST_BEARING_DEBT</span><span>有息负债（FY2024）1,721 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-INTEREST_EXPENSE"><span class="evidence-id">F:F-FY2024-INTEREST_EXPENSE</span><span>利息费用（FY2024）92 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-INVENTORY"><span class="evidence-id">F:F-FY2024-INVENTORY</span><span>存货净额（FY2024）5,734 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-NET_MARGIN"><span class="evidence-id">F:F-FY2024-NET_MARGIN</span><span>净利率（FY2024）6.36% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-NET_PROFIT_PARENT"><span class="evidence-id">F:F-FY2024-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（FY2024）1,641 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-NOPAT"><span class="evidence-id">F:F-FY2024-NOPAT</span><span>税后经营利润（NOPAT）（FY2024）1,715.7 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2024-OPERATING_COST"><span class="evidence-id">F:F-FY2024-OPERATING_COST</span><span>营业成本（FY2024）13,060 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-OPERATING_INCOME"><span class="evidence-id">F:F-FY2024-OPERATING_INCOME</span><span>营业利润（FY2024）1,900 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-PRETAX_PROFIT"><span class="evidence-id">F:F-FY2024-PRETAX_PROFIT</span><span>税前利润（FY2024）2,022 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-RD_EXPENSE"><span class="evidence-id">F:F-FY2024-RD_EXPENSE</span><span>研发费用（FY2024）6,456 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-REVENUE"><span class="evidence-id">F:F-FY2024-REVENUE</span><span>营业收入（FY2024）25,785 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-REVENUE_YOY"><span class="evidence-id">F:F-FY2024-REVENUE_YOY</span><span>营收同比（FY2024）13.69% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2024-ROE"><span class="evidence-id">F:F-FY2024-ROE</span><span>净资产收益率（ROE）（FY2024）2.89% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-ROIC"><span class="evidence-id">F:F-FY2024-ROIC</span><span>投入资本回报率（ROIC）（FY2024）3.21% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2024-SBC"><span class="evidence-id">F:F-FY2024-SBC</span><span>股份支付费用（FY2024）1,407 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-CG-OP"><span class="evidence-id">F:F-FY2024-SEG-CG-OP</span><span>客户端与游戏分部营业利润（FY2024）1,187 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-CLIENT"><span class="evidence-id">F:F-FY2024-SEG-CLIENT</span><span>client 分部营业收入（FY2024）7,054 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-DATA_CENTER"><span class="evidence-id">F:F-FY2024-SEG-DATA_CENTER</span><span>data_center 分部营业收入（FY2024）12,579 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-EMBEDDED"><span class="evidence-id">F:F-FY2024-SEG-EMBEDDED</span><span>embedded 分部营业收入（FY2024）3,557 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-EMBEDDED-OP"><span class="evidence-id">F:F-FY2024-SEG-EMBEDDED-OP</span><span>embedded 分部营业利润（FY2024）1,421 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SEG-GAMING"><span class="evidence-id">F:F-FY2024-SEG-GAMING</span><span>gaming 分部营业收入（FY2024）2,595 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SGA"><span class="evidence-id">F:F-FY2024-SGA</span><span>销售、一般及管理费用（FY2024）2,735 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-FY2024-SHORT_TERM_INVESTMENTS</span><span>短期投资（FY2024）1,345 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-TOTAL_ASSETS"><span class="evidence-id">F:F-FY2024-TOTAL_ASSETS</span><span>总资产（FY2024）69,226 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-FY2024-TOTAL_LIABILITIES"><span class="evidence-id">F:F-FY2024-TOTAL_LIABILITIES</span><span>总负债（FY2024）11,658 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2024">SRC-SEC-10K-FY2024</a></span></li><li id="ev-F-F-9M2025-NET"><span class="evidence-id">F:F-9M2025-NET</span><span>净利润（2025 年前三季）（9M2025）2,824 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2025Q3">SRC-SEC-10Q-2025Q3</a></span></li><li id="ev-F-F-9M2025-REVENUE"><span class="evidence-id">F:F-9M2025-REVENUE</span><span>营业收入（2025 年前三季）（9M2025）24,369 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2025Q3">SRC-SEC-10Q-2025Q3</a></span></li><li id="ev-F-F-CEO-PAY"><span class="evidence-id">F:F-CEO-PAY</span><span>CEO 2025 年总薪酬（FY2025）55,161,779 美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-DEF14A-2026">SRC-SEC-DEF14A-2026</a></span></li><li id="ev-F-F-CHINA-REV"><span class="evidence-id">F:F-CHINA-REV</span><span>对华（含香港）销售收入 FY2025（FY2025）7,751 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-EMPLOYEES"><span class="evidence-id">F:F-EMPLOYEES</span><span>员工人数（2025-12-27）（FY2025）31,000 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-FY2025-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（FY2025）6,315 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-ADJUSTED"><span class="evidence-id">F:F-FY2025-ADJUSTED</span><span>扣非净利润（美股不适用）（FY2025）无有效数值</span></li><li id="ev-F-F-FY2025-ADJ_YOY"><span class="evidence-id">F:F-FY2025-ADJ_YOY</span><span>扣非净利润同比（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2025-BUYBACK"><span class="evidence-id">F:F-FY2025-BUYBACK</span><span>回购普通股支出（FY2025）1,316 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-CAPEX"><span class="evidence-id">F:F-FY2025-CAPEX</span><span>购置固定资产支出（资本开支）（FY2025）974 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-CASH"><span class="evidence-id">F:F-FY2025-CASH</span><span>现金及现金等价物（FY2025）5,539 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-CFF"><span class="evidence-id">F:F-FY2025-CFF</span><span>筹资活动现金流量净额（FY2025）-431 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-CFI"><span class="evidence-id">F:F-FY2025-CFI</span><span>投资活动现金流量净额（FY2025）-5,533 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-CFO"><span class="evidence-id">F:F-FY2025-CFO</span><span>经营活动现金流量净额（FY2025）7,709 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-DEBT_TO_ASSETS"><span class="evidence-id">F:F-FY2025-DEBT_TO_ASSETS</span><span>资产负债率（FY2025）18.1% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-EPS_DILUTED"><span class="evidence-id">F:F-FY2025-EPS_DILUTED</span><span>稀释每股收益（FY2025）2.65 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-EQUITY_TOTAL"><span class="evidence-id">F:F-FY2025-EQUITY_TOTAL</span><span>股东权益合计（FY2025）62,999 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-GOODWILL"><span class="evidence-id">F:F-FY2025-GOODWILL</span><span>商誉（FY2025）25,126 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-GROSS_MARGIN"><span class="evidence-id">F:F-FY2025-GROSS_MARGIN</span><span>毛利率（FY2025）49.52% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-GROSS_PROFIT"><span class="evidence-id">F:F-FY2025-GROSS_PROFIT</span><span>毛利润（FY2025）17,152 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-IC"><span class="evidence-id">F:F-FY2025-IC</span><span>投入资本（权益+有息负债−现金及短期投资）（FY2025）55,669 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-INCOME_TAX"><span class="evidence-id">F:F-FY2025-INCOME_TAX</span><span>所得税费用（FY2025）-103 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-INTANGIBLES"><span class="evidence-id">F:F-FY2025-INTANGIBLES</span><span>无形资产净额（FY2025）16,705 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-FY2025-INTEREST_BEARING_DEBT</span><span>有息负债（FY2025）3,222 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-INTEREST_EXPENSE"><span class="evidence-id">F:F-FY2025-INTEREST_EXPENSE</span><span>利息费用（FY2025）131 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-INVENTORY"><span class="evidence-id">F:F-FY2025-INVENTORY</span><span>存货净额（FY2025）7,920 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-NET_MARGIN"><span class="evidence-id">F:F-FY2025-NET_MARGIN</span><span>净利率（FY2025）12.51% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-NET_PROFIT_PARENT"><span class="evidence-id">F:F-FY2025-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（FY2025）4,335 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-NOPAT"><span class="evidence-id">F:F-FY2025-NOPAT</span><span>税后经营利润（NOPAT）（FY2025）4,403.2 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2025-OPERATING_COST"><span class="evidence-id">F:F-FY2025-OPERATING_COST</span><span>营业成本（FY2025）17,487 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-OPERATING_INCOME"><span class="evidence-id">F:F-FY2025-OPERATING_INCOME</span><span>营业利润（FY2025）3,694 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-PRETAX_PROFIT"><span class="evidence-id">F:F-FY2025-PRETAX_PROFIT</span><span>税前利润（FY2025）4,166 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-RD_EXPENSE"><span class="evidence-id">F:F-FY2025-RD_EXPENSE</span><span>研发费用（FY2025）8,091 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-REVENUE"><span class="evidence-id">F:F-FY2025-REVENUE</span><span>营业收入（FY2025）34,639 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-REVENUE_YOY"><span class="evidence-id">F:F-FY2025-REVENUE_YOY</span><span>营收同比（FY2025）34.34% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2025-ROE"><span class="evidence-id">F:F-FY2025-ROE</span><span>净资产收益率（ROE）（FY2025）7.19% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-ROIC"><span class="evidence-id">F:F-FY2025-ROIC</span><span>投入资本回报率（ROIC）（FY2025）8.02% · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a></span></li><li id="ev-F-F-FY2025-SBC"><span class="evidence-id">F:F-FY2025-SBC</span><span>股份支付费用（FY2025）1,638 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-CG-OP"><span class="evidence-id">F:F-FY2025-SEG-CG-OP</span><span>客户端与游戏分部营业利润（FY2025）2,855 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-CLIENT"><span class="evidence-id">F:F-FY2025-SEG-CLIENT</span><span>client 分部营业收入（FY2025）10,640 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-DATA_CENTER"><span class="evidence-id">F:F-FY2025-SEG-DATA_CENTER</span><span>data_center 分部营业收入（FY2025）16,635 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-DATA_CENTER-OP"><span class="evidence-id">F:F-FY2025-SEG-DATA_CENTER-OP</span><span>data_center 分部营业利润（FY2025）3,603 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-EMBEDDED"><span class="evidence-id">F:F-FY2025-SEG-EMBEDDED</span><span>embedded 分部营业收入（FY2025）3,454 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-EMBEDDED-OP"><span class="evidence-id">F:F-FY2025-SEG-EMBEDDED-OP</span><span>embedded 分部营业利润（FY2025）1,243 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SEG-GAMING"><span class="evidence-id">F:F-FY2025-SEG-GAMING</span><span>gaming 分部营业收入（FY2025）3,910 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SGA"><span class="evidence-id">F:F-FY2025-SGA</span><span>销售、一般及管理费用（FY2025）4,144 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-FY2025-SHORT_TERM_INVESTMENTS</span><span>短期投资（FY2025）5,013 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-TOTAL_ASSETS"><span class="evidence-id">F:F-FY2025-TOTAL_ASSETS</span><span>总资产（FY2025）76,926 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-FY2025-TOTAL_LIABILITIES"><span class="evidence-id">F:F-FY2025-TOTAL_LIABILITIES</span><span>总负债（FY2025）13,927 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-MI308-CHARGE"><span class="evidence-id">F:F-MI308-CHARGE</span><span>MI308 出口管制相关存货及费用计提（2025 年）（FY2025）800 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-PAY-RATIO"><span class="evidence-id">F:F-PAY-RATIO</span><span>CEO 薪酬与员工中位数之比（FY2025）341 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-DEF14A-2026">SRC-SEC-DEF14A-2026</a></span></li><li id="ev-F-F-US-REV"><span class="evidence-id">F:F-US-REV</span><span>对美国销售收入 FY2025（FY2025）11,363 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-F-F-INSIDER-OWN"><span class="evidence-id">F:F-INSIDER-OWN</span><span>董事与高管合计持股（FY2025）8,107,566 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-DEF14A-2026">SRC-SEC-DEF14A-2026</a></span></li><li id="ev-F-F-SU-OWN"><span class="evidence-id">F:F-SU-OWN</span><span>CEO Lisa Su 持股（FY2025）4,305,973 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-DEF14A-2026">SRC-SEC-DEF14A-2026</a></span></li><li id="ev-F-F-2026Q3-ACCOUNTS-PAYABLE"><span class="evidence-id">F:F-2026Q3-ACCOUNTS-PAYABLE</span><span>应付账款（2026-09-26）（2026Q3）7,756 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-ACCOUNTS_RECEIVABLE"><span class="evidence-id">F:F-2026Q3-ACCOUNTS_RECEIVABLE</span><span>应收账款净额（2026-09-26）（2026Q3）9,209 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-CASH"><span class="evidence-id">F:F-2026Q3-CASH</span><span>现金及现金等价物（2026-09-26）（2026Q3）7,404 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-EPS_DILUTED"><span class="evidence-id">F:F-2026Q3-EPS_DILUTED</span><span>稀释每股收益（2026 财年第三季度）（2026Q3）1.46 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-EQUITY_TOTAL"><span class="evidence-id">F:F-2026Q3-EQUITY_TOTAL</span><span>股东权益合计（2026-09-26）（2026Q3）68,389 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-GOODWILL"><span class="evidence-id">F:F-2026Q3-GOODWILL</span><span>商誉（2026-09-26）（2026Q3）25,470 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-GROSS_PROFIT"><span class="evidence-id">F:F-2026Q3-GROSS_PROFIT</span><span>毛利润（2026 财年第三季度）（2026Q3）7,210 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-INTANGIBLES"><span class="evidence-id">F:F-2026Q3-INTANGIBLES</span><span>无形资产净额（2026-09-26）（2026Q3）15,101 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-INTEREST_BEARING_DEBT"><span class="evidence-id">F:F-2026Q3-INTEREST_BEARING_DEBT</span><span>长期借款（净额）（2026-09-26）（2026Q3）7,079 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-INVENTORY"><span class="evidence-id">F:F-2026Q3-INVENTORY</span><span>存货净额（2026-09-26）（2026Q3）11,463 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-LEASE"><span class="evidence-id">F:F-2026Q3-LEASE</span><span>长期经营租赁负债（2026-09-26）（2026Q3）1,837 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-NET_PROFIT_PARENT"><span class="evidence-id">F:F-2026Q3-NET_PROFIT_PARENT</span><span>净利润（2026 财年第三季度）（2026Q3）2,428 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-OPERATING_INCOME"><span class="evidence-id">F:F-2026Q3-OPERATING_INCOME</span><span>营业利润（2026 财年第三季度）（2026Q3）2,832 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-REVENUE"><span class="evidence-id">F:F-2026Q3-REVENUE</span><span>营业收入（2026 财年第三季度）（2026Q3）13,377 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SEG-CLIENT"><span class="evidence-id">F:F-2026Q3-SEG-CLIENT</span><span>client 分部营业收入（单季）（2026Q3）2,949 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SEG-DATA_CENTER"><span class="evidence-id">F:F-2026Q3-SEG-DATA_CENTER</span><span>data_center 分部营业收入（单季）（2026Q3）8,546 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SEG-DC-OP"><span class="evidence-id">F:F-2026Q3-SEG-DC-OP</span><span>数据中心分部营业利润（单季）（2026Q3）2,882 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SEG-EMBEDDED"><span class="evidence-id">F:F-2026Q3-SEG-EMBEDDED</span><span>embedded 分部营业收入（单季）（2026Q3）1,109 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SEG-GAMING"><span class="evidence-id">F:F-2026Q3-SEG-GAMING</span><span>gaming 分部营业收入（单季）（2026Q3）773 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-SHORT_TERM_INVESTMENTS"><span class="evidence-id">F:F-2026Q3-SHORT_TERM_INVESTMENTS</span><span>短期投资（2026-09-26）（2026Q3）8,372 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-TOTAL_ASSETS"><span class="evidence-id">F:F-2026Q3-TOTAL_ASSETS</span><span>总资产（2026-09-26）（2026Q3）94,812 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-2026Q3-TOTAL_LIABILITIES"><span class="evidence-id">F:F-2026Q3-TOTAL_LIABILITIES</span><span>总负债（2026-09-26）（2026Q3）26,423 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-CAPEX"><span class="evidence-id">F:F-9M2026-CAPEX</span><span>购置固定资产支出（资本开支）（2026 年前三季）（9M2026）1,845 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-CFF"><span class="evidence-id">F:F-9M2026-CFF</span><span>筹资活动现金流量净额（2026 年前三季）（9M2026）1,983 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-CFI"><span class="evidence-id">F:F-9M2026-CFI</span><span>投资活动现金流量净额（2026 年前三季）（9M2026）-6,658 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-CFO"><span class="evidence-id">F:F-9M2026-CFO</span><span>经营活动现金流量净额（2026 年前三季）（9M2026）6,523 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-EPS_DILUTED"><span class="evidence-id">F:F-9M2026-EPS_DILUTED</span><span>稀释每股收益（2026 年前三季）（9M2026）3.69 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-GROSS_PROFIT"><span class="evidence-id">F:F-9M2026-GROSS_PROFIT</span><span>毛利润（2026 年前三季）（9M2026）18,829 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-NET_PROFIT_PARENT"><span class="evidence-id">F:F-9M2026-NET_PROFIT_PARENT</span><span>净利润（归属普通股股东）（2026 年前三季）（9M2026）6,108 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-OPERATING_INCOME"><span class="evidence-id">F:F-9M2026-OPERATING_INCOME</span><span>营业利润（2026 年前三季）（9M2026）6,298 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-RD_EXPENSE"><span class="evidence-id">F:F-9M2026-RD_EXPENSE</span><span>研发费用（2026 年前三季）（9M2026）7,728 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-REVENUE"><span class="evidence-id">F:F-9M2026-REVENUE</span><span>营业收入（2026 年前三季）（9M2026）35,166 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SBC"><span class="evidence-id">F:F-9M2026-SBC</span><span>股份支付费用（2026 年前三季）（9M2026）1,513 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-CLIENT"><span class="evidence-id">F:F-9M2026-SEG-CLIENT</span><span>client 分部营业收入（前三季）（9M2026）8,896 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-DATA_CENTER"><span class="evidence-id">F:F-9M2026-SEG-DATA_CENTER</span><span>data_center 分部营业收入（前三季）（9M2026）21,039 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-DC-OP"><span class="evidence-id">F:F-9M2026-SEG-DC-OP</span><span>数据中心分部营业利润（前三季）（9M2026）6,584 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-EMB-OP"><span class="evidence-id">F:F-9M2026-SEG-EMB-OP</span><span>嵌入式分部营业利润（前三季）（9M2026）1,177 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-EMBEDDED"><span class="evidence-id">F:F-9M2026-SEG-EMBEDDED</span><span>embedded 分部营业收入（前三季）（9M2026）2,959 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SEG-GAMING"><span class="evidence-id">F:F-9M2026-SEG-GAMING</span><span>gaming 分部营业收入（前三季）（9M2026）2,272 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-9M2026-SGA"><span class="evidence-id">F:F-9M2026-SGA</span><span>销售、一般及管理费用（2026 年前三季）（9M2026）3,952 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-WIND-FIN">SRC-WIND-FIN</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-BUYBACK-9M"><span class="evidence-id">F:F-BUYBACK-9M</span><span>2026 年前三季回购支出（9M2026）221 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-BUYBACK-AUTH"><span class="evidence-id">F:F-BUYBACK-AUTH</span><span>回购授权剩余额度（2026Q3）9,200 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-GUARANTEE-DEBT"><span class="evidence-id">F:F-GUARANTEE-DEBT</span><span>商业伙伴债务担保（2026Q3）750 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-GUARANTEE-LEASE"><span class="evidence-id">F:F-GUARANTEE-LEASE</span><span>数据中心租约担保最大敞口（2026Q3）7,700 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-TAX-WITHHOLD"><span class="evidence-id">F:F-TAX-WITHHOLD</span><span>为税务代扣而回购的股份金额（2026 前三季）（9M2026）1,836 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-TTM-NET"><span class="evidence-id">F:F-TTM-NET</span><span>净利润（TTM）（TTM2026Q3）7,619 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-TTM-REVENUE"><span class="evidence-id">F:F-TTM-REVENUE</span><span>营业收入（TTM）（TTM2026Q3）45,436 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-WARRANT-FV"><span class="evidence-id">F:F-WARRANT-FV</span><span>认股权证授予日加权平均公允价值（2026Q3）14.25 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-WARRANT-LIAB"><span class="evidence-id">F:F-WARRANT-LIAB</span><span>认股权证负债余额（2026Q3）1,200 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-WARRANT-NOW"><span class="evidence-id">F:F-WARRANT-NOW</span><span>认股权证期末加权平均公允价值（2026Q3）178.58 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-WARRANT-SHARES"><span class="evidence-id">F:F-WARRANT-SHARES</span><span>客户认股权证对应股数（上限）（2026Q3）320 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-WARRANT-UNREC"><span class="evidence-id">F:F-WARRANT-UNREC</span><span>未确认的认股权证授予日公允价值（将冲减收入）（2026Q3）4,500 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-SHARES"><span class="evidence-id">F:F-SHARES</span><span>总股本（2026Q3）1,640.09 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-F-F-GUIDE-Q4"><span class="evidence-id">F:F-GUIDE-Q4</span><span>2026 财年第四季度营业收入指引（中值）（2026Q4）17,000 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-8K-Q3FY26">SRC-SEC-8K-Q3FY26</a></span></li><li id="ev-F-F-TAM"><span class="evidence-id">F:F-TAM</span><span>AI 加速器市场规模（第三方口径）（FY2026）无有效数值</span></li></ul><h4>产品与服务（P）</h4><ul class="evidence-list"><li id="ev-P-P-INSTINCT"><span class="evidence-id">P:P-INSTINCT</span><span>AMD Instinct MI350 / MI450 系列数据中心 GPU｜大模型训练与推理加速卡，用于超大规模数据中心 AI 集群｜收费：按加速卡/整机柜销售，配套 ROCm 软件免费 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-P-P-EPYC"><span class="evidence-id">P:P-EPYC</span><span>AMD EPYC 服务器 CPU（Zen 5 / Venice）｜云与企业数据中心通用计算，替代/并存于 Intel Xeon｜收费：按颗销售给 OEM、ODM 与云厂商 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-P-P-RYZEN"><span class="evidence-id">P:P-RYZEN</span><span>AMD Ryzen 桌面与移动处理器（含 Ryzen AI 400）｜消费与商用 PC、AI PC｜收费：按颗销售给 OEM/渠道 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-P-P-SEMICUSTOM"><span class="evidence-id">P:P-SEMICUSTOM</span><span>半定制 SoC（PlayStation 5、Xbox Series S/X）｜游戏主机主处理器｜收费：按芯片/设计服务收费，客户为游戏主机厂商 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-P-P-EMBEDDED"><span class="evidence-id">P:P-EMBEDDED</span><span>嵌入式处理器、FPGA 与自适应 SoC（原 Xilinx 产品线）｜工业、汽车、通信、航空航天与国防｜收费：按芯片与开发工具授权收费 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li></ul><h4>客户与上下游关系（REL）</h4><ul class="evidence-list"><li id="ev-REL-REL-OPENAI"><span class="evidence-id">REL:REL-OPENAI</span><span>客户：OpenAI OpCo, LLC ↔ AMD（2025-10 至 2026-09） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a>、<a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-REL-REL-META"><span class="evidence-id">REL:REL-META</span><span>客户：Meta Platforms, Inc. ↔ AMD（2026-02 至 2026-09） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10Q-2026Q3">SRC-SEC-10Q-2026Q3</a></span></li><li id="ev-REL-REL-SONY"><span class="evidence-id">REL:REL-SONY</span><span>客户：Sony Interactive Entertainment ↔ AMD（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-REL-REL-MICROSOFT"><span class="evidence-id">REL:REL-MICROSOFT</span><span>客户：Microsoft Corporation ↔ AMD（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-REL-REL-TSMC"><span class="evidence-id">REL:REL-TSMC</span><span>供应商：Taiwan Semiconductor Manufacturing Company ↔ AMD（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-REL-REL-GF"><span class="evidence-id">REL:REL-GF</span><span>供应商：GLOBALFOUNDRIES Inc. ↔ AMD（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li><li id="ev-REL-REL-UMC"><span class="evidence-id">REL:REL-UMC</span><span>供应商：United Microelectronics Corporation / Samsung Electronics ↔ AMD（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-10K-FY2025">SRC-SEC-10K-FY2025</a></span></li></ul><h4>增减持记录（INS）</h4><ul class="evidence-list"><li id="ev-INS-INS-001"><span class="evidence-id">INS:INS-001</span><span>Guido Philip，高管，增持，2025-02-07，4,645 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-002"><span class="evidence-id">INS:INS-002</span><span>Guido Philip，高管，增持，2025-05-20，8,800 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-003"><span class="evidence-id">INS:INS-003</span><span>Su Lisa T，高管，减持，2025-08-21，138,093 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-004"><span class="evidence-id">INS:INS-004</span><span>Su Lisa T，高管，减持，2026-11-16，31,761 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-005"><span class="evidence-id">INS:INS-005</span><span>Su Lisa T，高管，减持，2023-06-06，113,106 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-006"><span class="evidence-id">INS:INS-006</span><span>Su Lisa T，高管，减持，2023-06-06，110,748 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-007"><span class="evidence-id">INS:INS-007</span><span>Su Lisa T，高管，减持，2026-12-15，32,080 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-008"><span class="evidence-id">INS:INS-008</span><span>Su Lisa T，高管，减持，2022-08-18，125,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-009"><span class="evidence-id">INS:INS-009</span><span>Su Lisa T，高管，减持，2024-05-08，80,288 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-010"><span class="evidence-id">INS:INS-010</span><span>Su Lisa T，高管，减持，2022-02-15，100,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-011"><span class="evidence-id">INS:INS-011</span><span>Su Lisa T，高管，减持，2024-02-21，71,817 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-012"><span class="evidence-id">INS:INS-012</span><span>Papermaster Mark D，高管，减持，2026-04-24，31,320 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-013"><span class="evidence-id">INS:INS-013</span><span>Grasby Paul Darren，高管，减持，2026-05-08，24,376 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-014"><span class="evidence-id">INS:INS-014</span><span>Su Lisa T，高管，减持，2025-08-21，65,787 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-015"><span class="evidence-id">INS:INS-015</span><span>Su Lisa T，高管，减持，2024-03-13，52,051 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-016"><span class="evidence-id">INS:INS-016</span><span>Su Lisa T，高管，减持，2024-06-05，59,453 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-017"><span class="evidence-id">INS:INS-017</span><span>Wolin Harry A，高管，减持，2023-06-09，74,473 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-018"><span class="evidence-id">INS:INS-018</span><span>Su Lisa T，高管，减持，2026-05-13，20,776 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-019"><span class="evidence-id">INS:INS-019</span><span>Peng Victor，高管，减持，2024-02-02，53,049 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-020"><span class="evidence-id">INS:INS-020</span><span>Kumar Devinder，高管，减持，2021-11-30，52,527 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-021"><span class="evidence-id">INS:INS-021</span><span>Peng Victor，高管，减持，2023-06-09，66,214 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li><li id="ev-INS-INS-022"><span class="evidence-id">INS:INS-022</span><span>Grasby Paul Darren，高管，减持，2026-08-17，15,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-SEC-FORM4">SRC-SEC-FORM4</a></span></li></ul><h4>来源（S）</h4><ul class="evidence-list"><li id="ev-S-SRC-WIND-FIN"><span class="evidence-id">S:SRC-WIND-FIN</span><span>Wind Alice 万得金融数据（金融数据工具）｜AMD.O 公司财务分析（FY2021–FY2025、9M FY2026）</span></li><li id="ev-S-SRC-WIND-PRICE"><span class="evidence-id">S:SRC-WIND-PRICE</span><span>Wind Alice 万得金融数据（行情工具）｜AMD.O 行情快照</span></li><li id="ev-S-SRC-QT-GTIMG"><span class="evidence-id">S:SRC-QT-GTIMG</span><span>腾讯行情接口（行情工具）｜qt.gtimg.cn usAMD 快照 · <a class="evidence-src" href="https://qt.gtimg.cn/q=usAMD" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10K-FY2025"><span class="evidence-id">S:SRC-SEC-10K-FY2025</span><span>SEC EDGAR（公司公告）｜AMD Form 10-K（FY2025，2026-02-04 提交）｜2026-02-04 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10K-FY2024"><span class="evidence-id">S:SRC-SEC-10K-FY2024</span><span>SEC EDGAR（公司公告）｜AMD Form 10-K（FY2024）｜2025-02-05 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248825000012/amd-20241228.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10K-FY2023"><span class="evidence-id">S:SRC-SEC-10K-FY2023</span><span>SEC EDGAR（公司公告）｜AMD Form 10-K（FY2023）｜2024-01-31 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248824000012/amd-20231230.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10K-FY2022"><span class="evidence-id">S:SRC-SEC-10K-FY2022</span><span>SEC EDGAR（公司公告）｜AMD Form 10-K（FY2022）｜2023-02-27 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248823000047/amd-20221231.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10K-FY2021"><span class="evidence-id">S:SRC-SEC-10K-FY2021</span><span>SEC EDGAR（公司公告）｜AMD Form 10-K（FY2021）｜2022-02-03 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248822000016/amd-20211225.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10Q-2026Q3"><span class="evidence-id">S:SRC-SEC-10Q-2026Q3</span><span>SEC EDGAR（公司公告）｜AMD Form 10-Q（2026 财年第三季度，期末 2026-09-26）｜2026-11-04 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248826000191/amd-20260926.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-10Q-2025Q3"><span class="evidence-id">S:SRC-SEC-10Q-2025Q3</span><span>SEC EDGAR（公司公告）｜AMD Form 10-Q（2025 财年第三季度）｜2025-11-05 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248825000166/amd-20250927.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-8K-Q3FY26"><span class="evidence-id">S:SRC-SEC-8K-Q3FY26</span><span>SEC EDGAR（公司公告）｜AMD 8-K 附件 99.1：2026 财年第三季度业绩稿｜2026-11-03 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-DEF14A-2026"><span class="evidence-id">S:SRC-SEC-DEF14A-2026</span><span>SEC EDGAR（公司公告）｜AMD DEF 14A（2026 年股东大会委托书）｜2026-03-27 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/2488/000119312526129057/d85856ddef14a.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-SEC-FORM4"><span class="evidence-id">S:SRC-SEC-FORM4</span><span>SEC EDGAR Form 4（监管机构）｜AMD 内部人持股变动申报（2021-12 至 2026-12，344 份） · <a class="evidence-src" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&amp;CIK=0000002488&amp;type=4" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-WIND-EST"><span class="evidence-id">S:SRC-WIND-EST</span><span>Wind Alice 万得金融数据（金融数据工具）｜AMD.O 机构一致预期与个股研报预测</span></li><li id="ev-S-SRC-TREASURY"><span class="evidence-id">S:SRC-TREASURY</span><span>U.S. Department of the Treasury（industry）｜Daily Treasury Par Yield Curve Rates（2026-12-28）｜2026-12-29 · <a class="evidence-src" href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&amp;field_tdr_date_value=2026" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-NVDA-10K"><span class="evidence-id">S:SRC-NVDA-10K</span><span>SEC EDGAR（公司公告）｜NVIDIA Form 10-K（FY2026，期末 2026-01-25）｜2026-02-25 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-INTC-10K"><span class="evidence-id">S:SRC-INTC-10K</span><span>SEC EDGAR（公司公告）｜Intel Form 10-K（FY2025，期末 2025-12-27）｜2026-01-29 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyfacts/CIK0000050863.json" target="_blank" rel="noreferrer">原始链接</a></span></li></ul></details></main></div><script src="../assets/review-report.js?v=20261227b" defer></script><script>
+(function () {
+  function open(target) {
+    var block = target.closest('details');
+    if (block) block.open = true;
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#ev-"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    open(target);
+    history.replaceState(null, '', link.getAttribute('href'));
+  });
+  function fromHash() {
+    if (!window.location.hash || window.location.hash.indexOf('#ev-') !== 0) return;
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) open(target);
+  }
+  window.addEventListener('load', fromHash);
+  window.addEventListener('hashchange', fromHash);
+})();
+</script><script>
+(function () {
+  var toc = document.querySelector('.toc');
+  var links = toc ? Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]')) : [];
+  if (!links.length) return;
+  var items = links.map(function (link) {
+    var id = decodeURIComponent(link.getAttribute('href').slice(1));
+    return { link: link, target: document.getElementById(id) };
+  }).filter(function (item) { return item.target; });
+  if (!items.length) return;
+  var frame = 0;
+
+  function probe() {
+    var stacked = window.matchMedia('(max-width: 60rem)').matches;
+    return stacked ? toc.getBoundingClientRect().height + 18 : 112;
+  }
+
+  function reveal(link) {
+    var here = toc.getBoundingClientRect();
+    var box = link.getBoundingClientRect();
+    if (toc.scrollHeight > toc.clientHeight + 1 && (box.top < here.top || box.bottom > here.bottom)) {
+      toc.scrollTop += box.top - here.top - (here.height - box.height) / 2;
+    } else if (toc.scrollWidth > toc.clientWidth + 1 && (box.left < here.left || box.right > here.right)) {
+      toc.scrollLeft += box.left - here.left - (here.width - box.width) / 2;
+    }
+  }
+
+  function sync() {
+    frame = 0;
+    var limit = probe();
+    var active = 0;
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i].target.getBoundingClientRect().top <= limit) active = i;
+      else break;
+    }
+    if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 4) {
+      active = items.length - 1;
+    }
+    items.forEach(function (item, index) {
+      if (index === active) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    });
+    reveal(items[active].link);
+  }
+
+  function schedule() {
+    if (!frame) frame = window.requestAnimationFrame(sync);
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  window.addEventListener('hashchange', schedule);
+  sync();
+})();
+</script></body></html>
