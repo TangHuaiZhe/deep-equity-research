@@ -39,7 +39,7 @@ ROW_TAGS = re.compile(r'<p class="row-tags">(.*?)</p>', re.S)
 TAG = re.compile(r"<[^>]+>")
 SCORE = re.compile(r"五维\s*(\d{1,3})\s*/\s*100")
 
-VERDICT_LABELS = {"worth": "值得研究", "watch": "观察中", "avoid": "不考虑"}
+VERDICT_LABELS = {"worth": "值得研究", "watch": "观察中", "avoid": "不考虑", "unrated": "未评级"}
 BUFFETT_ALL_HINT = "全部体检分数段（含还没有体检数据的）"
 # 分数段沿用 buffett-evaluation 的分档：≥80 符合／70–79 符合（有瑕疵）／55–69 观察／<55 不符合。
 # 分数只用于比较排序，闸门才是否决，所以 chip 上只写分数段，不写「符合」「不符合」当结论。
@@ -556,7 +556,7 @@ def verdict_chips(entries: list[dict[str, object]]) -> str:
         '          <button type="button" class="filter-chip is-active" data-verdict-filter="all"'
         ' aria-pressed="true">全部结论<span class="filter-count"></span></button>'
     ]
-    for key in ("worth", "watch", "avoid"):
+    for key in ("worth", "watch", "avoid", "unrated"):
         if not any(entry["verdict_key"] == key for entry in entries):
             continue
         label = VERDICT_LABELS[key]
