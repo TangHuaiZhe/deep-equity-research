@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>蔚来 NIO Inc.深度研究报告</title><style>:root {
+  color-scheme: light;
+  color: #142a2c;
+  background: #f3f5f1;
+  font: 16px/1.65 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body { margin: 0 auto; max-width: 86rem; padding: clamp(.75rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.report-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
+.toc { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: .2rem 0 .2rem .85rem; border-left: 1px solid #d5dfda; font-size: .86rem; }
+.toc-title { margin: 0 0 .45rem; font-size: .78rem; letter-spacing: .12em; color: #425957; }
+.toc ul { display: block; list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: .26rem .4rem; border-radius: .3rem; color: #4a615e; text-decoration: none; line-height: 1.4; }
+.toc a:hover { background: #eef3ef; color: #075a59; }
+.toc a[aria-current="true"] { background: #e8f3ed; color: #064741; font-weight: 600; box-shadow: inset .18rem 0 0 #16746b; }
+main { min-width: 0; padding: clamp(.9rem, 4vw, 3rem); background: #fff; }
+h1, h2, h3 { line-height: 1.3; }
+h2 { margin: 2.4rem 0 1rem; padding-bottom: .45rem; border-bottom: 1px solid #d5dfda; scroll-margin-top: 1rem; }
+p, figure { margin: .8rem 0 1rem; }
+a { color: #075a59; text-underline-offset: .17em; }
+img { max-width: 100%; height: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0 1.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem .7rem; text-align: left; border-bottom: 1px solid #d5dfda; }
+th { background: #edf2ee; }
+.table-scroll th, .table-scroll td { min-width: 5rem; }
+.data-chart { border: 1px solid #d5dfda; padding: clamp(.7rem, 3vw, 1.25rem); }
+figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .7rem; }
+.chart-unit, .chart-source { color: #425957; font-size: .85rem; }
+.chart-source { margin-bottom: 0; }
+.bars { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.bars li, .chart-scale { display: grid; grid-template-columns: 7.5em minmax(1.5rem, 1fr) 6em; gap: .55rem; align-items: center; }
+.chart-scale { color: #425957; margin-top: .35rem; }
+.chart-scale span { grid-column: 2; display: flex; justify-content: space-between; border-top: 1px solid #9fb4ac; }
+.track { background: #e6eeea; height: .65rem; position: relative; }
+.track::before { position: absolute; content: ""; width: 1px; height: .95rem; top: -.15rem; left: var(--zero); background: #55746e; }
+.bar { position: absolute; height: 100%; left: var(--left); width: var(--width); background: #16746b; }
+.bar[data-reference="price"] { background: #1a4558; }
+.bar[data-reference="ceiling"] { background: #865728; }
+.chart-value { font-variant-numeric: tabular-nums; text-align: right; }
+.limitations { background: #f7f0e0; border-left: .25rem solid #816339; padding: .8rem 1rem; }
+.limitations ul { margin: .35rem 0 0; }
+.verdict { color: #064741; padding: .5rem .7rem; background: #e8f3ed; }
+blockquote { margin: 1rem 0 1.4rem; padding: .1rem 0 .1rem 1rem; border-left: .25rem solid #16746b; background: #f7faf7; color: #1d3d3c; }
+blockquote p { margin: .5rem 0; }
+pre { overflow: auto; padding: .7rem; background: #f1f4f1; }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; margin: 1.1rem 0 .6rem; padding: 0; }
+.kpi-strip .kpi { padding: .7rem .8rem; border-left: .22rem solid #16746b; background: #f7faf7; }
+.kpi-strip dt { color: #425957; font-size: .82rem; letter-spacing: .04em; }
+.kpi-strip .kpi-value { margin: .1rem 0 .15rem; font-size: 1.32rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #064741; }
+.kpi-strip .kpi-note { margin: 0; color: #55746e; font-size: .76rem; line-height: 1.45; }
+.report-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .85rem; padding: .8rem; background: #edf2ee; }
+.report-scope .scope-price { grid-column: span 3; }
+.report-scope dt { color: #425957; font-size: .85rem; }
+.report-scope dd { margin: 0; }
+details { margin: .7rem 0; }
+summary { cursor: pointer; color: #075a59; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (max-width: 60rem) {
+  .report-shell { grid-template-columns: minmax(0, 1fr); }
+  .report-scope .scope-price { grid-column: span 2; }
+  .toc { position: sticky; top: 0; z-index: 10; max-height: none; overflow-x: auto; overflow-y: hidden; padding: .45rem 0; border-left: 0; border-bottom: 1px solid #d5dfda; background: #f3f5f1; }
+  .toc-title { display: none; }
+  .toc ul { display: flex; gap: .4rem; }
+  .toc li { flex: 0 0 auto; }
+  .toc a { white-space: nowrap; padding: .18rem .55rem; border: 1px solid #d5dfda; border-radius: 999px; }
+  .toc a[aria-current="true"] { border-color: #16746b; box-shadow: none; }
+  h2 { scroll-margin-top: 3.6rem; }
+}
+@media (max-width: 30rem) {
+  .bars li, .chart-scale { grid-template-columns: 6.4em minmax(1rem, 1fr) 4.7em; gap: .35rem; font-size: .86rem; }
+  .table-scroll { font-size: .88rem; }
+  .report-scope .scope-price { grid-column: auto; }
+}
+@media print {
+  .report-shell { display: block; }
+  .toc { position: static; max-height: none; border: 0; }
+  .toc li { display: inline; }
+  .toc a { padding: 0 .4rem 0 0; }
+}
+/* 关键句高亮：底稿里用 ==关键句== 标出，只给判断句用，全篇 6–15 处 */
+mark.key {
+  background: linear-gradient(180deg, #fffdf5 8%, #ffea9e 8%, #ffea9e 92%, #fffdf5 92%);
+  color: #142a2c;
+  font-weight: 600;
+  padding: 0 .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+mark.key a, mark.key .ev { color: #33544f; }
+
+/* 正文证据标签：小号、可点击、不打断阅读 */
+.ev { font-size: .72em; line-height: 1; letter-spacing: .01em; color: #5a7370; text-decoration: none; padding: 0 .1em; border-bottom: 1px dotted #b9c9c4; vertical-align: .12em; white-space: nowrap; }
+.ev:hover, .ev:focus-visible { color: #075a59; background: #eef3ef; border-bottom-color: #16746b; }
+/* 表格内证据：只留一个上标字母，让数字占主导 */
+.ev-mark { font-size: .72em; line-height: 0; vertical-align: super; margin-left: .12em; }
+.ev-mark .ev { font-size: 1em; padding: 0 .05em; border-bottom: none; vertical-align: baseline; color: #7d938e; }
+.ev-mark .ev:hover, .ev-mark .ev:focus-visible { color: #075a59; background: none; }
+td .ev { font-size: .62em; color: #7f9691; border-bottom-color: #cfdad6; }
+.evidence-index { margin: 2rem 0 0; padding: .7rem .9rem; border: 1px solid #d5dfda; background: #f8faf7; font-size: .88rem; }
+.evidence-index summary { cursor: pointer; font-weight: 600; color: #064741; }
+.evidence-index summary:hover { color: #075a59; }
+.evidence-hint { margin: .6rem 0 0; color: #425957; font-size: .84rem; }
+.evidence-index h4 { margin: 1.1rem 0 .35rem; font-size: .92rem; color: #425957; letter-spacing: .02em; }
+.evidence-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .22rem; }
+.evidence-list li { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: .6rem; padding: .25rem .2rem; border-bottom: 1px dashed #e3eae6; scroll-margin-top: 1rem; }
+.evidence-list li:target { background: #e8f3ed; }
+.evidence-id { color: #55746e; font-variant-numeric: tabular-nums; font-size: .85em; }
+.evidence-src { font-size: .95em; }
+@media (max-width: 30rem) { .evidence-list li { grid-template-columns: 1fr; gap: .05rem; } }
+
+/* 页面顶部返回清单：每篇报告都保留一个回到研究档案的入口 */
+.report-back { margin: 0 0 .9rem; }
+.report-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .85rem;
+  border: 1px solid #d5dfda;
+  border-radius: 999px;
+  background: #fff;
+  color: #075a59;
+  font-size: .88rem;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.report-back a:hover, .report-back a:focus-visible { border-color: #16746b; background: #e8f3ed; color: #064741; }
+@media print {
+  .report-back { display: none; }
+}
+
+.report-fold { margin: .9rem 0; padding: .55rem .8rem; border-left: 3px solid #b9d8d2; background: rgba(7, 90, 89, .035); border-radius: 0 .35rem .35rem 0; }
+.report-fold > summary { color: #064741; cursor: pointer; font-weight: 600; }
+.report-fold > summary:hover { color: #075a59; }
+.report-fold[open] > summary { margin-bottom: .5rem; }</style></head><body><nav class="report-back" aria-label="返回研究档案"><a href="https://tanghuaizhe.github.io/deep-equity-research/">← 返回研究报告清单</a></nav><div class="report-shell"><nav class="toc" aria-label="报告目录"><p class="toc-title">目录</p><ul><li><a href="#section-1">结论速览</a></li><li><a href="#section-2">一、生意与行业</a></li><li><a href="#section-3">二、护城河与经济特征</a></li><li><a href="#section-4">三、财务质量与资本效率</a></li><li><a href="#section-5">四、管理层、治理与资本配置</a></li><li><a href="#section-6">五、增长与关键变量</a></li><li><a href="#section-7">六、估值与安全边际</a></li><li><a href="#section-8">七、巴菲特标准体检</a></li><li><a href="#section-9">八、思维模型审查</a></li><li><a href="#section-10">九、核心赌注、反方与跟踪</a></li><li><a href="#section-11">来源附录</a></li></ul></nav><main><h1>蔚来（NIO.N / 9866.HK）：三品牌与换电网络重投入，盈利兑现仍在等待现金流证据</h1>
+<dl class="kpi-strip" aria-label="关键指标"><div class="kpi"><dt>PB</dt><dd class="kpi-value">2.9 倍</dd><dd class="kpi-note">2026-9M 全部股东权益（总资产−总负债，含少数股东） 153.69 亿元<sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-TA" title="查看证据：F:F-2026-9M-TA">F</a></sup></dd></div><div class="kpi"><dt>ROE</dt><dd class="kpi-value">-122.67%</dd><dd class="kpi-note">2025 年报加权平均<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></dd></div><div class="kpi"><dt>毛利率</dt><dd class="kpi-value">13.62%</dd><dd class="kpi-note">2025 年报<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup>；2026 三季报 17.2%<sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-GM" title="查看证据：F:F-Q3-GM">F</a></sup></dd></div><div class="kpi"><dt>资产负债率</dt><dd class="kpi-value">89.8%</dd><dd class="kpi-note">2025-12-31 合并口径<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F</a></sup></dd></div></dl><dl class="report-scope" aria-label="研究口径"><div><dt>研究日期</dt><dd>2026年12月29日</dd></div><div><dt>证券</dt><dd>NIO · NYSE · Class A ordinary share</dd></div><div><dt>最新财报期间</dt><dd>2026-09-30</dd></div><div><dt>财务报告币种</dt><dd>人民币</dd></div><div><dt>行情时点</dt><dd>2026年12月27日 16:00（UTC-5）</dd></div><div><dt>当前总市值（按报价合计）</dt><dd>444.8 亿元</dd></div><div class="scope-price"><dt>当前股价（收盘）</dt><dd>17.78 元</dd></div></dl>
+<h2 id="section-1">结论速览</h2>
+<p class="verdict"><strong>价格判断：等待更好价格</strong></p><p>总市值约 444.8 亿元人民币。FCFF 三情景权益价值：悲观约 386.3 亿、基准约 741.3 亿、乐观约 1,683.8 亿；基准折价约 40.0%，高于 35% 安全边际对应的最高观察市值约 481.9 亿。概率加权权益价值约 805.6 亿，期望回报约 +81%。但公司尚未 GAAP 盈利、2026Q4 收入指引同比下滑 11.7%–15.1%，基准价值主要由 2028 年后转正与终值支撑、预测置信度低，悲观情景仍较市值低约 13%；现价虽低于基准，但安全边际尚不足以覆盖盈利兑现与价格战不确定性，判为等待更好价格/等待盈利证据。反方风险：乐道/萤火虫放量、大圆柱电池降本、换电网络与智驾变现超预期，乐观情景上行至 1,684 亿。</p><p><strong>增减持筛选无法判断</strong></p><figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong><span class="chart-unit">亿元</span></figcaption><ul class="bars"><li><span>当前总市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="price" style="--left:-0.000000%;--width:26.419617%"></span></span><span class="chart-value">444.8</span></li><li><span>悲观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:22.949249%"></span></span><span class="chart-value">386.37</span></li><li><span>基准权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:44.036465%"></span></span><span class="chart-value">741.4</span></li><li><span>乐观权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">1,683.6</span></li><li><span>概率加权权益价值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:47.848647%"></span></span><span class="chart-value">805.58</span></li><li><span>最高观察市值</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="ceiling" style="--left:-0.000000%;--width:28.623703%"></span></span><span class="chart-value">481.91</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>1,683.6</small></span></div><p class="chart-source">行情时点 2026年12月27日 16:00（UTC-5） <a class="ev" href="#ev-S-SRC-MKT" title="查看证据：S:SRC-MKT">S:SRC-MKT</a>。自由现金流折现估值基准日 2026-12-29，模型见第七章。</p></figure><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">基准情景较总市值</th><td>66.68%</td></tr><tr><th scope="row">悲观情景较总市值</th><td>-13.14%</td></tr><tr><th scope="row">实际安全边际</th><td>40.01%</td></tr><tr><th scope="row">概率加权期望回报</th><td>81.11%</td></tr></tbody></table></div>
+<p><strong>概念归属：</strong> 智能电动整车与换电能源网络。含金量属“期权型”：整车销售已是真实收入来源（2025 年收入 874.88 亿元<a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F:FY2025-REVENUE</a>），但智能化溢价、换电网络与能源服务的变现尚未转化为报表利润与超额资本回报，相关价值更多以期权形式存在，不能按成熟盈利车企给定价。</p>
+<p><strong>投资结论：观察等待。</strong> 公司尚未 GAAP 盈利，2026Q4 收入指引同比下滑，基准价值主要由 2028 年以后转正与终值支撑；现价虽低于基准情景权益价值，但安全边际尚不足以覆盖盈利兑现与价格战的不确定性，等待盈利与现金流证据再加仓。</p>
+<p><strong>巴菲特标准：</strong> 不符合（五维 38/100）。体检标签不替代投资结论。</p>
+<ul>
+<li><strong>买入本质上是在赌：</strong> <mark class="key">蔚来能靠乐道、萤火虫放量与大圆柱电池降本，在 2028 年前把 GAAP 经营亏损收窄并转正，同时换电网络与高端品牌带来的客户粘性守住毛利率，而不是继续用融资和现金流消耗换规模。</mark></li>
+<li><strong>最大预期差：</strong> 市场一部分定价基于“高端新势力终能规模盈利”，但 2026Q3 GAAP 经营仍亏损 7.50 亿元<a class="ev" href="#ev-F-F-Q3-OPLOSS" title="查看证据：F:F-Q3-OPLOSS">F:Q3-OPLOSS</a>，2026Q4 收入指引同比 -11.7%~-15.1%<a class="ev" href="#ev-F-F-GUIDE-Q4" title="查看证据：F:F-GUIDE-Q4">F:GUIDE-Q4</a>，利润兑现节奏与价格战压力尚未被充分定价。</li>
+<li><strong>主要赔率来源：</strong> 若乐道/萤火虫放量、单车成本下行与能源网络变现超预期，乐观情景权益价值显著高于现价；价值重估主要来自内在利润修复，而非估值倍数扩张。</li>
+<li><strong>预计验证窗口：</strong> 2026 年年报（2027 年 4 月）看全年 Non-GAAP 与 GAAP 盈利、经营现金流；2027 年半年报看新车型爬坡、毛利率与现金跑道。</li>
+<li><strong>最早失败信号：</strong> 综合毛利率连续两季跌破 15%、经营现金流持续为负且再融资压力上升、乐道/萤火虫份额回落，或新车型交付不及预期。</li>
+</ul>
+<p>概率为主观赋值（悲观 0.35／基准 0.45／乐观 0.20）：概率加权权益价值约 805.6 亿元人民币，对应期望回报约 +81.1%；固定悲观概率 0.35 时，现价隐含的乐观概率高于本研究主观赋值，说明市场已部分预支成功。</p>
+<h2 id="section-2">一、生意与行业</h2>
+<h3>1.1 公司身份与基本信息</h3>
+<p>蔚来 2018-09-12 于纽交所上市，ADS 与 Class A 普通股 1:1，港股 9866.HK 为同一证券映射；开曼控股加 VIE 结构，财务以人民币列示<a class="ev" href="#ev-F-F-CTRL-WVR" title="查看证据：F:F-CTRL-WVR">F:CTRL-WVR</a>。</p>
+<p>股权穿透为民营创始人控制，非国有控股：创始人、董事长兼 CEO 李斌通过 Originalwish、mobike Global、NIO Users 等主体持有约 7.1% 经济股份、约 33.9% 投票权<a class="ev" href="#ev-F-F-CTRL-LI" title="查看证据：F:F-CTRL-LI">F:CTRL-LI</a>；最大外部股东为阿联酋 CYVN Investments RSC Ltd.（最终所有人为阿布扎比政府/财政部），经济持股 16.7%、投票权 11.8%，属财务/战略投资，不构成国资控股<a class="ev" href="#ev-F-F-CTRL-CYVN" title="查看证据：F:F-CTRL-CYVN">F:CTRL-CYVN</a>；总裁秦力洪持股约 0.6%<a class="ev" href="#ev-F-F-CTRL-QIN" title="查看证据：F:F-CTRL-QIN">F:CTRL-QIN</a>。双层股权（A 类 1 票、C 类 8 票）使创始人以较低经济持股保留较大投票权。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>层级</th>
+<th>持股主体</th>
+<th style="text-align:right">持股/投票权</th>
+<th>主体性质</th>
+<th>证据期间与来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>创始人/实控人</td>
+<td>李斌（Originalwish、mobike Global、NIO Users 等平台）</td>
+<td style="text-align:right">经济 7.1%、投票 33.9%</td>
+<td>民营自然人，创始人/董事长/CEO</td>
+<td>2026-06-30 <sup class="ev-mark"><a class="ev" href="#ev-F-F-CTRL-LI" title="查看证据：F:F-CTRL-LI">F</a></sup></td>
+</tr>
+<tr>
+<td>第一大外部股东</td>
+<td>CYVN Investments RSC Ltd.（阿布扎比政府/财政部最终所有）</td>
+<td style="text-align:right">经济 16.7%、投票 11.8%</td>
+<td>外资财务/战略股东，非国资控股</td>
+<td>2026-06-30 <sup class="ev-mark"><a class="ev" href="#ev-F-F-CTRL-CYVN" title="查看证据：F:F-CTRL-CYVN">F</a></sup></td>
+</tr>
+<tr>
+<td>管理层</td>
+<td>秦力洪（总裁）</td>
+<td style="text-align:right">经济 0.6%</td>
+<td>高管</td>
+<td>2026-06-30 <sup class="ev-mark"><a class="ev" href="#ev-F-F-CTRL-QIN" title="查看证据：F:F-CTRL-QIN">F</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.2 产品、客户与商业模式</h3>
+<p>公司卖三类车加一套能源服务，直接客户为个人消费者，不适用企业客户名单；渠道与合作方另列。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>品牌/业务</th>
+<th>解决的问题与场景</th>
+<th>购买者</th>
+<th>收费方式</th>
+<th>证据期间与来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>蔚来 NIO（ES8/ES9/ET9/ET5/全新 ET5T）</td>
+<td>30 万元以上高端纯电 SUV、轿车与行政旗舰</td>
+<td>高收入家庭与商务用户</td>
+<td>整车售价，配套电池租用/买断与服务包</td>
+<td>2026Q3 <sup class="ev-mark"><a class="ev" href="#ev-P-P-001" title="查看证据：P:P-001">P</a></sup></td>
+</tr>
+<tr>
+<td>乐道 ONVO（L60/L80/L90）</td>
+<td>20–30 万元家庭纯电</td>
+<td>主流家庭用户</td>
+<td>整车售价，走量定位</td>
+<td>2026Q3 <sup class="ev-mark"><a class="ev" href="#ev-P-P-002" title="查看证据：P:P-002">P</a></sup></td>
+</tr>
+<tr>
+<td>萤火虫 FIREFLY</td>
+<td>10–15 万元精品小车，已进欧洲挪威</td>
+<td>城市年轻用户与海外用户</td>
+<td>整车售价</td>
+<td>2026Q3 <sup class="ev-mark"><a class="ev" href="#ev-P-P-003" title="查看证据：P:P-003">P</a></sup></td>
+</tr>
+<tr>
+<td>NIO Power 充换电网络</td>
+<td>换电、充电、储能与能源资产运营</td>
+<td>车主与开放网络用户</td>
+<td>车电服务包、充换电服务费与网络权益</td>
+<td>2026-12 <sup class="ev-mark"><a class="ev" href="#ev-P-P-004" title="查看证据：P:P-004">P</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>2026Q3 三品牌交付：蔚来 62,500 辆<a class="ev" href="#ev-F-F-BRAND-NIO-Q3" title="查看证据：F:F-BRAND-NIO-Q3">F:BRAND-NIO-Q3</a>、乐道 27,728 辆<a class="ev" href="#ev-F-F-BRAND-ONVO-Q3" title="查看证据：F:F-BRAND-ONVO-Q3">F:BRAND-ONVO-Q3</a>、萤火虫 18,950 辆<a class="ev" href="#ev-F-F-BRAND-FIRE-Q3" title="查看证据：F:F-BRAND-FIRE-Q3">F:BRAND-FIRE-Q3</a>。累计交付至 2026 年 11 月达 1,366,462 辆<a class="ev" href="#ev-F-F-CUM-DELIV" title="查看证据：F:F-CUM-DELIV">F:CUM-DELIV</a>。渠道端有 166 家蔚来中心、374 家蔚来空间、439 家乐道门店、445 家服务中心、93 家交付中心<a class="ev" href="#ev-F-F-CHANNEL" title="查看证据：F:F-CHANNEL">F:CHANNEL</a>。</p>
+<p>收入结构上，车辆销售是主体：2026Q3 车辆销售收入 308.02 亿元、其他销售 31.52 亿元、总收入 339.55 亿元<a class="ev" href="#ev-F-F-Q3-VEH-REV" title="查看证据：F:F-Q3-VEH-REV">F:Q3-VEH-REV</a><a class="ev" href="#ev-F-F-Q3-OTHER-REV" title="查看证据：F:F-Q3-OTHER-REV">F:Q3-OTHER-REV</a>。公司处于品牌与渠道环节，上游电池/芯片议价权受限。</p>
+<h3>1.3 行业背景与发展情况</h3>
+<p>中国新能源乘用车已进入成熟期前段，渗透率高位、总量承压、供给仍在释放。2026 年 11 月新能源零售渗透率约 72.8%<a class="ev" href="#ev-F-F-IND-PEN" title="查看证据：F:F-IND-PEN">F:IND-PEN</a>；1–11 月乘用车累计零售 1,012.0 万辆（同比 -12.0%）、批发 1,512.5 万辆（+9.7%）、出口 502.1 万辆（+133.6%）<a class="ev" href="#ev-F-F-IND-RETAIL" title="查看证据：F:F-IND-RETAIL">F:IND-RETAIL</a>，内需收缩、出口与供给是主要增量。价格战贯穿全年，合资外资收缩、集中度小幅回落。</p>
+<p>供给端，传统车企电动化、新势力扩产与跨界入局并存，产能利用率与单车毛利承压；进入壁垒在品牌、渠道、三电与智驾投入，退出壁垒高、固定资产与研发沉没成本大。行业已不是“电车替代油车”的普惠红利，而是份额争夺与成本竞争；高端价格带虽有需求韧性，定价权并非行业赋予。政策端补贴退坡后以双积分、充电基础设施与出口规则为主，公司受共性监管约束，未依赖单一牌照或配额。</p>
+<h3>1.4 产业链与竞争格局</h3>
+<p>上游为电池、芯片、零部件与制造设备供应商（未披露前五大），下游为个人车主；战略与股权合作方包括吉利、智驾芯片子公司战投方、渠道体系与外部股东 CYVN。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>对象</th>
+<th>关系</th>
+<th>已确认证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>下游</td>
+<td>个人消费者（三品牌车主）</td>
+<td>客户</td>
+<td>散售个人购车，未披露前五大客户名称<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-01" title="查看证据：REL:REL-01">R</a></sup></td>
+</tr>
+<tr>
+<td>上游</td>
+<td>电池、芯片、零部件与制造供应商（未具名）</td>
+<td>供应商</td>
+<td>20-F 未单列前五大供应商<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-02" title="查看证据：REL:REL-02">R</a></sup></td>
+</tr>
+<tr>
+<td>合作</td>
+<td>吉利控股（NIO Power 战略股东，易易互联换电合作）</td>
+<td>合作</td>
+<td>2026-09-28 入股 30.0%<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-03" title="查看证据：REL:REL-03">R</a></sup></td>
+</tr>
+<tr>
+<td>合作</td>
+<td>CYVN Investments RSC Ltd.</td>
+<td>外部股东</td>
+<td>16.7% 经济、11.8% 投票权<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-04" title="查看证据：REL:REL-04">R</a></sup></td>
+</tr>
+<tr>
+<td>合作</td>
+<td>Shenji（GeniTech）智驾芯片外部战投</td>
+<td>合作</td>
+<td>战投 22.57 亿元，蔚来控股 62.7%<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-05" title="查看证据：REL:REL-05">R</a></sup></td>
+</tr>
+<tr>
+<td>渠道</td>
+<td>蔚来中心/空间、乐道门店、服务与交付中心</td>
+<td>渠道</td>
+<td>166+374+439+445+93 家<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-06" title="查看证据：REL:REL-06">R</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>直接竞品覆盖理想、小鹏、零跑等新势力，以及特斯拉和传统车企电动车型；小米汽车为未入库的潜在竞争者。可比口径财务对照如下（人民币亿元；特斯拉为美元百万）：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>公司</th>
+<th style="text-align:right">FY2025 收入</th>
+<th style="text-align:right">FY2025 归母净利</th>
+<th style="text-align:right">2026 前三季收入</th>
+<th style="text-align:right">2026 前三季归母净利</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>蔚来 NIO</td>
+<td style="text-align:right">874.88</td>
+<td style="text-align:right">-155.71</td>
+<td style="text-align:right">916.24</td>
+<td style="text-align:right">-14.46</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-REVENUE" title="查看证据：F:F-2026-9M-REVENUE">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-NP" title="查看证据：F:F-2026-9M-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>理想汽车</td>
+<td style="text-align:right">1,123.13</td>
+<td style="text-align:right">+11.24</td>
+<td style="text-align:right">774.84</td>
+<td style="text-align:right">-43.08</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LI-2025" title="查看证据：F:F-PEER-LI-2025">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LI-2025-NP" title="查看证据：F:F-PEER-LI-2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LI-9M" title="查看证据：F:F-PEER-LI-9M">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LI-9M-NP" title="查看证据：F:F-PEER-LI-9M-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>小鹏汽车</td>
+<td style="text-align:right">767.20</td>
+<td style="text-align:right">-11.39</td>
+<td style="text-align:right">570.53</td>
+<td style="text-align:right">-39.89</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-XPEV-2025" title="查看证据：F:F-PEER-XPEV-2025">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-XPEV-2025-NP" title="查看证据：F:F-PEER-XPEV-2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-XPEV-9M" title="查看证据：F:F-PEER-XPEV-9M">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-XPEV-9M-NP" title="查看证据：F:F-PEER-XPEV-9M-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>零跑汽车</td>
+<td style="text-align:right">647.32</td>
+<td style="text-align:right">+5.38</td>
+<td style="text-align:right">381.07（中报）</td>
+<td style="text-align:right">+2.08（中报）</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LEAP-2025" title="查看证据：F:F-PEER-LEAP-2025">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LEAP-2025-NP" title="查看证据：F:F-PEER-LEAP-2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LEAP-H1" title="查看证据：F:F-PEER-LEAP-H1">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LEAP-H1-NP" title="查看证据：F:F-PEER-LEAP-H1-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>特斯拉</td>
+<td style="text-align:right">94,827（百万美元）</td>
+<td style="text-align:right">+3,794（百万美元）</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-TSLA-2025" title="查看证据：F:F-PEER-TSLA-2025">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-TSLA-2025-NP" title="查看证据：F:F-PEER-TSLA-2025-NP">F</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+<p>对照看，2025 年理想与零跑全年盈利，小鹏小幅亏损，蔚来亏损额最大；2026 前三季新势力普遍承压，理想、小鹏转亏。蔚来收入体量居中上，但盈利能力在同梯队偏弱，高端定位尚未转化为利润；特斯拉在规模、垂直一体化与单车成本上显著领先，是成本标杆而非同档可比。</p>
+<h2 id="section-3">二、护城河与经济特征</h2>
+<p><strong>护城河档位：比较窄。</strong> <mark class="key">它有高端品牌心智、换电网络资源位和一定用户转换成本，但没有可验证的持续提价能力，ROIC 长期低于资本成本，按四档标准不到“中等”，更不到“宽阔”。</mark></p>
+<p>先过机制门。产品被需要：高端纯电与家庭出行需求真实存在。价格不受管制：整车价格由市场竞争决定。但“客户认为没有相近替代”不成立：30 万元以上有理想、特斯拉、传统豪华电动等同价选择，20–30 万与小车市场替代更多，换电体验难以构成排他性选择。三条缺一条，不是巴菲特定义的 franchise，最高只能评“比较窄”。</p>
+<p>机制类型主要是品牌（弱）、资源位与网络效应（换电/充换电站点）与转换成本（用户社区、车电服务关系），不具备成本规模优势。换电网络累计投入超 200 亿元、站点达 10,000 座<a class="ev" href="#ev-F-F-ENERGY" title="查看证据：F:F-ENERGY">F:ENERGY</a>，构成先发卡位；但重资产站点同时是成本负担，网络效应尚未在复购与溢价上形成闭环。</p>
+<p>定价权按结果检验。2025 年单车 ASP 23.58 万元<a class="ev" href="#ev-F-F-ASP-2025" title="查看证据：F:F-ASP-2025">F:ASP-2025</a>，2026Q3 ASP 28.21 万元<a class="ev" href="#ev-F-F-ASP-2026Q3" title="查看证据：F:F-ASP-2026Q3">F:ASP-2026Q3</a>，ASP 上行主要来自品牌结构与车型组合，而非主动提价守住份额。提价 10% 压力测试：同价位竞品产能与渠道充足，若全线涨价，用户有理想、特斯拉、传统豪华电动等可转，公司又未披露长期锁定合同，丢量概率较高；公司近年更多是跟随行业价格与配置竞争，没有“降价不跟、提价不丢量”的证据。</p>
+<p>资本回报是分水岭。2023–2025 年 ROIC 分别约 -215.4%、-195.8%、-130.5%<a class="ev" href="#ev-F-F-FY2023-ROIC" title="查看证据：F:F-FY2023-ROIC">F:FY2023-ROIC</a><a class="ev" href="#ev-F-F-FY2024-ROIC" title="查看证据：F:F-FY2024-ROIC">F:FY2024-ROIC</a><a class="ev" href="#ev-F-F-FY2025-ROIC" title="查看证据：F:F-FY2025-ROIC">F:FY2025-ROIC</a>，均为大幅负值、远低于基准 WACC 11.5%；连续亏损未确认税盾，NOPAT 为负。投入资本分母受净现金结构影响较小，ROIC 方向可靠、绝对值不宜外推。增量 ROIC 因投入资本近零且下降而失真，不纳入定档。超额回报既未来自终端定价，也未来自单位成本优势，规模摊薄与上游议价不足以把档位抬到中等。</p>
+<p>方向判断：护城河持平偏收窄。毛利率从 2021 年 18.9% 一路降到 2023 年 5.5%，2025 年回升到 13.6%<a class="ev" href="#ev-F-F-FY2021-GM" title="查看证据：F:F-FY2021-GM">F:FY2021-GM</a><a class="ev" href="#ev-F-F-FY2023-GM" title="查看证据：F:F-FY2023-GM">F:FY2023-GM</a><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F:FY2025-GM</a>，修复主要靠组合改善与成本控制，尚待连续两年验证。</p>
+<p>升档条件：连续三年 ROIC 回升至资本成本以上；高端车型份额稳定且提价不丢量；换电网络形成可计量的复购与溢价。降档条件：综合毛利率连续两季跌破 15%；乐道/萤火虫份额回落；站点投入继续拖累现金流而用户粘性指标（复购、转介绍）无改善；被竞品换电/超充网络追平。</p>
+<h3>2.1 价值创造与价值捕获</h3>
+<p>蔚来为用户解决了高端纯电出行与补能焦虑，创造了品牌与服务价值；但价值捕获偏弱：2025 年毛利 119.16 亿元、归母仍亏 155.71 亿元<a class="ev" href="#ev-F-F-FY2025-GP" title="查看证据：F:F-FY2025-GP">F:FY2025-GP</a><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a>，创造的价值主要被电池/零部件成本、研发与渠道网络投入、财务费用占用。剩余利润能否留在公司，取决于单车毛利能否覆盖费用与资本投入。</p>
+<h2 id="section-4">三、财务质量与资本效率</h2>
+<h3>3.1 财务美化与造假风险标注</h3>
+<p><strong>财务美化与造假风险标注：</strong> 关注（2 项关注：非经常性损益依赖、应收与关联方占款）</p>
+<p>十项核对中，未见异常项；两项关注，其余为无法判断（缺字段，未默认正常）。</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">最近值/事实</th>
+<th>对照阈值</th>
+<th>判定</th>
+<th>影响与证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>非经常性损益依赖</td>
+<td style="text-align:right">Q3 利息及投资收益 10.48 亿元，其中含对外股权公允价值收益（长鑫科技股权约 8.4 亿元，待年报复核）<sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-INT-INCOME" title="查看证据：F:F-Q3-INT-INCOME">F</a></sup>；GAAP 归母亏损 2.287 亿、Non-GAAP 归母 8.287 亿<sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-NONGAAP-NP" title="查看证据：F:F-Q3-NONGAAP-NP">F</a></sup></td>
+<td>非经常性损益/归母 &gt;10% 关注、&gt;25% 异常</td>
+<td>关注</td>
+<td>剔除公允价值收益后 GAAP 亏损扩大；利润对投资收益与 Non-GAAP 调节敏感，不能用 Non-GAAP 归母直接代表经营盈利。</td>
+</tr>
+<tr>
+<td>应收与关联方占款</td>
+<td style="text-align:right">2026-09-30 关联方应收 147.10 亿元、应收票据账款 100.95 亿元<sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-TA" title="查看证据：F:F-2026-9M-TA">F</a></sup></td>
+<td>应收增速−营收增速 &gt;10pp 关注；关联方占比高关注</td>
+<td>关注</td>
+<td>关联方应收规模大，需持续核对交易背景、定价公允性与回款；2026 前三季收入 916.24 亿元，关联方应收占收入比偏高。</td>
+</tr>
+</tbody>
+</table></div>
+<details class="report-fold"><summary>展开：财务美化与造假风险十项核对表</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>指标</th>
+<th>最近值</th>
+<th>对照阈值</th>
+<th>判定</th>
+<th>证据或缺口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>研发费用资本化</td>
+<td>2025 研发费用约 106.05 亿元；缺资本化金额与开发支出余额</td>
+<td>资本化率 &gt;15% 关注、&gt;30% 异常</td>
+<td>无法判断</td>
+<td>年报研发投入表与开发支出附注未取得拆分</td>
+</tr>
+<tr>
+<td>2</td>
+<td>无形资产与商誉膨胀</td>
+<td>2025 无形资产净额 0.296 亿元，规模很小；无大额商誉敞口</td>
+<td>（无形+商誉）/归母净资产 &gt;20% 关注、&gt;40% 异常</td>
+<td>正常</td>
+<td>以内部孵化+少数股权融资为主，无大额溢价收购<sup class="ev-mark"><a class="ev" href="#ev-S-SRC-XBRL-20F" title="查看证据：S:SRC-XBRL-20F">S</a></sup></td>
+</tr>
+<tr>
+<td>3</td>
+<td>非经常性损益依赖</td>
+<td>Q3 利息投资收益 10.48 亿、含公允价值收益；Non-GAAP 与 GAAP 归母差距大</td>
+<td>非经/归母 &gt;10% 关注、&gt;25% 异常</td>
+<td>关注</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-INT-INCOME" title="查看证据：F:F-Q3-INT-INCOME">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-NONGAAP-NP" title="查看证据：F:F-Q3-NONGAAP-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>4</td>
+<td>应收与营收背离</td>
+<td>关联方应收 147.10 亿、应收票据账款 100.95 亿；缺连续两年余额序列</td>
+<td>增速差 &gt;10pp 关注、&gt;20pp 异常</td>
+<td>关注</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-TA" title="查看证据：F:F-2026-9M-TA">F</a></sup>，待年报对账龄与坏账</td>
+</tr>
+<tr>
+<td>5</td>
+<td>存货与营收背离</td>
+<td>2026-09-30 存货 102.10 亿元；缺连续两年存货余额</td>
+<td>存货增速−营收增速 &gt;15pp 关注、&gt;30pp 异常</td>
+<td>无法判断</td>
+<td>季度公告未给完整存货趋势</td>
+</tr>
+<tr>
+<td>6</td>
+<td>现金流与利润背离</td>
+<td>2025 CFO +29.93 亿，2024 -78.49 亿、2023 -13.82 亿；2026 9M 现金流表未披露</td>
+<td>净现比 &lt;0.8 关注、&lt;0.5 异常</td>
+<td>无法判断</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-CFO" title="查看证据：F:F-2026-9M-CFO">F</a></sup></td>
+</tr>
+<tr>
+<td>7</td>
+<td>存贷双高（大存大贷）</td>
+<td>现金类与有息负债并存；受限现金 165.02 亿，缺利息收支明细</td>
+<td>货币资金与有息负债均 &gt;15% 总资产关注</td>
+<td>无法判断</td>
+<td>受限资金占比与利息收入率待年报核对</td>
+</tr>
+<tr>
+<td>8</td>
+<td>其他应收款与预付款异常</td>
+<td>预付及其他流动资产 50.03 亿；关联方往来需拆</td>
+<td>占归母净资产 &gt;10% 关注、&gt;20% 异常</td>
+<td>无法判断</td>
+<td>缺其他应收按性质拆分</td>
+</tr>
+<tr>
+<td>9</td>
+<td>在建工程与折旧政策</td>
+<td>固定资产净额 242.79 亿；缺在建工程与折旧年限对照</td>
+<td>在建工程/固定资产 &gt;30% 关注</td>
+<td>无法判断</td>
+<td>底稿未收录在建工程明细</td>
+</tr>
+<tr>
+<td>10</td>
+<td>审计监管与治理信号</td>
+<td>美国证券集体诉讼计提准备 2.694 亿，待和解定稿与法院批准；未见立案/非标/资金占用披露</td>
+<td>非标、立案、差错更正异常</td>
+<td>关注</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-LIT" title="查看证据：F:F-Q3-LIT">F</a></sup>，跟踪诉讼结果与审计意见</td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<figure class="data-chart"><figcaption><strong>营收趋势</strong><span class="chart-unit">亿人民币</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:41.303950%"></span></span><span class="chart-value">361.36</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:56.315152%"></span></span><span class="chart-value">492.69</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:63.572147%"></span></span><span class="chart-value">556.18</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:75.132590%"></span></span><span class="chart-value">657.32</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:-0.000000%"><span class="bar" data-reference="scenario" style="--left:-0.000000%;--width:100.000000%"></span></span><span class="chart-value">874.88</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>0</small><small>874.88</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-REVENUE" title="查看证据：F:F-FY2021-REVENUE">F:FY2021-REVENUE</a> <a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F:FY2022-REVENUE</a> <a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F:FY2023-REVENUE</a> <a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F:FY2024-REVENUE</a> <a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F:FY2025-REVENUE</a></p></figure><figure class="data-chart"><figcaption><strong>净资产收益率趋势</strong><span class="chart-unit">%</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:83.439642%;--width:16.560358%"></span></span><span class="chart-value">-27.78</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:68.608048%;--width:31.391952%"></span></span><span class="chart-value">-52.66</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:57.406855%;--width:42.593145%"></span></span><span class="chart-value">-71.45</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:100.000000%"></span></span><span class="chart-value">-167.75</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:26.873323%;--width:73.126677%"></span></span><span class="chart-value">-122.67</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-167.75</small><small>0.00</small></span></div><p class="chart-source">完整财年，年报披露的加权平均口径。<a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F:FY2021-ROE</a> <a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F:FY2022-ROE</a> <a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F:FY2023-ROE</a> <a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a> <a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a></p></figure><figure class="data-chart"><figcaption><strong>归母净利润趋势</strong><span class="chart-unit">亿人民币</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:53.340983%;--width:46.659017%"></span></span><span class="chart-value">-105.72</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:35.744549%;--width:64.255451%"></span></span><span class="chart-value">-145.59</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:6.668726%;--width:93.331274%"></span></span><span class="chart-value">-211.47</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:100.000000%"></span></span><span class="chart-value">-226.58</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:100.000000%"><span class="bar" data-reference="scenario" style="--left:31.278136%;--width:68.721864%"></span></span><span class="chart-value">-155.71</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-226.58</small><small>0</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-NP" title="查看证据：F:F-FY2021-NP">F:FY2021-NP</a> <a class="ev" href="#ev-F-F-FY2022-NP" title="查看证据：F:F-FY2022-NP">F:FY2022-NP</a> <a class="ev" href="#ev-F-F-FY2023-NP" title="查看证据：F:F-FY2023-NP">F:FY2023-NP</a> <a class="ev" href="#ev-F-F-FY2024-NP" title="查看证据：F:F-FY2024-NP">F:FY2024-NP</a> <a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a></p></figure><figure class="data-chart"><figcaption><strong>经营活动现金流趋势</strong><span class="chart-unit">亿人民币</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:72.394392%"><span class="bar" data-reference="scenario" style="--left:72.394392%;--width:18.133186%"></span></span><span class="chart-value">19.66</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:72.394392%"><span class="bar" data-reference="scenario" style="--left:36.736764%;--width:35.657628%"></span></span><span class="chart-value">-38.66</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:72.394392%"><span class="bar" data-reference="scenario" style="--left:59.647666%;--width:12.746726%"></span></span><span class="chart-value">-13.82</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:72.394392%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:72.394392%"></span></span><span class="chart-value">-78.49</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:72.394392%"><span class="bar" data-reference="scenario" style="--left:72.394392%;--width:27.605608%"></span></span><span class="chart-value">29.93</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-78.49</small><small>29.93</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F:FY2021-CFO</a> <a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a> <a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a> <a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a> <a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a></p></figure><figure class="data-chart"><figcaption><strong>投资活动现金流趋势</strong><span class="chart-unit">亿人民币</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:79.292124%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:79.292124%"></span></span><span class="chart-value">-397.65</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:79.292124%"><span class="bar" data-reference="scenario" style="--left:79.292124%;--width:20.707876%"></span></span><span class="chart-value">103.85</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:79.292124%"><span class="bar" data-reference="scenario" style="--left:57.587238%;--width:21.704885%"></span></span><span class="chart-value">-108.85</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:79.292124%"><span class="bar" data-reference="scenario" style="--left:69.405783%;--width:9.886341%"></span></span><span class="chart-value">-49.58</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:79.292124%"><span class="bar" data-reference="scenario" style="--left:56.440678%;--width:22.851446%"></span></span><span class="chart-value">-114.6</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-397.65</small><small>103.85</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F:FY2021-CFI</a> <a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F:FY2022-CFI</a> <a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F:FY2023-CFI</a> <a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a> <a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a></p></figure><figure class="data-chart"><figcaption><strong>筹资活动现金流趋势</strong><span class="chart-unit">亿人民币</span></figcaption><ul class="bars"><li><span>2021 财年</span><span class="track" aria-hidden="true" style="--zero:5.519314%"><span class="bar" data-reference="scenario" style="--left:5.519314%;--width:61.918098%"></span></span><span class="chart-value">181.29</span></li><li><span>2022 财年</span><span class="track" aria-hidden="true" style="--zero:5.519314%"><span class="bar" data-reference="scenario" style="--left:0.000000%;--width:5.519314%"></span></span><span class="chart-value">-16.16</span></li><li><span>2023 财年</span><span class="track" aria-hidden="true" style="--zero:5.519314%"><span class="bar" data-reference="scenario" style="--left:5.519314%;--width:94.480686%"></span></span><span class="chart-value">276.63</span></li><li><span>2024 财年</span><span class="track" aria-hidden="true" style="--zero:5.519314%"><span class="bar" data-reference="scenario" style="--left:5.519314%;--width:6.052119%"></span></span><span class="chart-value">17.72</span></li><li><span>2025 财年</span><span class="track" aria-hidden="true" style="--zero:5.519314%"><span class="bar" data-reference="scenario" style="--left:5.519314%;--width:23.375115%"></span></span><span class="chart-value">68.44</span></li></ul><div class="chart-scale" aria-hidden="true"><span><small>-16.16</small><small>276.63</small></span></div><p class="chart-source">完整财年。<a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F:FY2021-CFF</a> <a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F:FY2022-CFF</a> <a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a> <a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F:FY2024-CFF</a> <a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a></p></figure><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">指标</th><th scope="col">2021 财年</th><th scope="col">2022 财年</th><th scope="col">2023 财年</th><th scope="col">2024 财年</th><th scope="col">2025 财年</th></tr></thead><tbody><tr><th scope="row">营收（亿人民币）</th><td>361.36 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-REVENUE" title="查看证据：F:F-FY2021-REVENUE">F</a></sup></td><td>492.69 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-REVENUE" title="查看证据：F:F-FY2022-REVENUE">F</a></sup></td><td>556.18 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-REVENUE" title="查看证据：F:F-FY2023-REVENUE">F</a></sup></td><td>657.32 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-REVENUE" title="查看证据：F:F-FY2024-REVENUE">F</a></sup></td><td>874.88 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F</a></sup></td></tr><tr><th scope="row">营收同比</th><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td></tr><tr><th scope="row">毛利率</th><td>18.88% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-GM" title="查看证据：F:F-FY2021-GM">F</a></sup></td><td>10.44% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-GM" title="查看证据：F:F-FY2022-GM">F</a></sup></td><td>5.49% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-GM" title="查看证据：F:F-FY2023-GM">F</a></sup></td><td>9.88% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-GM" title="查看证据：F:F-FY2024-GM">F</a></sup></td><td>13.62% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup></td></tr><tr><th scope="row">净利率</th><td>-29.26% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NM" title="查看证据：F:F-FY2021-NM">F</a></sup></td><td>-29.55% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NM" title="查看证据：F:F-FY2022-NM">F</a></sup></td><td>-38.02% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NM" title="查看证据：F:F-FY2023-NM">F</a></sup></td><td>-34.47% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NM" title="查看证据：F:F-FY2024-NM">F</a></sup></td><td>-17.8% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NM" title="查看证据：F:F-FY2025-NM">F</a></sup></td></tr><tr><th scope="row">净资产收益率</th><td>-27.78% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ROE" title="查看证据：F:F-FY2021-ROE">F</a></sup></td><td>-52.66% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ROE" title="查看证据：F:F-FY2022-ROE">F</a></sup></td><td>-71.45% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ROE" title="查看证据：F:F-FY2023-ROE">F</a></sup></td><td>-167.75% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F</a></sup></td><td>-122.67% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F</a></sup></td></tr><tr><th scope="row">资产负债率</th><td>54.08% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-DA" title="查看证据：F:F-FY2021-DA">F</a></sup></td><td>71.28% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-DA" title="查看证据：F:F-FY2022-DA">F</a></sup></td><td>74.79% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-DA" title="查看证据：F:F-FY2023-DA">F</a></sup></td><td>87.45% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-DA" title="查看证据：F:F-FY2024-DA">F</a></sup></td><td>89.8% <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F</a></sup></td></tr><tr><th scope="row">归母净利润（亿人民币）</th><td>-105.72 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-NP" title="查看证据：F:F-FY2021-NP">F</a></sup></td><td>-145.59 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-NP" title="查看证据：F:F-FY2022-NP">F</a></sup></td><td>-211.47 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-NP" title="查看证据：F:F-FY2023-NP">F</a></sup></td><td>-226.58 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-NP" title="查看证据：F:F-FY2024-NP">F</a></sup></td><td>-155.71 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润</th><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-ADJNP" title="查看证据：F:F-FY2021-ADJNP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-ADJNP" title="查看证据：F:F-FY2022-ADJNP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ADJNP" title="查看证据：F:F-FY2023-ADJNP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-ADJNP" title="查看证据：F:F-FY2024-ADJNP">F</a></sup></td><td>不适用 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ADJNP" title="查看证据：F:F-FY2025-ADJNP">F</a></sup></td></tr><tr><th scope="row">扣非或当地可比利润同比</th><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td><td>未取得</td></tr><tr><th scope="row">经营活动现金流（亿人民币）</th><td>19.66 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F</a></sup></td><td>-38.66 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F</a></sup></td><td>-13.82 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F</a></sup></td><td>-78.49 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F</a></sup></td><td>29.93 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F</a></sup></td></tr><tr><th scope="row">投资活动现金流（亿人民币）</th><td>-397.65 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F</a></sup></td><td>103.85 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFI" title="查看证据：F:F-FY2022-CFI">F</a></sup></td><td>-108.85 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFI" title="查看证据：F:F-FY2023-CFI">F</a></sup></td><td>-49.58 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F</a></sup></td><td>-114.6 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F</a></sup></td></tr><tr><th scope="row">筹资活动现金流（亿人民币）</th><td>181.29 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2021-CFF" title="查看证据：F:F-FY2021-CFF">F</a></sup></td><td>-16.16 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2022-CFF" title="查看证据：F:F-FY2022-CFF">F</a></sup></td><td>276.63 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F</a></sup></td><td>17.72 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2024-CFF" title="查看证据：F:F-FY2024-CFF">F</a></sup></td><td>68.44 <sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F</a></sup></td></tr></tbody></table></div>
+<p>五年趋势：营收从 361.36 亿元增至 874.88 亿元，复合增速约 24.7%；归母净利润从 -105.72 亿元到 -155.71 亿元，2023 年谷底 -211.47 亿元<a class="ev" href="#ev-F-F-FY2021-REVENUE" title="查看证据：F:F-FY2021-REVENUE">F:FY2021-REVENUE</a><a class="ev" href="#ev-F-F-FY2025-REVENUE" title="查看证据：F:F-FY2025-REVENUE">F:FY2025-REVENUE</a><a class="ev" href="#ev-F-F-FY2021-NP" title="查看证据：F:F-FY2021-NP">F:FY2021-NP</a><a class="ev" href="#ev-F-F-FY2023-NP" title="查看证据：F:F-FY2023-NP">F:FY2023-NP</a><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a>。扣非净利润 2021–2025 未取得同口径披露，记为不适用，不以其替代 GAAP 归母判断。毛利率 18.9%→10.4%→5.5%→9.9%→13.6%<a class="ev" href="#ev-F-F-FY2021-GM" title="查看证据：F:F-FY2021-GM">F:FY2021-GM</a><a class="ev" href="#ev-F-F-FY2022-GM" title="查看证据：F:F-FY2022-GM">F:FY2022-GM</a><a class="ev" href="#ev-F-F-FY2023-GM" title="查看证据：F:F-FY2023-GM">F:FY2023-GM</a><a class="ev" href="#ev-F-F-FY2024-GM" title="查看证据：F:F-FY2024-GM">F:FY2024-GM</a><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F:FY2025-GM</a>，归母净利率 -29.3%→-29.6%→-38.0%→-34.5%→-17.8%<a class="ev" href="#ev-F-F-FY2021-NM" title="查看证据：F:F-FY2021-NM">F:FY2021-NM</a><a class="ev" href="#ev-F-F-FY2022-NM" title="查看证据：F:F-FY2022-NM">F:FY2022-NM</a><a class="ev" href="#ev-F-F-FY2023-NM" title="查看证据：F:F-FY2023-NM">F:FY2023-NM</a><a class="ev" href="#ev-F-F-FY2024-NM" title="查看证据：F:F-FY2024-NM">F:FY2024-NM</a><a class="ev" href="#ev-F-F-FY2025-NM" title="查看证据：F:F-FY2025-NM">F:FY2025-NM</a>，亏损幅度 2025 年明显收窄。资产负债率 54.1%→71.3%→74.8%→87.4%→89.8%<a class="ev" href="#ev-F-F-FY2021-DA" title="查看证据：F:F-FY2021-DA">F:FY2021-DA</a><a class="ev" href="#ev-F-F-FY2022-DA" title="查看证据：F:F-FY2022-DA">F:FY2022-DA</a><a class="ev" href="#ev-F-F-FY2023-DA" title="查看证据：F:F-FY2023-DA">F:FY2023-DA</a><a class="ev" href="#ev-F-F-FY2024-DA" title="查看证据：F:F-FY2024-DA">F:FY2024-DA</a><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F:FY2025-DA</a>，杠杆抬升明显。ROE 因权益基数被亏损侵蚀而失真（2024 -167.8%、2025 -122.7%），不作为门槛，仅看方向：权益被持续亏损消耗<a class="ev" href="#ev-F-F-FY2024-ROE" title="查看证据：F:F-FY2024-ROE">F:FY2024-ROE</a><a class="ev" href="#ev-F-F-FY2025-ROE" title="查看证据：F:F-FY2025-ROE">F:FY2025-ROE</a>。</p>
+<p>现金流三年波动大：2021 CFO +19.66 亿、2022 -38.66 亿、2023 -13.82 亿、2024 -78.49 亿、2025 +29.93 亿<a class="ev" href="#ev-F-F-FY2021-CFO" title="查看证据：F:F-FY2021-CFO">F:FY2021-CFO</a><a class="ev" href="#ev-F-F-FY2022-CFO" title="查看证据：F:F-FY2022-CFO">F:FY2022-CFO</a><a class="ev" href="#ev-F-F-FY2023-CFO" title="查看证据：F:F-FY2023-CFO">F:FY2023-CFO</a><a class="ev" href="#ev-F-F-FY2024-CFO" title="查看证据：F:F-FY2024-CFO">F:FY2024-CFO</a><a class="ev" href="#ev-F-F-FY2025-CFO" title="查看证据：F:F-FY2025-CFO">F:FY2025-CFO</a>；投资现金流 2021 -397.65 亿、2024 -49.58 亿、2025 -114.60 亿，主要投向产能、网络与投资；筹资现金流 2023 +276.63 亿、2025 +68.44 亿，扩张主要靠股权与债权融资补足<a class="ev" href="#ev-F-F-FY2021-CFI" title="查看证据：F:F-FY2021-CFI">F:FY2021-CFI</a><a class="ev" href="#ev-F-F-FY2024-CFI" title="查看证据：F:F-FY2024-CFI">F:FY2024-CFI</a><a class="ev" href="#ev-F-F-FY2025-CFI" title="查看证据：F:F-FY2025-CFI">F:FY2025-CFI</a><a class="ev" href="#ev-F-F-FY2023-CFF" title="查看证据：F:F-FY2023-CFF">F:FY2023-CFF</a><a class="ev" href="#ev-F-F-FY2025-CFF" title="查看证据：F:F-FY2025-CFF">F:FY2025-CFF</a>。2026 前三季 CFO/CFI/CFF 季度公告未披露具体数值，公司仅定性称 Q3 经营现金流为正、扣资本开支后为正，该项记为缺口。</p>
+<h3>3.2 ROE 经营特性与杜邦拆解</h3>
+<p>属低利润、高周转倾向叠加高杠杆的混合型：净利率为负，资产周转受重资产网络与产能拖累，权益乘数因累计亏损和有息负债而抬高。ROE 负值主要由负净利率驱动，杠杆在放大亏损而非放大回报；随着权益基数收缩，ROE 比率失真，应回到 ROIC 与现金流判断资本效率。</p>
+<h3>3.3 正常化盈利与现金流质量</h3>
+<p>报表盈利到正常化盈利需剔除：对外股权公允价值变动收益、证券诉讼准备、股份支付（Q3 6.013 亿元<a class="ev" href="#ev-F-F-SBC-Q3" title="查看证据：F:F-SBC-Q3">F:SBC-Q3</a>）等。SBC 视为真实人工成本，不从自由现金流加回。2026Q3 GAAP 归母亏损 2.287 亿元，Non-GAAP 归母 8.287 亿元，差额主要为 SBC、公允价值与诉讼准备等调节项<a class="ev" href="#ev-F-F-Q3-NONGAAP-NP" title="查看证据：F:F-Q3-NONGAAP-NP">F:Q3-NONGAAP-NP</a>；不能把 Non-GAAP 利润当作经营现金创造能力。营运资本上，应付账款/票据占用上游资金较大（2026-09-30 应付票据账款 624.06 亿元），需区分可持续经营条款与供应链融资性占用。</p>
+<h3>3.4 资产属性与扩张成本</h3>
+<p>整车是重资产业务：产能、渠道与换电网络都需要前置投入。2023–2025 年 capex 分别约 143.41 亿、91.42 亿、60.65 亿元，产能高峰已过、资本开支收敛，但换电站点与研发仍需持续投入。每增加一单位销量仍要配套产能、渠道与补能资源，边际扩张成本下降幅度有限。</p>
+<h3>3.5 股东盈余与维持经营现金检验</h3>
+<p>基期 owner earnings 仍为负：以 GAAP 口径，归母净利加折旧摊销等非现金项、减维持性资本开支与必要营运资金增加后，尚未形成正的股东盈余；公司当前仍处于“用融资维持竞争位置”的阶段。维持性投入难以从扩张投入中干净拆分，2026 前三季现金流表缺失，是本项的主要证据缺口。</p>
+<h2 id="section-5">四、管理层、治理与资本配置</h2>
+<p class="verdict"><strong>增减持筛选无法判断</strong></p><p>本次仅解析 SEC EDGAR submissions API recent 清单内 11 份 Form 4（申报日 2026-06-01 至 2026-11-23）；2021–2025 年 Form 4 不在 recent 清单内、未纳入本次检索。11 份交易代码均为 M（RSU/期权行权）、F（代扣税卖出）、A（授予），未见 P（公开市场买入）或 S（公开市场卖出）；李斌本人 2026 年无 Form 4。因窗口有限，不对 2021–2025 年内部人增减持下绝对结论。</p>
+<p><strong>治理结论：未触发否决，但利益一致性证据有限。</strong> 本次检索窗口内的内部人记录均为非主动交易，未见公开市场主动买卖；受检索范围限制，不对历史年度下绝对结论。</p>
+<p>控制权与激励：李斌以 WVR 保留 33.9% 投票权，经济持股 7.1%<a class="ev" href="#ev-F-F-CTRL-LI" title="查看证据：F:F-CTRL-LI">F:CTRL-LI</a>；2026-03-06 董事会向李斌授予 248,454,460 股 RSU，分十批归属，条件为市值与净利润绩效目标及在任<a class="ev" href="#ev-F-F-INC-LI" title="查看证据：F:F-INC-LI">F:INC-LI</a>。双层股权下创始人控制权稳固，中小股东对重大决策的影响有限。</p>
+<p>内部人台账（SEC Form 4，2026-06-01 至 2026-11-23）：11 份申报全部为 M（RSU/期权行权）、F（代扣税卖出）、A（授予），无 P（公开市场买入）或 S（公开市场卖出）；李斌本人 2026 年无 Form 4。</p>
+<details class="report-fold"><summary>内部人交易逐笔台账（11 份，均为非主动）</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>申报日</th>
+<th>主体</th>
+<th>角色</th>
+<th>性质</th>
+<th style="text-align:right">股数</th>
+<th>方式</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-06-01</td>
+<td>Qu Yu（CFO 曲玉）</td>
+<td>高管</td>
+<td>行权/代扣税/授予</td>
+<td style="text-align:right">200,000</td>
+<td>M+F+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-001" title="查看证据：INS:INS-2026-001">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-06-01</td>
+<td>Zhou Xin（EVP 周欣）</td>
+<td>高管</td>
+<td>行权/代扣税/授予</td>
+<td style="text-align:right">200,000</td>
+<td>M+F+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-002" title="查看证据：INS:INS-2026-002">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-06-01</td>
+<td>Qin Lihong（总裁秦力洪）</td>
+<td>高管</td>
+<td>行权/代扣税/授予</td>
+<td style="text-align:right">300,000</td>
+<td>M+F+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-003" title="查看证据：INS:INS-2026-003">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-09-01</td>
+<td>Qu Yu（CFO 曲玉）</td>
+<td>高管</td>
+<td>行权/代扣税/授予</td>
+<td style="text-align:right">245,000</td>
+<td>M+F+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-004" title="查看证据：INS:INS-2026-004">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-09-01</td>
+<td>Zhou Xin（EVP 周欣）</td>
+<td>高管</td>
+<td>行权/授予</td>
+<td style="text-align:right">200,000</td>
+<td>M+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-005" title="查看证据：INS:INS-2026-005">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-09-01</td>
+<td>Qin Lihong（总裁秦力洪）</td>
+<td>高管</td>
+<td>行权/代扣税/授予</td>
+<td style="text-align:right">300,000</td>
+<td>M+F+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-006" title="查看证据：INS:INS-2026-006">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-09-14</td>
+<td>Lee Denny Ting Bun（独董）</td>
+<td>独董</td>
+<td>行权/授予</td>
+<td style="text-align:right">131,869</td>
+<td>M+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-007" title="查看证据：INS:INS-2026-007">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td>Wu Hai（独董）</td>
+<td>独董</td>
+<td>行权/授予</td>
+<td style="text-align:right">85,803</td>
+<td>M+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-008" title="查看证据：INS:INS-2026-008">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td>Long Annabelle Yu（独董）</td>
+<td>独董</td>
+<td>行权/授予</td>
+<td style="text-align:right">85,803</td>
+<td>M+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-009" title="查看证据：INS:INS-2026-009">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-11-06</td>
+<td>Wen Yonggang（独董）</td>
+<td>独董</td>
+<td>行权/授予</td>
+<td style="text-align:right">78,003</td>
+<td>M+DV M</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-010" title="查看证据：INS:INS-2026-010">I</a></sup></td>
+</tr>
+<tr>
+<td>2026-11-23</td>
+<td>Lee Denny Ting Bun（独董）</td>
+<td>独董</td>
+<td>授予</td>
+<td style="text-align:right">246,407</td>
+<td>A</td>
+<td><sup class="ev-mark"><a class="ev" href="#ev-INS-INS-2026-011" title="查看证据：INS:INS-2026-011">I</a></sup></td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<p>检索范围限制：上述仅覆盖 SEC EDGAR recent 清单内 2026 年 11 份 Form 4；2021–2025 年记录不在 recent 清单、未纳入本次检索，因此无法对历史年度的主动买卖方向下结论。CFO、EVP、总裁的 F 类卖出为代扣税行权，不等于主动套现；在本次检索窗口内未检索到控制层公开市场主动卖出的公告记录。</p>
+<p>资本配置：公司以内部孵化加少数股权融资为主，未进行大额溢价并购，商誉风险低；子公司层面引入战投（Shenji 22.57 亿元、NIO Power 吉利入股）以分拆融资减轻母公司现金压力<a class="ev" href="#ev-F-F-SHENJI" title="查看证据：F:F-SHENJI">F:SHENJI</a><a class="ev" href="#ev-F-F-POWER-FIN" title="查看证据：F:F-POWER-FIN">F:POWER-FIN</a>。分红与回购记录有限，扩张资金主要来自股权融资、债务与经营现金流。杠杆方面，有息负债与租赁负债并存，2026-09-30 可赎回 NCI 108.019 亿元属优先索取权；利息保障能力弱，融资环境收紧会放大风险。</p>
+<p>管理层质地：团队执行力与产品节奏可验证（三品牌并行、能源网络铺开、新车型按期发布）；但激励授予与绩效目标偏松、WVR 集中控制权、披露上未充分拆分业务板块与合同期限，是治理折价项。未见财务造假、重大会计差错、大股东非经营性占资或违规担保的披露。</p>
+<h2 id="section-6">五、增长与关键变量</h2>
+<h3>5.1 增长驱动力归因</h3>
+<p>历史增长主要来自销量扩张：交付从 2023 年 160,038 辆到 2024 年 221,970 辆、2025 年 326,028 辆<a class="ev" href="#ev-F-F-DELIV-2023" title="查看证据：F:F-DELIV-2023">F:DELIV-2023</a><a class="ev" href="#ev-F-F-DELIV-2024" title="查看证据：F:F-DELIV-2024">F:DELIV-2024</a><a class="ev" href="#ev-F-F-DELIV-2025" title="查看证据：F:F-DELIV-2025">F:DELIV-2025</a>，2026 年 1–11 月 368,870 辆<a class="ev" href="#ev-F-F-DELIV-2026-11" title="查看证据：F:F-DELIV-2026-11">F:DELIV-2026-11</a>。增长来自乐道/萤火虫放量与品牌组合，而非单车提价；利润改善则依赖规模效应与单车成本下行。外延并购贡献很小，增长基本是内生投入驱动。</p>
+<p>2026Q4 指引交付 10.10–10.40 万辆、同比 -19.1%~-16.7%，收入 294.05–305.95 亿元、同比 -15.1%~-11.7%<a class="ev" href="#ev-F-F-GUIDE-Q4" title="查看证据：F:F-GUIDE-Q4">F:GUIDE-Q4</a>，短期销量与收入承压，说明行业竞争下放量节奏并非线性。</p>
+<h3>5.2 新增增长的价值判断</h3>
+<p>新增销量能否创造价值，取决于单车毛利能否覆盖增量研发、渠道、站点与营运资本。当前单车毛利仍需摊销大额费用，增长若伴随持续 capex 与现金消耗，会稀释普通股价值；只有当增量订单的税后经营收益高于资本成本，放量才提升股东价值。这也是基准情景把利润率转正放在 2028 年之后的原因。</p>
+<h3>5.3 长期关键变量与预测边界</h3>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>变量</th>
+<th>当前证据</th>
+<th>对估值的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>综合毛利率</td>
+<td>2026Q3 17.2%<sup class="ev-mark"><a class="ev" href="#ev-F-F-Q3-GM" title="查看证据：F:F-Q3-GM">F</a></sup></td>
+<td>每降 2–3pp，稳态利润与权益价值显著下修</td>
+</tr>
+<tr>
+<td>新车型爬坡</td>
+<td>全新 ET5T 2027H1 交付、全新 ES6 2027H1 发布；大圆柱电池预计 2027Q4 装车（卖方假设）</td>
+<td>决定 2027–2028 销量与成本曲线</td>
+</tr>
+<tr>
+<td>经营现金流与现金跑道</td>
+<td>在手现金及投资约 630 亿元<sup class="ev-mark"><a class="ev" href="#ev-F-F-CASH-RESERVE" title="查看证据：F:F-CASH-RESERVE">F</a></sup>；9M 现金流表缺失</td>
+<td>持续为负则融资与稀释压力上升</td>
+</tr>
+<tr>
+<td>三品牌份额</td>
+<td>乐道、萤火虫合计 46,678 辆/季</td>
+<td>走量品牌能否站稳 20–30 万与小车市场</td>
+</tr>
+<tr>
+<td>能源网络变现</td>
+<td>10,000 座站点、换电超 1.3 亿次<sup class="ev-mark"><a class="ev" href="#ev-F-F-ENERGY" title="查看证据：F:F-ENERGY">F</a></sup></td>
+<td>网络对外输出与合作能否形成增量利润</td>
+</tr>
+<tr>
+<td>价格战与出口</td>
+<td>行业零售收缩、出口高增<sup class="ev-mark"><a class="ev" href="#ev-F-F-IND-RETAIL" title="查看证据：F:F-IND-RETAIL">F</a></sup></td>
+<td>国内份额与海外节奏共同决定收入</td>
+</tr>
+</tbody>
+</table></div>
+<p>两条基率对照：造车新势力中能持续实现规模盈利的是少数，多数在供给释放后回到薄利；以高端定位长期覆盖高研发与渠道投入，需要多年销量爬坡与成本控制。蔚来当前处于基率偏不利的一侧，公司特异证据（品牌、换电卡位）能否偏离基率，要看 2027–2028 年利润与现金流。</p>
+<h3>5.4 商业判断到估值参数的连接</h3>
+<p>定价权弱 → 利润率假设保守；换电网络资源位 → 维持一定品牌溢价但不单独给高估值；销量放量 → 基准收入 2027 年 1,260 亿元、2033 年 1,820 亿元；成本下行 → 基准 EBIT 率 2027 -2.5%、2033 3.8%；资本开支收敛但站点持续投入 → 维持性 capex 高于纯组装车企。相关假设失效条件见第六章情景与跟踪清单。</p>
+<h2 id="section-7">六、估值与安全边际</h2>
+<p>企业自由现金流折现。估值基准日 2026-12-29。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">情景</th><th scope="col">折现率</th><th scope="col">权益价值（亿元）</th></tr></thead><tbody><tr><th scope="row">悲观</th><td>13%</td><td>386.37</td></tr><tr><th scope="row">基准</th><td>11.5%</td><td>741.4</td></tr><tr><th scope="row">乐观</th><td>10.5%</td><td>1,683.6</td></tr></tbody></table></div><p>安全边际采用基准情景，要求折价 35%。基准情景权益价值 ×（1 − 35%）。未盈利整车公司，盈利与现金流预测误差大、终值占比高，价格战与新车型兑现风险并存，要求 35% 安全边际；2027 年为折现第 1 年，模型期 2027–2033 共 7 年，终值用永续增长。SBC 视为真实人工成本不从现金流加回，可赎回 NCI 单独扣减，长期投资未计入基准价值。</p><details><summary>悲观情景逐期折现和权益桥接</summary><p>永续增速 2%，首期现金流 45.08 亿元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿元）</th><th scope="col">现金流现值（亿元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>-51.1</td><td>-45.22</td></tr><tr><th scope="row">2</th><td>-36</td><td>-28.19</td></tr><tr><th scope="row">3</th><td>-13.3</td><td>-9.22</td></tr><tr><th scope="row">4</th><td>10.8</td><td>6.62</td></tr><tr><th scope="row">5</th><td>25.2</td><td>13.68</td></tr><tr><th scope="row">6</th><td>37.5</td><td>18.01</td></tr><tr><th scope="row">7</th><td>44.2</td><td>18.79</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>409.85</td></tr><tr><th scope="row">终值现值</th><td>174.21</td></tr><tr><th scope="row">现金流合计现值</th><td>148.68</td></tr><tr><th scope="row">终值现值占比</th><td>117.17%</td></tr><tr><th scope="row">现金、受限现金及短期投资（可动用非经营资产）（2026-09-30：现金及等价物 209.07 亿 + 受限现金 165.02 亿 + 短期投资 261.75 亿 = 635.84 亿（长期投资 348.27 亿保守不计入））</th><td>635.84</td></tr><tr><th scope="row">有息负债（短借+一年内长借+长借+经营租赁负债）（2026-09-30：短期借款 80.71 亿+一年内到期长借 10.01 亿+长期借款 86.95 亿+流动经营租赁 20.03 亿+非流动经营租赁 92.43 亿 = 290.13 亿）</th><td>-290.13</td></tr><tr><th scope="row">可赎回非控制性权益（可赎回 NCI）（2026-09-30 可赎回 NCI 108.019 亿元，属优先于普通股的索取权，据实扣减）</th><td>-108.02</td></tr><tr><th scope="row">普通股权益价值</th><td>386.37</td></tr><tr><th scope="row">权益价值较总市值</th><td>-13.14%</td></tr></tbody></table></div></details><details><summary>基准情景逐期折现和权益桥接</summary><p>永续增速 2.5%，首期现金流 76.88 亿元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿元）</th><th scope="col">现金流现值（亿元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>-27.5</td><td>-24.66</td></tr><tr><th scope="row">2</th><td>-8.5</td><td>-6.84</td></tr><tr><th scope="row">3</th><td>15.2</td><td>10.97</td></tr><tr><th scope="row">4</th><td>37.9</td><td>24.52</td></tr><tr><th scope="row">5</th><td>53.9</td><td>31.28</td></tr><tr><th scope="row">6</th><td>66.8</td><td>34.76</td></tr><tr><th scope="row">7</th><td>75</td><td>35.01</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>854.17</td></tr><tr><th scope="row">终值现值</th><td>398.67</td></tr><tr><th scope="row">现金流合计现值</th><td>503.71</td></tr><tr><th scope="row">终值现值占比</th><td>79.15%</td></tr><tr><th scope="row">现金、受限现金及短期投资（可动用非经营资产）（2026-09-30：现金及等价物 209.07 亿 + 受限现金 165.02 亿 + 短期投资 261.75 亿 = 635.84 亿（长期投资 348.27 亿保守不计入））</th><td>635.84</td></tr><tr><th scope="row">有息负债（短借+一年内长借+长借+经营租赁负债）（2026-09-30：短期借款 80.71 亿+一年内到期长借 10.01 亿+长期借款 86.95 亿+流动经营租赁 20.03 亿+非流动经营租赁 92.43 亿 = 290.13 亿）</th><td>-290.13</td></tr><tr><th scope="row">可赎回非控制性权益（可赎回 NCI）（2026-09-30 可赎回 NCI 108.019 亿元，属优先于普通股的索取权，据实扣减）</th><td>-108.02</td></tr><tr><th scope="row">普通股权益价值</th><td>741.4</td></tr><tr><th scope="row">权益价值较总市值</th><td>66.68%</td></tr></tbody></table></div></details><details><summary>乐观情景逐期折现和权益桥接</summary><p>永续增速 2.5%，首期现金流 173.43 亿元。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现年数</th><th scope="col">自由现金流（亿元）</th><th scope="col">现金流现值（亿元）</th></tr></thead><tbody><tr><th scope="row">1</th><td>4</td><td>3.62</td></tr><tr><th scope="row">2</th><td>18.7</td><td>15.32</td></tr><tr><th scope="row">3</th><td>56</td><td>41.51</td></tr><tr><th scope="row">4</th><td>94.5</td><td>63.38</td></tr><tr><th scope="row">5</th><td>127.2</td><td>77.21</td></tr><tr><th scope="row">6</th><td>151.2</td><td>83.06</td></tr><tr><th scope="row">7</th><td>169.2</td><td>84.11</td></tr></tbody></table></div><div class="table-scroll" tabindex="0"><table><tbody><tr><th scope="row">终值</th><td>2,167.88</td></tr><tr><th scope="row">终值现值</th><td>1,077.7</td></tr><tr><th scope="row">现金流合计现值</th><td>1,445.91</td></tr><tr><th scope="row">终值现值占比</th><td>74.53%</td></tr><tr><th scope="row">现金、受限现金及短期投资（可动用非经营资产）（2026-09-30：现金及等价物 209.07 亿 + 受限现金 165.02 亿 + 短期投资 261.75 亿 = 635.84 亿（长期投资 348.27 亿保守不计入））</th><td>635.84</td></tr><tr><th scope="row">有息负债（短借+一年内长借+长借+经营租赁负债）（2026-09-30：短期借款 80.71 亿+一年内到期长借 10.01 亿+长期借款 86.95 亿+流动经营租赁 20.03 亿+非流动经营租赁 92.43 亿 = 290.13 亿）</th><td>-290.13</td></tr><tr><th scope="row">可赎回非控制性权益（可赎回 NCI）（2026-09-30 可赎回 NCI 108.019 亿元，属优先于普通股的索取权，据实扣减）</th><td>-108.02</td></tr><tr><th scope="row">普通股权益价值</th><td>1,683.6</td></tr><tr><th scope="row">权益价值较总市值</th><td>278.51%</td></tr></tbody></table></div></details>
+<p>主估值用 FCFF，理由是公司尚未形成稳定股利分配，股权自由现金流缺乏可分配基础，企业自由现金流更能反映整车与网络的整体资本需求。估值基准日 2026-12-29，模型期 2027–2033 共 7 年，终值永续增长；人民币口径，税率亏损年不确认税盾、转正后按 15%；SBC 作为真实人工成本不从现金流加回。</p>
+<p>折现率锚定机会成本下限：同时参考中美 10 年期国债，美债 10Y 5.04% 显著高于中债 10Y 1.55%，取较高者为无风险锚；基准 WACC 11.5%、悲观 13.0%、乐观 10.5%<a class="ev" href="#ev-F-F-CTRL-LI" title="查看证据：F:F-CTRL-LI">F:CTRL-LI</a>对应假设见 A-WACC。权益桥接：加现金及类现金（现金+受限现金+短期投资）635.84 亿元，扣有息负债 290.13 亿元，扣可赎回 NCI 108.019 亿元；长期投资 348.27 亿元为产业链股权与证券，公允价值未逐项拆分，基准保守不计入，单列期权价值。</p>
+<p>三情景经营假设：基准 2027 收入 1,260 亿元、2033 1,820 亿元，EBIT 率 -2.5%→3.8%；悲观销量停滞、利润率受压；乐观放量叠加电池降本。三情景主观概率：悲观 35%、基准 45%、乐观 20%，合计 100%。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">折现率＼永续增速</th><th scope="col">1.5%</th><th scope="col">2%</th><th scope="col">2.5%</th><th scope="col">3%</th><th scope="col">3.5%</th></tr></thead><tbody><tr><th scope="row">折现率 9%</th><td>920.49</td><td>960.54</td><td>1,006.76</td><td>1,060.67</td><td>1,124.39</td></tr><tr><th scope="row">折现率 10.5%</th><td>773.85</td><td>798.83</td><td>826.93</td><td>858.78</td><td>895.17</td></tr><tr><th scope="row">折现率 11.5%</th><td>701.53</td><td>720.41</td><td>741.4</td><td>764.85</td><td>791.23</td></tr><tr><th scope="row">折现率 13%</th><td>617.84</td><td>630.76</td><td>644.9</td><td>660.46</td><td>677.66</td></tr><tr><th scope="row">折现率 14.5%</th><td>554.66</td><td>563.83</td><td>573.76</td><td>584.56</td><td>596.33</td></tr></tbody></table></div><p class="chart-source">单位：亿元；由 valuation 同一组现金流、终值参数和权益调整重算。</p>
+<p>反向 DCF：在折现率 11.5%、永续增速 2.5% 下，目标权益价值 444.8 亿元 对应终值后首期自由现金流约 <strong>19.68</strong> 亿元。该值由当前市值、显性期现金流和权益桥接反推，不应手工复制百万美元原数。</p>
+<p>敏感性：基准增速下调 20%（×0.8）、WACC 上升 1 个百分点、EBIT 率下降 3 个百分点、资本开支上升，价值均明显下修；基准价值对终值与利润率假设高度敏感。反向 DCF 由模型复算，给出当前市值对应的终值后首期 FCFF 与隐含增速，与历史收入增速对照判断是否透支。</p>
+<p>安全边际：基准权益价值约 741.4 亿元，按 35% 安全边际，最高观察市值约 481.9 亿元；现价对应基准折价约 40.0%。悲观权益价值约 386.4 亿元（较现价约 -13.1%），乐观约 1,683.6 亿元（较现价约 +278.5%）。概率加权权益价值约 805.6 亿元、期望回报约 +81.1%。</p>
+<p>Owner earnings 交叉核验：基期股东盈余为负，无法用正盈利 DCF 单独估值；以 2027 转正后的稳态粗略测算，方向与 FCFF 一致但置信度低。折现率没有只采用中债 1.55%——投资者可配置美元资产，仅用低利率国债会压低折现率、系统性高估资产。</p>
+<p>相对参照：PE(TTM) 为负（亏损），PB 约 2.91 倍；低 PE 不适用，PB 对应的是未来盈利修复预期。机构目标价分歧大（HSBC Hold、Citi、Freedom 等），本研究不以卖方目标价作为内在价值锚点。</p>
+<p>估值结论：<mark class="key">现价已部分计入盈利修复，但公司尚未用现金流证明利润路径；基准留有折价，悲观情景仍有亏损，安全边际不足以覆盖兑现不确定性，属于等待更好价格与等待盈利证据的状态。</mark></p>
+<h2 id="section-8">七、巴菲特标准体检</h2>
+<h3>7.1 巴菲特十二条准则速览</h3>
+<details class="report-fold"><summary>巴菲特十二条准则速览</summary>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>准则</th>
+<th>判断</th>
+<th>关键事实</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>生意是否简单易懂</td>
+<td>中等</td>
+<td>三品牌整车+能源网络，难点在智驾、电池路线与补能投入<sup class="ev-mark"><a class="ev" href="#ev-P-P-001" title="查看证据：P:P-001">P</a></sup><sup class="ev-mark"><a class="ev" href="#ev-P-P-004" title="查看证据：P:P-004">P</a></sup></td>
+</tr>
+<tr>
+<td>2</td>
+<td>是否有持续稳定经营历史</td>
+<td>较弱</td>
+<td>2018 上市，连续多年亏损，规模盈利记录不足<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup></td>
+</tr>
+<tr>
+<td>3</td>
+<td>长期前景是否良好</td>
+<td>不确定</td>
+<td>智能电动需求真实，但价格战与技术迭代激烈<sup class="ev-mark"><a class="ev" href="#ev-F-F-IND-PEN" title="查看证据：F:F-IND-PEN">F</a></sup></td>
+</tr>
+<tr>
+<td>4</td>
+<td>管理层是否理性</td>
+<td>一般偏积极</td>
+<td>三品牌与网络执行力强，但分拆融资、激励与控制权集中<sup class="ev-mark"><a class="ev" href="#ev-F-F-INC-LI" title="查看证据：F:F-INC-LI">F</a></sup></td>
+</tr>
+<tr>
+<td>5</td>
+<td>对股东是否坦诚</td>
+<td>一般</td>
+<td>披露财报与战略，但未充分拆分板块收入、合同期限与现金跑道细节</td>
+</tr>
+<tr>
+<td>6</td>
+<td>能否抵抗组织惯性</td>
+<td>较好</td>
+<td>从高端主品牌扩展到乐道、萤火虫与能源服务，主动扩品类<sup class="ev-mark"><a class="ev" href="#ev-F-F-BRAND-ONVO-Q3" title="查看证据：F:F-BRAND-ONVO-Q3">F</a></sup></td>
+</tr>
+<tr>
+<td>7</td>
+<td>ROE 是否可持续</td>
+<td>否</td>
+<td>ROIC 三年大负、低于资本成本，ROE 受权益基数失真<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROIC" title="查看证据：F:F-FY2025-ROIC">F</a></sup></td>
+</tr>
+<tr>
+<td>8</td>
+<td>股东盈余是多少</td>
+<td>基期为负</td>
+<td>owner earnings 尚不能覆盖维持性投入，待转正后再测</td>
+</tr>
+<tr>
+<td>9</td>
+<td>利润率是否高且可持续</td>
+<td>否</td>
+<td>2025 毛利率 13.6%、归母净利率 -17.8%<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NM" title="查看证据：F:F-FY2025-NM">F</a></sup></td>
+</tr>
+<tr>
+<td>10</td>
+<td>每留存 1 元是否创造 1 元市值</td>
+<td>不适用</td>
+<td>累计留存为负，用增量 ROIC 替代；增量回报失真<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-INCRROIC" title="查看证据：F:F-FY2025-INCRROIC">F</a></sup></td>
+</tr>
+<tr>
+<td>11</td>
+<td>市场给了什么价格，企业值多少</td>
+<td>基准折价</td>
+<td>现价低于基准权益价值，但高于悲观情景价值<sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-REVENUE" title="查看证据：F:F-2026-9M-REVENUE">F</a></sup></td>
+</tr>
+<tr>
+<td>12</td>
+<td>当前价格是否有安全边际</td>
+<td>边际不足</td>
+<td>35% 安全边际上限约 481.9 亿元，基准折价约 40%，但盈利未兑现</td>
+</tr>
+</tbody>
+</table></div>
+</details>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>关卡</th>
+<th>结果</th>
+<th>一句证据</th>
+<th>详见</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>能力圈自检</td>
+<td>中等难度（6/10）</td>
+<td>整车与能源网络商业模式可理解，但智驾、电池与竞争格局变化快；是否在你的能力圈内由你判断</td>
+<td>第一章</td>
+</tr>
+<tr>
+<td>生意质量</td>
+<td>不通过（8/25）</td>
+<td>护城河“比较窄”，无定价权证据，ROIC 持续低于资本成本</td>
+<td>第二章</td>
+</tr>
+<tr>
+<td>管理层与治理</td>
+<td>不通过（9/20）</td>
+<td>WVR 集中控制权、激励授予、披露拆分不足；未见诚信否决事项</td>
+<td>第四章</td>
+</tr>
+<tr>
+<td>价格与安全边际</td>
+<td>不通过（12/25）</td>
+<td>基准折价约 40%，但基期 owner earnings 为负、终值驱动，边际不足以覆盖不确定性</td>
+<td>第六章</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>五维评分：38/100（可理解性 6/10 · 生意质量 8/25 · 资本回报 3/20 · 管理层 9/20 · 价格 12/25）。</strong></p>
+<h3>7.2 价格关的过程证据</h3>
+<p>owner earnings：基期 GAAP 归母亏损加折旧摊销、减维持性 capex 与必要营运资金增加后仍为负，暂无正的股东盈余；按 2027 转正后稳态做粗略 DCF，前段增速、永续 g 与折现率见第六章，折现率以美债 10Y 5.04% 为机会成本下限并加风险溢价，净现金/净负债与可赎回 NCI 已在权益桥接扣除。反向 DCF 由模型复算：当前市值隐含的盈利修复节奏，高于公司 2021–2025 年收入复合增速所能支撑的常态水平。安全边际要求 35%，最高观察市值约 481.9 亿元；价格条件用公司整体总市值表达，不使用每股目标价。</p>
+<p>结论：生意质量不够硬，资本回报尚未转正，治理与价格两关均不通过。<strong>巴菲特标准：不符合（五维 38/100）</strong>。价格下跌只能改善估值，不能替代盈利与现金流的兑现证据。</p>
+<h2 id="section-9">八、思维模型审查</h2>
+<p><strong>思维模型审查结论：</strong> 不改变投资结论。<mark class="key">最脆弱假设：乐道/萤火虫放量与电池降本能在 2028 年前把 GAAP 经营亏损收窄转正，且换电网络粘性守住毛利率。</mark></p>
+<p>本章用 mental-models-audit 的 quick-scan 对前七章判断做盲点检查，证据编号均来自前文；「对结论」一列针对开篇「观察等待」这一判断。</p>
+<h3>8.1 基本面审查</h3>
+<p>要回答的问题：这门生意、这份报表和这套激励机制，哪里最可能看错？</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>041 机会成本</td>
+<td>Material</td>
+<td>投入资本对应 2023–2025 年 ROIC 大负、低于 11.5% 资本成本<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2023-ROIC" title="查看证据：F:F-FY2023-ROIC">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-ROIC" title="查看证据：F:F-FY2025-ROIC">F</a></sup>，资本被占用在尚未盈利的整车与网络上</td>
+<td>强化观察等待</td>
+<td>连续两期 ROIC 回升至资本成本以上</td>
+</tr>
+<tr>
+<td>044 激励相容与委托代理</td>
+<td>Material</td>
+<td>WVR 使创始人以 7.1% 经济持股保留 33.9% 投票权<sup class="ev-mark"><a class="ev" href="#ev-F-F-CTRL-LI" title="查看证据：F:F-CTRL-LI">F</a></sup>，RSU 按市值与利润目标归属<sup class="ev-mark"><a class="ev" href="#ev-F-F-INC-LI" title="查看证据：F:F-INC-LI">F</a></sup>，代理人与委托人目标需持续核对</td>
+<td>强化折价判断</td>
+<td>激励条款提高可验证利润门槛、内部人出现主动增持</td>
+</tr>
+<tr>
+<td>050 定价权、消费者剩余与价值捕获</td>
+<td>Material</td>
+<td>高端品牌与换电体验是差异化，但毛利 13.6%、归母仍亏<sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-GM" title="查看证据：F:F-FY2025-GM">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F</a></sup>，价值被成本与费用占用</td>
+<td>强化比较窄档位</td>
+<td>提价或行业降价时份额不丢，且单车毛利持续扩张</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.2 行业审查</h3>
+<p>要回答的问题：行业均衡会不会被打破？</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>043 供需</td>
+<td>Material</td>
+<td>新能源零售渗透率约 72.8%、内需零售收缩而供给仍释放<sup class="ev-mark"><a class="ev" href="#ev-F-F-IND-PEN" title="查看证据：F:F-IND-PEN">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-IND-RETAIL" title="查看证据：F:F-IND-RETAIL">F</a></sup>，高毛利会吸引新产能与替代车型</td>
+<td>强化谨慎</td>
+<td>行业价格企稳、公司份额连续两期回升</td>
+</tr>
+<tr>
+<td>063 生态位与竞争排斥</td>
+<td>Material</td>
+<td>公司处在高端新势力夹层，上游电池/芯片与下游用户议价力较强，换电站点是卡位而非排他壁垒<sup class="ev-mark"><a class="ev" href="#ev-REL-REL-02" title="查看证据：REL:REL-02">R</a></sup><sup class="ev-mark"><a class="ev" href="#ev-REL-REL-06" title="查看证据：REL:REL-06">R</a></sup></td>
+<td>强化谨慎</td>
+<td>三品牌在各自价格带站稳前列且转介绍率提升</td>
+</tr>
+<tr>
+<td>066 进化军备竞赛</td>
+<td>Material</td>
+<td>智驾、电池、换电持续迭代，投入主要用于维持相对位置，行业费用率易被竞赛抬高</td>
+<td>强化等待</td>
+<td>公司智驾/电池投入带来可计量的差异化溢价，而非单纯追平</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.3 未来审查</h3>
+<p>要回答的问题：未来 3–5 年最可能失效的一环是什么？</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>相关性</th>
+<th>机制与证据</th>
+<th>对结论</th>
+<th>证伪条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>031 基础概率与基准率</td>
+<td>Material</td>
+<td>造车新势力长期规模盈利的基率偏低，2025 年仅理想、零跑全年盈利，小鹏与蔚来亏损<sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LI-2025-NP" title="查看证据：F:F-PEER-LI-2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-LEAP-2025-NP" title="查看证据：F:F-PEER-LEAP-2025-NP">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-PEER-XPEV-2025-NP" title="查看证据：F:F-PEER-XPEV-2025-NP">F</a></sup></td>
+<td>强化等待</td>
+<td>公司连续两年盈利且经营现金流为正，偏离基率</td>
+</tr>
+<tr>
+<td>097 情景规划与压力测试</td>
+<td>Material</td>
+<td>三情景覆盖停滞、温和修复与放量成功；尾部风险是现金流断裂与再融资稀释<sup class="ev-mark"><a class="ev" href="#ev-F-F-2026-9M-CASH" title="查看证据：F:F-2026-9M-CASH">F</a></sup></td>
+<td>强化谨慎</td>
+<td>压力情景下现金跑道可覆盖两个以上车型周期</td>
+</tr>
+<tr>
+<td>098 决策树与实物期权</td>
+<td>Secondary</td>
+<td>乐道、萤火虫、能源网络与智驾芯片是分阶段期权，行权前先消耗现金<sup class="ev-mark"><a class="ev" href="#ev-F-F-SHENJI" title="查看证据：F:F-SHENJI">F</a></sup><sup class="ev-mark"><a class="ev" href="#ev-F-F-POWER-FIN" title="查看证据：F:F-POWER-FIN">F</a></sup></td>
+<td>不变</td>
+<td>期权业务出现可独立验证的收入与利润</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.4 关键未知与偏差自检</h3>
+<ul>
+<li><strong>关键未知：</strong> 2026 前三季现金流表与 2026 全年 GAAP/Non-GAAP 盈利未落地；长期投资 348.27 亿元公允价值与变现未拆分；各品牌单车毛利、复购与转介绍率未披露。拿到 2026 年报现金流与板块毛利后，才能判断盈利路径是否成立。</li>
+<li><strong>偏差自检：</strong> 容易被三品牌矩阵、万站换电网络和高端品牌叙事吸引，忽略“投入大、尚未变现”这一事实；削弱它的证据是 ROIC 三年大负、Q4 收入指引下滑与同梯队盈利对照。</li>
+</ul>
+<h2 id="section-10">九、核心赌注、反方与跟踪</h2>
+<p><mark class="key">核心赌注一句话：蔚来能不能在 2028 年前靠多品牌放量和降本把 GAAP 经营亏损转正，同时用换电与品牌粘性守住毛利率，而不是持续靠融资和现金消耗换规模。</mark></p>
+<p>成立需要同时满足：乐道/萤火虫站稳各自价格带并放量；单车成本随大圆柱电池与规模效应下行；研发与渠道费用率随收入摊薄；能源网络对外变现或合作带来增量；现金跑道足以支撑到盈利。</p>
+<p>做空视角：这是一家高投入、尚未盈利的整车企业。2025 年归母亏 155.71 亿元、资产负债率 89.8%<a class="ev" href="#ev-F-F-FY2025-NP" title="查看证据：F:F-FY2025-NP">F:FY2025-NP</a><a class="ev" href="#ev-F-F-FY2025-DA" title="查看证据：F:F-FY2025-DA">F:FY2025-DA</a>；2026Q4 指引收入同比下滑；Q3 利润含公允价值收益，GAAP 仍亏；关联方应收与有息负债规模偏大；换电网络是重资产负担，智驾/电池军备竞赛继续抬高费用。若价格战持续，放量可能以牺牲毛利为代价，增长反而稀释每股价值。</p>
+<p>反方也有三条。第一，需求真实且品牌有高端心智，累计交付超 136.6 万辆<a class="ev" href="#ev-F-F-CUM-DELIV" title="查看证据：F:F-CUM-DELIV">F:CUM-DELIV</a>，用户社区与服务有粘性基础。第二，换电与能源网络是差异化卡位，吉利入股 NIO Power 验证了网络的外部价值<a class="ev" href="#ev-F-F-POWER-FIN" title="查看证据：F:F-POWER-FIN">F:POWER-FIN</a>。第三，多品牌覆盖不同价格带，若成本下行与新车周期兑现，利润弹性较大。这些反方有道理，但解释不了 Q3 GAAP 亏损、Q4 指引下滑与现金流缺口。</p>
+<p>跟踪清单：</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>时间</th>
+<th>看什么</th>
+<th>触发判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026 年报（2027-04）</td>
+<td>全年 GAAP/Non-GAAP 盈利、经营现金流、关联方应收回款</td>
+<td>经营现金流继续为负或亏损扩大，降一档情景</td>
+</tr>
+<tr>
+<td>2027 一季报</td>
+<td>新车型订单与交付、单车毛利、费用率</td>
+<td>单车毛利不升反降，护城河维持比较窄</td>
+</tr>
+<tr>
+<td>2027 半年报</td>
+<td>乐道/萤火虫份额、换电网络变现、现金跑道</td>
+<td>份额回落或现金跑道不足一年，风险升级</td>
+</tr>
+<tr>
+<td>2027 年报</td>
+<td>ROIC、经营现金流、三品牌结构</td>
+<td>ROIC 仍低于资本成本，维持不符合判断</td>
+</tr>
+<tr>
+<td>持续</td>
+<td>智驾/电池迭代、行业价格战、出口与融资动作</td>
+<td>出现再融资稀释或债务压力上升，重估权益桥接</td>
+</tr>
+</tbody>
+</table></div>
+<p>最早失败信号：综合毛利率连续两季跌破 15%；经营现金流持续为负且再融资压力上升；乐道/萤火虫份额回落；新车型交付不及预期；关联方应收或有息负债继续攀升。出现任意两条，护城河应从“比较窄”降到“没有”，投资结论维持回避。</p>
+<p><strong>财务美化跟踪：</strong> 第三章关注项「非经常性损益依赖、应收与关联方占款」，下一次定期报告复核对应指标与阈值；若公允价值收益占比继续上升或关联方应收回款恶化，按正常化利润下修情景并上调财务美化等级。</p>
+<h3>9.1 理解检验：五个关键问题</h3>
+<details class="report-fold"><summary>理解检验：五个关键问题</summary>
+<ol>
+<li>蔚来 28.21 万元的 Q3 ASP 里，有多少来自高端品牌与车型组合，有多少来自可持续的定价能力？如果 2027 年行业降价，哪一部分会先丢？</li>
+<li>用户选择蔚来而不是理想、特斯拉或传统豪华电动，切换成本到底是换电习惯、用户社区还是车型本身？换电网络被竞品超充或换电追平后，粘性还剩多少？</li>
+<li>乐道、萤火虫在 20–30 万与小车市场面对的是规模成本型对手，蔚来的成本结构能否支撑这两个品牌走量盈利？</li>
+<li>万站换电网络累计投入超 200 亿元，哪些站点是维持竞争力所必需，哪些是可停止的扩张投入？如果停止扩张，销量与品牌会损失多少？</li>
+<li>WVR 下创始人以较低经济持股保留较大投票权，什么证据能说明管理层资本配置与中小股东利益仍然一致？激励绩效目标是否对应可验证的利润与现金流？</li>
+</ol>
+</details>
+<h2 id="section-11">来源附录</h2>
+<ul>
+<li>行情：seed_finance_lookup 行情，NIO.N 2026-12-27 收盘 2.66 美元、总市值约 66.65 亿美元、PE(TTM) −33.76、PB 2.91；9866.HK 收盘 20.82 港元、总市值约 526.47 亿港元；按 1 USD≈6.685、1 HKD≈0.8528 折算约 444 亿元人民币。<a class="ev" href="#ev-S-SRC-MKT" title="查看证据：S:SRC-MKT">S:SRC-MKT</a></li>
+<li>财务序列：seed_finance_lookup（同花顺口径）2021–2025 年报与 2026 三季报；人民币亿元。<a class="ev" href="#ev-S-SRC-FIN-001" title="查看证据：S:SRC-FIN-001">S:SRC-FIN-001</a></li>
+<li>SEC XBRL：companyfacts CIK 0001736541，2023–2025 年末借款、投资、利息、所得税与权益科目；US GAAP XBRL，归一为亿元。<a class="ev" href="#ev-S-SRC-XBRL-20F" title="查看证据：S:SRC-XBRL-20F">S:SRC-XBRL-20F</a></li>
+<li>季报：2026Q3 业绩公告 EX-99.1（2026-12-01），含三表摘要与 Non-GAAP 调节、Q4 指引。<a class="ev" href="#ev-S-SRC-Q3-2026" title="查看证据：S:SRC-Q3-2026">S:SRC-Q3-2026</a></li>
+<li>年报：FY2025 业绩公告（HKEX，2026-03-10）；Form 20-F（2026-04-10），股权、VIE、董事、员工与子公司清单。<a class="ev" href="#ev-S-SRC-FY2025" title="查看证据：S:SRC-FY2025">S:SRC-FY2025</a><a class="ev" href="#ev-S-SRC-20F" title="查看证据：S:SRC-20F">S:SRC-20F</a></li>
+<li>交付与渠道：蔚来官网新闻稿，2026 年 11 月交付、12 月万站网络、品牌与门店数据。<a class="ev" href="#ev-S-SRC-IR" title="查看证据：S:SRC-IR">S:SRC-IR</a></li>
+<li>股权合作：界面新闻，吉利入股蔚来能源 NIO Power 交易结构（2026-09-28）。<a class="ev" href="#ev-S-SRC-JIEMIAN" title="查看证据：S:SRC-JIEMIAN">S:SRC-JIEMIAN</a></li>
+<li>同业：seed_finance_lookup 理想 LI、小鹏 XPEV、零跑 9863、特斯拉 TSLA 同期财务；特斯拉为美元口径。<a class="ev" href="#ev-S-SRC-PEER" title="查看证据：S:SRC-PEER">S:SRC-PEER</a></li>
+<li>行业：中国汽车流通协会/乘联会 2026 年 11 月零售、批发、出口与渗透率；东方财富行业策略。<a class="ev" href="#ev-S-SRC-IND-CADA" title="查看证据：S:SRC-IND-CADA">S:SRC-IND-CADA</a><a class="ev" href="#ev-S-SRC-IND-DF" title="查看证据：S:SRC-IND-DF">S:SRC-IND-DF</a></li>
+<li>内部人：SEC EDGAR submissions API CIK 0001736541，2026 年 11 份 Form 4 原始申报解析；覆盖窗口 2026-06-01 至 2026-11-23，2021–2025 未纳入。<a class="ev" href="#ev-S-SRC-F4" title="查看证据：S:SRC-F4">S:SRC-F4</a></li>
+<li>机构预测：光大证券、外资投行、国盛/中信建投研报（2026-12）；样本不足 3 家同口径，未汇总一致预期，目标价仅作情绪参照。<a class="ev" href="#ev-S-SRC-ANALYST" title="查看证据：S:SRC-ANALYST">S:SRC-ANALYST</a><a class="ev" href="#ev-S-SRC-TARGET" title="查看证据：S:SRC-TARGET">S:SRC-TARGET</a></li>
+<li>宏观：美联储 H.15/FRED 美债 10Y 5.04%（2026-12-24）；中债收益率曲线中国 10Y 1.55%（2026-12-28）。<a class="ev" href="#ev-S-SRC-BOND" title="查看证据：S:SRC-BOND">S:SRC-BOND</a></li>
+<li>数据缺口：2026 前三季经营/投资/筹资现金流净额未在季度公告披露；长期投资 348.27 亿元公允价值与变现未拆分；各品牌单车毛利、复购/转介绍率与合同期限未披露；前五大客户/供应商未具名；2021–2025 年 Form 4 未纳入本次检索。</li>
+</ul>
+<details class="evidence-index" id="evidence-index"><summary>证据索引：201 条记录（点击展开）</summary><p class="evidence-hint">正文中的方括号标签是小号链接，点击后跳到这里的对应记录；事实、产品与关系记录都标注了来源编号，来源编号可继续点击查看原始出处。</p><h4>事实记录（F）</h4><ul class="evidence-list"><li id="ev-F-F-FY2021-ADJNP"><span class="evidence-id">F:F-FY2021-ADJNP</span><span>扣非归母净利润（中国证监会口径）（FY2021）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CASH"><span class="evidence-id">F:F-FY2021-CASH</span><span>现金及现金等价物期末余额（FY2021）183.75 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFF"><span class="evidence-id">F:F-FY2021-CFF</span><span>筹资活动现金流净额（FY2021）181.29 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFI"><span class="evidence-id">F:F-FY2021-CFI</span><span>投资活动现金流净额（FY2021）-397.65 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-CFO"><span class="evidence-id">F:F-FY2021-CFO</span><span>经营活动现金流净额（FY2021）19.66 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-DA"><span class="evidence-id">F:F-FY2021-DA</span><span>资产负债率（FY2021）54.08% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-EQ"><span class="evidence-id">F:F-FY2021-EQ</span><span>权益合计（含少数股东权益）（FY2021）380.63 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-GM"><span class="evidence-id">F:F-FY2021-GM</span><span>毛利率（FY2021）18.88% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-GP"><span class="evidence-id">F:F-FY2021-GP</span><span>毛利润（FY2021）68.21 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-NI"><span class="evidence-id">F:F-FY2021-NI</span><span>净利润（含少数股东损益）（FY2021）-40.17 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-NM"><span class="evidence-id">F:F-FY2021-NM</span><span>净利率（归母口径）（FY2021）-29.26% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-NP"><span class="evidence-id">F:F-FY2021-NP</span><span>归母净利润（FY2021）-105.72 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-REVENUE"><span class="evidence-id">F:F-FY2021-REVENUE</span><span>营业收入（FY2021）361.36 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-ROE"><span class="evidence-id">F:F-FY2021-ROE</span><span>ROE（归母/期末权益近似）（FY2021）-27.78% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-TA"><span class="evidence-id">F:F-FY2021-TA</span><span>总资产（FY2021）828.84 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2021-TL"><span class="evidence-id">F:F-FY2021-TL</span><span>总负债（FY2021）448.2 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-ADJNP"><span class="evidence-id">F:F-FY2022-ADJNP</span><span>扣非归母净利润（中国证监会口径）（FY2022）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CASH"><span class="evidence-id">F:F-FY2022-CASH</span><span>现金及现金等价物期末余额（FY2022）231.55 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFF"><span class="evidence-id">F:F-FY2022-CFF</span><span>筹资活动现金流净额（FY2022）-16.16 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFI"><span class="evidence-id">F:F-FY2022-CFI</span><span>投资活动现金流净额（FY2022）103.85 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-CFO"><span class="evidence-id">F:F-FY2022-CFO</span><span>经营活动现金流净额（FY2022）-38.66 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-DA"><span class="evidence-id">F:F-FY2022-DA</span><span>资产负债率（FY2022）71.28% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-EQ"><span class="evidence-id">F:F-FY2022-EQ</span><span>权益合计（含少数股东权益）（FY2022）276.47 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-GM"><span class="evidence-id">F:F-FY2022-GM</span><span>毛利率（FY2022）10.44% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-GP"><span class="evidence-id">F:F-FY2022-GP</span><span>毛利润（FY2022）51.44 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-NI"><span class="evidence-id">F:F-FY2022-NI</span><span>净利润（含少数股东损益）（FY2022）-144.37 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-NM"><span class="evidence-id">F:F-FY2022-NM</span><span>净利率（归母口径）（FY2022）-29.55% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-NP"><span class="evidence-id">F:F-FY2022-NP</span><span>归母净利润（FY2022）-145.59 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-REVENUE"><span class="evidence-id">F:F-FY2022-REVENUE</span><span>营业收入（FY2022）492.69 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-ROE"><span class="evidence-id">F:F-FY2022-ROE</span><span>ROE（归母/期末权益近似）（FY2022）-52.66% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-TA"><span class="evidence-id">F:F-FY2022-TA</span><span>总资产（FY2022）962.64 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2022-TL"><span class="evidence-id">F:F-FY2022-TL</span><span>总负债（FY2022）686.17 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-DELIV-2023"><span class="evidence-id">F:F-DELIV-2023</span><span>2023 全年交付量（FY2023）160,038 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ADJNP"><span class="evidence-id">F:F-FY2023-ADJNP</span><span>扣非归母净利润（中国证监会口径）（FY2023）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CASH"><span class="evidence-id">F:F-FY2023-CASH</span><span>现金及现金等价物期末余额（FY2023）386.22 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CASHFVTPL"><span class="evidence-id">F:F-FY2023-CASHFVTPL</span><span>现金及交易性金融资产（现金+短期投资+长期投资）（FY2023）552.32 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-CFF"><span class="evidence-id">F:F-FY2023-CFF</span><span>筹资活动现金流净额（FY2023）276.63 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CFI"><span class="evidence-id">F:F-FY2023-CFI</span><span>投资活动现金流净额（FY2023）-108.85 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-CFO"><span class="evidence-id">F:F-FY2023-CFO</span><span>经营活动现金流净额（FY2023）-13.82 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-DA"><span class="evidence-id">F:F-FY2023-DA</span><span>资产负债率（FY2023）74.79% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-EBIT"><span class="evidence-id">F:F-FY2023-EBIT</span><span>EBIT（利润总额+利息费用）（FY2023）-200.56 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-EQ"><span class="evidence-id">F:F-FY2023-EQ</span><span>权益合计（含少数股东权益）（FY2023）295.96 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-GM"><span class="evidence-id">F:F-FY2023-GM</span><span>毛利率（FY2023）5.49% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-GP"><span class="evidence-id">F:F-FY2023-GP</span><span>毛利润（FY2023）30.52 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-IBD"><span class="evidence-id">F:F-FY2023-IBD</span><span>有息负债（短借+一年内长借+长借+租赁+担保借款）（FY2023）349.46 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-IC"><span class="evidence-id">F:F-FY2023-IC</span><span>投入资本（权益合计+有息负债−现金及 FVTPL，期末）（FY2023）93.1 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-INTX"><span class="evidence-id">F:F-FY2023-INTX</span><span>利息费用（FY2023）4.04 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-NI"><span class="evidence-id">F:F-FY2023-NI</span><span>净利润（含少数股东损益）（FY2023）-207.2 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-NM"><span class="evidence-id">F:F-FY2023-NM</span><span>净利率（归母口径）（FY2023）-38.02% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-NOPAT"><span class="evidence-id">F:F-FY2023-NOPAT</span><span>NOPAT（亏损年税盾不确认，NOPAT≈EBIT）（FY2023）-200.56 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-NP"><span class="evidence-id">F:F-FY2023-NP</span><span>归母净利润（FY2023）-211.47 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-PRETAX"><span class="evidence-id">F:F-FY2023-PRETAX</span><span>利润总额（净利润含 NCI + 所得税）（FY2023）-204.59 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a>、<a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-REVENUE"><span class="evidence-id">F:F-FY2023-REVENUE</span><span>营业收入（FY2023）556.18 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ROE"><span class="evidence-id">F:F-FY2023-ROE</span><span>ROE（归母/期末权益近似）（FY2023）-71.45% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-ROIC"><span class="evidence-id">F:F-FY2023-ROIC</span><span>ROIC（NOPAT/期末投入资本）（FY2023）-215.42% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-TA"><span class="evidence-id">F:F-FY2023-TA</span><span>总资产（FY2023）1,173.83 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2023-TAX"><span class="evidence-id">F:F-FY2023-TAX</span><span>所得税费用（FY2023）2.61 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2023-TL"><span class="evidence-id">F:F-FY2023-TL</span><span>总负债（FY2023）877.87 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-DELIV-2024"><span class="evidence-id">F:F-DELIV-2024</span><span>2024 全年交付量（FY2024）221,970 · 来源 <a class="evidence-src" href="#ev-S-SRC-FY2025">SRC-FY2025</a></span></li><li id="ev-F-F-FY2024-ADJNP"><span class="evidence-id">F:F-FY2024-ADJNP</span><span>扣非归母净利润（中国证监会口径）（FY2024）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CASH"><span class="evidence-id">F:F-FY2024-CASH</span><span>现金及现金等价物期末余额（FY2024）277.47 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CASHFVTPL"><span class="evidence-id">F:F-FY2024-CASHFVTPL</span><span>现金及交易性金融资产（现金+短期投资+长期投资）（FY2024）365.93 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-CFF"><span class="evidence-id">F:F-FY2024-CFF</span><span>筹资活动现金流净额（FY2024）17.72 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CFI"><span class="evidence-id">F:F-FY2024-CFI</span><span>投资活动现金流净额（FY2024）-49.58 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-CFO"><span class="evidence-id">F:F-FY2024-CFO</span><span>经营活动现金流净额（FY2024）-78.49 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-DA"><span class="evidence-id">F:F-FY2024-DA</span><span>资产负债率（FY2024）87.45% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-EBIT"><span class="evidence-id">F:F-FY2024-EBIT</span><span>EBIT（利润总额+利息费用）（FY2024）-216.26 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-EQ"><span class="evidence-id">F:F-FY2024-EQ</span><span>权益合计（含少数股东权益）（FY2024）135.07 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-GM"><span class="evidence-id">F:F-FY2024-GM</span><span>毛利率（FY2024）9.88% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-GP"><span class="evidence-id">F:F-FY2024-GP</span><span>毛利润（FY2024）64.93 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-IBD"><span class="evidence-id">F:F-FY2024-IBD</span><span>有息负债（短借+一年内长借+长借+租赁+担保借款）（FY2024）341.32 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-IC"><span class="evidence-id">F:F-FY2024-IC</span><span>投入资本（权益合计+有息负债−现金及 FVTPL，期末）（FY2024）110.46 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-INTX"><span class="evidence-id">F:F-FY2024-INTX</span><span>利息费用（FY2024）7.98 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-NI"><span class="evidence-id">F:F-FY2024-NI</span><span>净利润（含少数股东损益）（FY2024）-224.02 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-NM"><span class="evidence-id">F:F-FY2024-NM</span><span>净利率（归母口径）（FY2024）-34.47% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-NOPAT"><span class="evidence-id">F:F-FY2024-NOPAT</span><span>NOPAT（亏损年税盾不确认，NOPAT≈EBIT）（FY2024）-216.26 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-NP"><span class="evidence-id">F:F-FY2024-NP</span><span>归母净利润（FY2024）-226.58 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-PRETAX"><span class="evidence-id">F:F-FY2024-PRETAX</span><span>利润总额（净利润含 NCI + 所得税）（FY2024）-224.25 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a>、<a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-REVENUE"><span class="evidence-id">F:F-FY2024-REVENUE</span><span>营业收入（FY2024）657.32 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-ROE"><span class="evidence-id">F:F-FY2024-ROE</span><span>ROE（归母/期末权益近似）（FY2024）-167.75% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-ROIC"><span class="evidence-id">F:F-FY2024-ROIC</span><span>ROIC（NOPAT/期末投入资本）（FY2024）-195.78% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-TA"><span class="evidence-id">F:F-FY2024-TA</span><span>总资产（FY2024）1,076.05 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2024-TAX"><span class="evidence-id">F:F-FY2024-TAX</span><span>所得税费用（FY2024）-0.23 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2024-TL"><span class="evidence-id">F:F-FY2024-TL</span><span>总负债（FY2024）940.98 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-ASP-2025"><span class="evidence-id">F:F-ASP-2025</span><span>2025 单车 ASP（车辆销售/交付）（FY2025）23.58 万人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-DELIV-2025"><span class="evidence-id">F:F-DELIV-2025</span><span>2025 全年交付量（FY2025）326,028 · 来源 <a class="evidence-src" href="#ev-S-SRC-FY2025">SRC-FY2025</a></span></li><li id="ev-F-F-FY2025-ADJNP"><span class="evidence-id">F:F-FY2025-ADJNP</span><span>扣非归母净利润（中国证监会口径）（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CASH"><span class="evidence-id">F:F-FY2025-CASH</span><span>现金及现金等价物期末余额（FY2025）261.08 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CASHFVTPL"><span class="evidence-id">F:F-FY2025-CASHFVTPL</span><span>现金及交易性金融资产（现金+短期投资+长期投资）（FY2025）335.1 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-CFF"><span class="evidence-id">F:F-FY2025-CFF</span><span>筹资活动现金流净额（FY2025）68.44 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CFI"><span class="evidence-id">F:F-FY2025-CFI</span><span>投资活动现金流净额（FY2025）-114.6 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-CFO"><span class="evidence-id">F:F-FY2025-CFO</span><span>经营活动现金流净额（FY2025）29.93 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-DA"><span class="evidence-id">F:F-FY2025-DA</span><span>资产负债率（FY2025）89.8% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-EBIT"><span class="evidence-id">F:F-FY2025-EBIT</span><span>EBIT（利润总额+利息费用）（FY2025）-139.36 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-EQ"><span class="evidence-id">F:F-FY2025-EQ</span><span>权益合计（含少数股东权益）（FY2025）126.93 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-GM"><span class="evidence-id">F:F-FY2025-GM</span><span>毛利率（FY2025）13.62% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-GP"><span class="evidence-id">F:F-FY2025-GP</span><span>毛利润（FY2025）119.16 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-IBD"><span class="evidence-id">F:F-FY2025-IBD</span><span>有息负债（短借+一年内长借+长借+租赁+担保借款）（FY2025）315 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-IC"><span class="evidence-id">F:F-FY2025-IC</span><span>投入资本（权益合计+有息负债−现金及 FVTPL，期末）（FY2025）106.83 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-INCRROIC"><span class="evidence-id">F:F-FY2025-INCRROIC</span><span>五年增量投入资本回报（ΔNOPAT/Δ投入资本）（FY2025）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-INTX"><span class="evidence-id">F:F-FY2025-INTX</span><span>利息费用（FY2025）8.85 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-NI"><span class="evidence-id">F:F-FY2025-NI</span><span>净利润（含少数股东损益）（FY2025）-149.43 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-NM"><span class="evidence-id">F:F-FY2025-NM</span><span>净利率（归母口径）（FY2025）-17.8% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-NOPAT"><span class="evidence-id">F:F-FY2025-NOPAT</span><span>NOPAT（亏损年税盾不确认，NOPAT≈EBIT）（FY2025）-139.36 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-NP"><span class="evidence-id">F:F-FY2025-NP</span><span>归母净利润（FY2025）-155.71 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-PRETAX"><span class="evidence-id">F:F-FY2025-PRETAX</span><span>利润总额（净利润含 NCI + 所得税）（FY2025）-148.21 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a>、<a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-REVENUE"><span class="evidence-id">F:F-FY2025-REVENUE</span><span>营业收入（FY2025）874.88 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-ROE"><span class="evidence-id">F:F-FY2025-ROE</span><span>ROE（归母/期末权益近似）（FY2025）-122.67% · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-ROIC"><span class="evidence-id">F:F-FY2025-ROIC</span><span>ROIC（NOPAT/期末投入资本）（FY2025）-130.45% · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-TA"><span class="evidence-id">F:F-FY2025-TA</span><span>总资产（FY2025）1,244.01 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-FY2025-TAX"><span class="evidence-id">F:F-FY2025-TAX</span><span>所得税费用（FY2025）1.22 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-XBRL-20F">SRC-XBRL-20F</a></span></li><li id="ev-F-F-FY2025-TL"><span class="evidence-id">F:F-FY2025-TL</span><span>总负债（FY2025）1,117.09 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-PEER-LEAP-2025"><span class="evidence-id">F:F-PEER-LEAP-2025</span><span>零跑汽车 FY2025 收入（FY2025）647.32 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-LEAP-2025-NP"><span class="evidence-id">F:F-PEER-LEAP-2025-NP</span><span>零跑汽车 FY2025 归母净利（FY2025）5.38 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-LI-2025"><span class="evidence-id">F:F-PEER-LI-2025</span><span>理想汽车 FY2025 收入（FY2025）1,123.13 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-LI-2025-NP"><span class="evidence-id">F:F-PEER-LI-2025-NP</span><span>理想汽车 FY2025 归母净利（FY2025）11.24 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-TSLA-2025"><span class="evidence-id">F:F-PEER-TSLA-2025</span><span>特斯拉 FY2025 收入（FY2025）94,827 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-TSLA-2025-NP"><span class="evidence-id">F:F-PEER-TSLA-2025-NP</span><span>特斯拉 FY2025 归母净利（FY2025）3,794 百万美元 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-XPEV-2025"><span class="evidence-id">F:F-PEER-XPEV-2025</span><span>小鹏汽车 FY2025 收入（FY2025）767.2 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-XPEV-2025-NP"><span class="evidence-id">F:F-PEER-XPEV-2025-NP</span><span>小鹏汽车 FY2025 归母净利（FY2025）-11.39 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-SHENJI"><span class="evidence-id">F:F-SHENJI</span><span>智驾芯片子公司 Shenji（GeniTech）战投（2026-02-26）22.57 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-INC-LI"><span class="evidence-id">F:F-INC-LI</span><span>李斌 RSU 授予（2026-03-06）248,454,460 · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-CTRL-CYVN"><span class="evidence-id">F:F-CTRL-CYVN</span><span>CYVN Investments RSC Ltd. 经济持股（2026-6M）16.7% · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-CTRL-LI"><span class="evidence-id">F:F-CTRL-LI</span><span>李斌经济持股比例（2026-6M）7.1% · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-CTRL-QIN"><span class="evidence-id">F:F-CTRL-QIN</span><span>秦力洪经济持股（2026-6M）0.6% · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-CTRL-WVR"><span class="evidence-id">F:F-CTRL-WVR</span><span>双层股权（WVR）结构（2026-6M）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-F-F-PEER-LEAP-H1"><span class="evidence-id">F:F-PEER-LEAP-H1</span><span>零跑汽车 2026 中报收入（2026-H1）381.07 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-LEAP-H1-NP"><span class="evidence-id">F:F-PEER-LEAP-H1-NP</span><span>零跑汽车 2026 中报归母净利（2026-H1）2.08 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-POWER-FIN"><span class="evidence-id">F:F-POWER-FIN</span><span>吉利入股蔚来能源（NIO Power）持股（2026-09-28）30% · 来源 <a class="evidence-src" href="#ev-S-SRC-JIEMIAN">SRC-JIEMIAN</a></span></li><li id="ev-F-F-2026-9M-CASH"><span class="evidence-id">F:F-2026-9M-CASH</span><span>现金及现金等价物期末余额（2026-9M）209.07 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-CFF"><span class="evidence-id">F:F-2026-9M-CFF</span><span>筹资活动现金流净额（前三季累计）（2026-9M）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-2026-9M-CFI"><span class="evidence-id">F:F-2026-9M-CFI</span><span>投资活动现金流净额（前三季累计）（2026-9M）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-2026-9M-CFO"><span class="evidence-id">F:F-2026-9M-CFO</span><span>经营活动现金流净额（前三季累计）（2026-9M）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-2026-9M-EQ"><span class="evidence-id">F:F-2026-9M-EQ</span><span>权益合计（含少数股东权益）（2026-9M）45.67 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-GP"><span class="evidence-id">F:F-2026-9M-GP</span><span>毛利润（前三季累计）（2026-9M）166.2 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-NP"><span class="evidence-id">F:F-2026-9M-NP</span><span>归母净利润（前三季累计）（2026-9M）-14.46 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-REVENUE"><span class="evidence-id">F:F-2026-9M-REVENUE</span><span>营业收入（前三季累计）（2026-9M）916.24 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-TA"><span class="evidence-id">F:F-2026-9M-TA</span><span>总资产（2026-9M）1,408.56 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-2026-9M-TL"><span class="evidence-id">F:F-2026-9M-TL</span><span>总负债（2026-9M）1,254.87 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-FIN-001">SRC-FIN-001</a></span></li><li id="ev-F-F-ASP-2026Q3"><span class="evidence-id">F:F-ASP-2026Q3</span><span>2026Q3 单车 ASP（2026Q3）28.21 万人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-BRAND-FIRE-Q3"><span class="evidence-id">F:F-BRAND-FIRE-Q3</span><span>萤火虫品牌 2026Q3 交付（2026Q3）18,950 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-BRAND-NIO-Q3"><span class="evidence-id">F:F-BRAND-NIO-Q3</span><span>蔚来品牌 2026Q3 交付（2026Q3）62,500 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-BRAND-ONVO-Q3"><span class="evidence-id">F:F-BRAND-ONVO-Q3</span><span>乐道品牌 2026Q3 交付（2026Q3）27,728 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-CASH-RESERVE"><span class="evidence-id">F:F-CASH-RESERVE</span><span>在手现金及投资口径（公司披露）（2026-09-30）630 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-PEER-LI-9M"><span class="evidence-id">F:F-PEER-LI-9M</span><span>理想汽车 2026 前三季收入（2026-9M）774.84 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-LI-9M-NP"><span class="evidence-id">F:F-PEER-LI-9M-NP</span><span>理想汽车 2026 前三季归母净利（2026-9M）-43.08 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-XPEV-9M"><span class="evidence-id">F:F-PEER-XPEV-9M</span><span>小鹏汽车 2026 前三季收入（2026-9M）570.53 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-PEER-XPEV-9M-NP"><span class="evidence-id">F:F-PEER-XPEV-9M-NP</span><span>小鹏汽车 2026 前三季归母净利（2026-9M）-39.89 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-PEER">SRC-PEER</a></span></li><li id="ev-F-F-Q3-GM"><span class="evidence-id">F:F-Q3-GM</span><span>2026Q3 综合毛利率（2026Q3）17.2% · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-INT-INCOME"><span class="evidence-id">F:F-Q3-INT-INCOME</span><span>2026Q3 利息及投资收益（2026Q3）10.48 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-LIT"><span class="evidence-id">F:F-Q3-LIT</span><span>证券集体诉讼准备金（2026Q3）2.69 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-NONGAAP-NP"><span class="evidence-id">F:F-Q3-NONGAAP-NP</span><span>2026Q3 Non-GAAP 归母净利（2026Q3）8.29 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-NONGAAP-OP"><span class="evidence-id">F:F-Q3-NONGAAP-OP</span><span>2026Q3 Non-GAAP 经营利润（2026Q3）1.2 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-OPLOSS"><span class="evidence-id">F:F-Q3-OPLOSS</span><span>2026Q3 GAAP 经营亏损（2026Q3）-7.5 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-OTHER-REV"><span class="evidence-id">F:F-Q3-OTHER-REV</span><span>2026Q3 其他销售收入（2026Q3）31.52 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-Q3-VEH-REV"><span class="evidence-id">F:F-Q3-VEH-REV</span><span>2026Q3 车辆销售收入（2026Q3）308.02 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-SBC-Q3"><span class="evidence-id">F:F-SBC-Q3</span><span>2026Q3 股份支付合计（2026Q3）6.01 亿人民币 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-CUM-DELIV"><span class="evidence-id">F:F-CUM-DELIV</span><span>累计交付量（截至 2026-11）（2026-11）1,366,462 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-DELIV-2026-11"><span class="evidence-id">F:F-DELIV-2026-11</span><span>2026 年 1–11 月累计交付量（2026-11）368,870 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-IND-PEN"><span class="evidence-id">F:F-IND-PEN</span><span>2026 年 11 月新能源零售渗透率（2026-11）72.8% · 来源 <a class="evidence-src" href="#ev-S-SRC-IND-CADA">SRC-IND-CADA</a></span></li><li id="ev-F-F-IND-RETAIL"><span class="evidence-id">F:F-IND-RETAIL</span><span>2026 1–11 月乘用车零售/批发/出口（2026-11）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-IND-CADA">SRC-IND-CADA</a></span></li><li id="ev-F-F-CHANNEL"><span class="evidence-id">F:F-CHANNEL</span><span>线下渠道与服务网络（2026-12）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-GUIDE-Q4"><span class="evidence-id">F:F-GUIDE-Q4</span><span>2026Q4 交付与收入指引（2026Q4）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-F-F-ENERGY"><span class="evidence-id">F:F-ENERGY</span><span>充换电站数量（2026-12）10,000 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-F-F-MKT-PE"><span class="evidence-id">F:F-MKT-PE</span><span>PE(TTM) / PB（2026-12-27）无有效数值 · 来源 <a class="evidence-src" href="#ev-S-SRC-MKT">SRC-MKT</a></span></li></ul><h4>产品与服务（P）</h4><ul class="evidence-list"><li id="ev-P-P-001"><span class="evidence-id">P:P-001</span><span>蔚来 NIO 品牌（ES8/ES9/ET9/ET5/全新 ET5T 等）｜30 万元以上高端纯电乘用车，覆盖 SUV、轿车与行政旗舰；ES9 位居 50 万元以上纯电 SUV 前列｜收费：直营与渠道门店按整车售价销售，配套电池租用/买断与服务包 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a>、<a class="evidence-src" href="#ev-S-SRC-Q3-2026">SRC-Q3-2026</a></span></li><li id="ev-P-P-002"><span class="evidence-id">P:P-002</span><span>乐道 ONVO（L60/L80/L90）｜20–30 万元家庭纯电市场｜收费：渠道门店按整车售价销售，定价面向家庭走量 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-P-P-003"><span class="evidence-id">P:P-003</span><span>萤火虫 FIREFLY｜10–15 万元精品小车，已进入欧洲挪威市场｜收费：渠道门店整车销售，定位高端小型车 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-P-P-004"><span class="evidence-id">P:P-004</span><span>NIO Power 充换电网络与能源服务｜换电、充电、储能与能源资产管理；对外开放换电/充电网络并向合作方输出｜收费：车电服务包、充换电服务费与网络权益；战略融资引入外部股东 · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a>、<a class="evidence-src" href="#ev-S-SRC-JIEMIAN">SRC-JIEMIAN</a></span></li></ul><h4>客户与上下游关系（REL）</h4><ul class="evidence-list"><li id="ev-REL-REL-01"><span class="evidence-id">REL:REL-01</span><span>客户：蔚来 NIO Inc. ↔ 个人消费者（蔚来/乐道/萤火虫品牌车主）（2026Q3） · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li><li id="ev-REL-REL-02"><span class="evidence-id">REL:REL-02</span><span>供应商：蔚来 NIO Inc. ↔ 上游整车零部件、电池、芯片与代工/制造供应商（未逐一点名）（FY2025） · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-REL-REL-03"><span class="evidence-id">REL:REL-03</span><span>合作方：蔚来 NIO Inc. ↔ 吉利控股（NIO Power 战略股东，易易互联换电合作）（2026-09-28） · 来源 <a class="evidence-src" href="#ev-S-SRC-JIEMIAN">SRC-JIEMIAN</a></span></li><li id="ev-REL-REL-04"><span class="evidence-id">REL:REL-04</span><span>合作方：蔚来 NIO Inc. ↔ 阿联酋 CYVN Investments RSC Ltd.（阿布扎比政府/财政部最终所有）（2026-06-30） · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-REL-REL-05"><span class="evidence-id">REL:REL-05</span><span>合作方：蔚来 NIO Inc. ↔ 智驾芯片子公司 Shenji（GeniTech）外部战投（2026-02-26） · 来源 <a class="evidence-src" href="#ev-S-SRC-20F">SRC-20F</a></span></li><li id="ev-REL-REL-06"><span class="evidence-id">REL:REL-06</span><span>渠道：蔚来 NIO Inc. ↔ 蔚来中心/空间、乐道门店、服务中心与交付中心等线下渠道（2026-12） · 来源 <a class="evidence-src" href="#ev-S-SRC-IR">SRC-IR</a></span></li></ul><h4>增减持记录（INS）</h4><ul class="evidence-list"><li id="ev-INS-INS-2026-001"><span class="evidence-id">INS:INS-2026-001</span><span>Qu Yu（CFO 曲玉），高管，2026-06-01，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-002"><span class="evidence-id">INS:INS-2026-002</span><span>Zhou Xin（EVP 周欣），高管，2026-06-01，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-003"><span class="evidence-id">INS:INS-2026-003</span><span>Qin Lihong（President 秦力洪），高管，2026-06-01，300,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-004"><span class="evidence-id">INS:INS-2026-004</span><span>Qu Yu（CFO 曲玉），高管，2026-09-01，245,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-005"><span class="evidence-id">INS:INS-2026-005</span><span>Zhou Xin（EVP 周欣），高管，2026-09-01，200,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-006"><span class="evidence-id">INS:INS-2026-006</span><span>Qin Lihong（President 秦力洪），高管，2026-09-01，300,000 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-007"><span class="evidence-id">INS:INS-2026-007</span><span>Lee Denny Ting Bun（独董），独立董事，2026-09-12，131,869 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-008"><span class="evidence-id">INS:INS-2026-008</span><span>Wu Hai / Hector（独董），独立董事，2026-11-06，85,803 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-009"><span class="evidence-id">INS:INS-2026-009</span><span>Long Annabelle Yu（独董），独立董事，2026-11-06，85,803 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-010"><span class="evidence-id">INS:INS-2026-010</span><span>Wen Yonggang（独董），独立董事，2026-11-06，78,003 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li><li id="ev-INS-INS-2026-011"><span class="evidence-id">INS:INS-2026-011</span><span>Lee Denny Ting Bun（独董），独立董事，2026-11-20，246,407 股 · 来源 <a class="evidence-src" href="#ev-S-SRC-F4">SRC-F4</a></span></li></ul><h4>来源（S）</h4><ul class="evidence-list"><li id="ev-S-SRC-FIN-001"><span class="evidence-id">S:SRC-FIN-001</span><span>seed_finance_lookup（同花顺口径）（金融数据工具）｜蔚来 2021–2025 年报与 2026 三季报财务序列</span></li><li id="ev-S-SRC-XBRL-20F"><span class="evidence-id">S:SRC-XBRL-20F</span><span>SEC EDGAR XBRL companyfacts（CIK 0001736541）（交易所）｜蔚来 2023–2025 年末资产负债与利息、所得税科目 · <a class="evidence-src" href="https://data.sec.gov/api/xbrl/companyfacts/CIK0001736541.json" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-Q3-2026"><span class="evidence-id">S:SRC-Q3-2026</span><span>NIO Inc. 2026Q3 业绩公告（EX-99.1）（公司公告）｜2026 年第三季度未经审计合并利润表、资产负债表与 Non-GAAP 调节、Q4 指引｜2026-12-01 · <a class="evidence-src" href="https://www.sec.gov/Archives/edgar/data/1736541/000110465926133029/tm2630826d1_ex99-1.htm" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-FY2025"><span class="evidence-id">S:SRC-FY2025</span><span>NIO Inc. FY2025 全年业绩公告（HKEX）（公司公告）｜2025 全年与 Q4 交付、收入、毛利、经营/净利润与 Non-GAAP 口径｜2026-03-10 · <a class="evidence-src" href="https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0310/2026031001132.pdf" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-20F"><span class="evidence-id">S:SRC-20F</span><span>NIO Inc. Form 20-F（FY2025）（公司公告）｜开曼控股+VIE 结构、WVR 投票权、股东与董事、员工、子公司清单｜2026-04-10 · <a class="evidence-src" href="https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0410/2026041001269.pdf" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-MKT"><span class="evidence-id">S:SRC-MKT</span><span>seed_finance_lookup（行情）（行情工具）｜NIO.N 与 9866.HK 收盘价、总市值、PE(TTM)、PB</span></li><li id="ev-S-SRC-IND-CADA"><span class="evidence-id">S:SRC-IND-CADA</span><span>中国汽车流通协会 / 乘联会（industry）｜2026 年 11 月与 1–11 月新能源乘用车零售、批发、出口与渗透率｜2026-12-08 · <a class="evidence-src" href="http://www.cada.cn/Trends/info_91_10605.html" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-IND-DF"><span class="evidence-id">S:SRC-IND-DF</span><span>东方财富汽车行业 2027 策略（研报）（industry）｜新能源渗透率、价格带结构、出口与竞争格局｜2026-12-01 · <a class="evidence-src" href="https://pdf.dfcfw.com/pdf/H3_AP202612021832278410_1.pdf" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-PEER"><span class="evidence-id">S:SRC-PEER</span><span>seed_finance_lookup（同业口径）（金融数据工具）｜理想 LI、小鹏 XPEV、零跑 9863、特斯拉 TSLA 同期财务</span></li><li id="ev-S-SRC-F4"><span class="evidence-id">S:SRC-F4</span><span>SEC EDGAR Form 4（CIK 0001736541）（监管机构）｜2026 年 Section 16 内部人持股变动台账（11 份） · <a class="evidence-src" href="https://data.sec.gov/submissions/CIK0001736541.json" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-IR"><span class="evidence-id">S:SRC-IR</span><span>蔚来官网新闻稿（公司公告）｜交付量、充换电网络规模、品牌与渠道、NIO Power 融资 · <a class="evidence-src" href="https://www.nio.cn/news/20261210001" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-ANALYST"><span class="evidence-id">S:SRC-ANALYST</span><span>券商研报（光大/国盛/中信建投/外资）（媒体）｜Non-GAAP 盈利预测、单车成本、费用率与在手现金</span></li><li id="ev-S-SRC-TARGET"><span class="evidence-id">S:SRC-TARGET</span><span>TradingView / 富途 / TIKR 分析师目标价聚合（行情工具）｜卖方目标价区间与评级分布 · <a class="evidence-src" href="https://cn.tradingview.com/news/tradingview:7ccdc665755b2:0/" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-BOND"><span class="evidence-id">S:SRC-BOND</span><span>美联储 H.15 / 中债收益率曲线（监管机构）｜美国 10Y 5.04%、中国 10Y 1.55%（2026-12-24/28） · <a class="evidence-src" href="https://fred.stlouisfed.org/series/dgs10" target="_blank" rel="noreferrer">原始链接</a></span></li><li id="ev-S-SRC-JIEMIAN"><span class="evidence-id">S:SRC-JIEMIAN</span><span>界面新闻（媒体）｜吉利入股蔚来能源（NIO Power）交易结构 · <a class="evidence-src" href="https://www.jiemian.com/article/15146561.html" target="_blank" rel="noreferrer">原始链接</a></span></li></ul></details></main></div><script src="../assets/review-report.js?v=20261227b" defer></script><script>
+(function () {
+  function open(target) {
+    var block = target.closest('details');
+    if (block) block.open = true;
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  }
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href^="#ev-"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    open(target);
+    history.replaceState(null, '', link.getAttribute('href'));
+  });
+  function fromHash() {
+    if (!window.location.hash || window.location.hash.indexOf('#ev-') !== 0) return;
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) open(target);
+  }
+  window.addEventListener('load', fromHash);
+  window.addEventListener('hashchange', fromHash);
+})();
+</script><script>
+(function () {
+  var toc = document.querySelector('.toc');
+  var links = toc ? Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]')) : [];
+  if (!links.length) return;
+  var items = links.map(function (link) {
+    var id = decodeURIComponent(link.getAttribute('href').slice(1));
+    return { link: link, target: document.getElementById(id) };
+  }).filter(function (item) { return item.target; });
+  if (!items.length) return;
+  var frame = 0;
+
+  function probe() {
+    var stacked = window.matchMedia('(max-width: 60rem)').matches;
+    return stacked ? toc.getBoundingClientRect().height + 18 : 112;
+  }
+
+  function reveal(link) {
+    var here = toc.getBoundingClientRect();
+    var box = link.getBoundingClientRect();
+    if (toc.scrollHeight > toc.clientHeight + 1 && (box.top < here.top || box.bottom > here.bottom)) {
+      toc.scrollTop += box.top - here.top - (here.height - box.height) / 2;
+    } else if (toc.scrollWidth > toc.clientWidth + 1 && (box.left < here.left || box.right > here.right)) {
+      toc.scrollLeft += box.left - here.left - (here.width - box.width) / 2;
+    }
+  }
+
+  function sync() {
+    frame = 0;
+    var limit = probe();
+    var active = 0;
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i].target.getBoundingClientRect().top <= limit) active = i;
+      else break;
+    }
+    if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 4) {
+      active = items.length - 1;
+    }
+    items.forEach(function (item, index) {
+      if (index === active) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    });
+    reveal(items[active].link);
+  }
+
+  function schedule() {
+    if (!frame) frame = window.requestAnimationFrame(sync);
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  window.addEventListener('hashchange', schedule);
+  sync();
+})();
+</script></body></html>
