@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 import urllib.error
@@ -24,6 +25,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_audit import Issue, audit_html  # noqa: E402
 
 DEFAULT_REPORT_BASE = "https://tanghuaizhe.github.io/deep-equity-research/reports/"
+LIMITED_DELIVERY_RE = re.compile(
+    r'<aside[^>]*class="[^"]*\blimitations\b[^"]*"[^>]*>.*?受限交付',
+    re.S,
+)
+NO_VALUATION_RE = re.compile(
+    r"(?:未建立(?:可靠)?\s*FCFF|未执行\s*FCFF|缺少(?:可核验机构预测和)?可靠\s*FCFF"
+    r"|无法可靠预测未来\s*FCFF|不(?:输出|给出)内在价值(?:和|与)目标价"
+    r"|暂不输出伪精确目标价)",
+    re.S,
+)
 
 
 def _read_target(target: str, timeout: float) -> tuple[str, str]:
@@ -60,12 +71,23 @@ def _read_target(target: str, timeout: float) -> tuple[str, str]:
 def smoke_target(target: str, timeout: float = 20.0) -> tuple[str, list[Issue]]:
     name, doc = _read_target(target, timeout)
     checked, issues = audit_html(name, doc)
-    if not checked:
+    limited_without_valuation = bool(
+        LIMITED_DELIVERY_RE.search(doc) and NO_VALUATION_RE.search(doc)
+    )
+    if not checked and not limited_without_valuation:
         issues.append(
             Issue(
                 "error",
                 "SMOKE_NO_VALUATION_CHART",
                 "未找到可审计的“公司市值与内在价值”图表；新报告应检查渲染是否完整",
+            )
+        )
+    elif not checked and limited_without_valuation:
+        issues.append(
+            Issue(
+                "warning",
+                "SMOKE_LIMITED_DELIVERY",
+                "受限交付报告未生成估值图表；已确认页面显式披露无法可靠折现的原因",
             )
         )
     return name, issues

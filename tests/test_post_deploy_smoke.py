@@ -29,6 +29,19 @@ class PostDeploySmokeTests(unittest.TestCase):
             _, issues = smoke_target(str(path))
             self.assertIn("SMOKE_NO_VALUATION_CHART", [issue.code for issue in issues])
 
+    def test_limited_report_with_explicit_valuation_gap_skips_chart(self) -> None:
+        doc = (
+            '<html><body><aside class="limitations"><strong>受限交付</strong>'
+            "<ul><li>缺少可核验预测，未建立可靠FCFF估值。</li></ul></aside></body></html>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "limited.html"
+            path.write_text(doc, encoding="utf-8")
+            _, issues = smoke_target(str(path))
+            errors = [issue for issue in issues if issue.severity == "error"]
+            self.assertEqual(errors, [])
+            self.assertIn("SMOKE_LIMITED_DELIVERY", [issue.code for issue in issues])
+
 
 if __name__ == "__main__":
     unittest.main()
