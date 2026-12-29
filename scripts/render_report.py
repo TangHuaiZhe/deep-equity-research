@@ -281,9 +281,8 @@ def _fact_period(fact: dict) -> str:
     return f"{match.group(2)} {PERIOD_LABELS[match.group(1)]}"
 
 
-def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[float | None, str]:
-    """按最近一期财报滚动近十二个月归母净利润：FY + 本期累计 − 上年同期累计。"""
-    empty = (None, "")
+def _profit_items(index: dict[str, list[dict]]) -> list[dict]:
+    """归母净利润的累计口径事实，按期间从早到晚排好；单季推算值不参与滚动。"""
     # 同一期间可能同时登记累计值与「单季」推算值；TTM 只能用累计口径，否则会把单季当累计相减。
     items = [
         item for item in (index.get("net_profit_parent") or [])
@@ -302,6 +301,13 @@ def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[flo
         return (int(match.group(2)), order.get(match.group(1), 0))
 
     items.sort(key=_period_order)
+    return items
+
+
+def _ttm_profit(index: dict[str, list[dict]], default: float = 1.0) -> tuple[float | None, str]:
+    """按最近一期财报滚动近十二个月归母净利润：FY + 本期累计 − 上年同期累计。"""
+    empty = (None, "")
+    items = _profit_items(index)
     latest = items[-1] if items else None
     if not latest:
         return empty
@@ -370,11 +376,27 @@ def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     if cap and ttm and ttm > 0:
         pe = cap / ttm
         _cross_check_multiple(index, "pe_ttm", pe, "PE（TTM）")
+        cards.append(("PE（TTM）", f"{pe:,.1f} 倍", "总市值 ÷ 最近四个季度归母净利润"))
+
+    # 净利规模与倍数并列：年报口径说明存量盈利能力，TTM 口径对应 PE 的分母。
+    fiscal = next((item for item in reversed(_profit_items(index))
+                   if str(item.get("period") or "").startswith("FY")), None)
+    if fiscal:
+        fiscal_value = fiscal["value"] * _scale_of(fiscal, scale)
         cards.append((
-            "PE（TTM）",
-            f"{pe:,.1f} 倍",
-            f"滚动归母净利 {_billions(ttm)} {amount}（{basis}）",
+            "归母净利润（年报）",
+            f"{_billions(fiscal_value)} {amount}",
+            f"最近一次年度报告（{_fact_period(fiscal)}）{_evidence_tags([fiscal['id']])}",
         ))
+    rolling = bool(ttm) and " + " in basis and " − " in basis
+    if rolling:
+        cards.append((
+            "归母净利润（TTM）",
+            f"{_billions(ttm)} {amount}",
+            f"最近四个季度合计：{basis}",
+        ))
+    elif ttm and not fiscal:
+        cards.append(("归母净利润（TTM）", f"{_billions(ttm)} {amount}", basis))
 
     equity = _latest_fact(index, "equity_parent")
     equity_note = "归母净资产"
