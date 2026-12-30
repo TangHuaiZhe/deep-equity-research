@@ -41,6 +41,7 @@ INDUSTRIES = {
     "newenergy": "新能源与电池",
     "logistics": "物流与运输",
     "insurance": "金融与保险",
+    "construction": "建筑与工程",
 }
 # 护城河四档：不从卡片另开字段，直接从 facts 里的「护城河：档位」取，避免同一事实写两遍后对不上。
 MOATS = {
