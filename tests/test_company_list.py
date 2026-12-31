@@ -76,7 +76,7 @@ class RenderTests(unittest.TestCase):
         )
         self.assertGreater(len(sections), 10)
         letters = [letter for letter, _ in sections]
-        keyed = [(letter != "#", letter) for letter in letters]
+        keyed = [(letter == "#", letter) for letter in letters]
         self.assertEqual(keyed, sorted(keyed), "字母组要按 A–Z 排，认不出的放最后")
         table = company_list.load_pinyin()
         for letter, body in sections:
