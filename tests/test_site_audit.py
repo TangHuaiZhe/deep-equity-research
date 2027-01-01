@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -343,6 +344,44 @@ class SiteAuditTests(unittest.TestCase):
         self._write_card_site("72.0")
         self.assertEqual(site_audit.audit_archive_cards(self.site), [])
 
+
+    # ---- 报告↔底稿成对门禁 ----
+    def _pairing(self, name: str, *, pack: bool | None = None, limited: bool = False) -> list[str]:
+        report = self.site / "reports" / name
+        report.write_text(build_report(), encoding="utf-8")
+        if limited:
+            report.write_text(
+                build_report(extra_body='<aside class="limitations"><p>受限交付：无底稿。</p></aside>'),
+                encoding="utf-8",
+            )
+        if pack is not None:
+            code = name.split("-")[-2].upper()
+            pack_dir = self.site.parent / "research" / code / "2026-01-01"
+            pack_dir.mkdir(parents=True, exist_ok=True)
+            (pack_dir / "card.json").write_text(
+                json.dumps({"href": f"reports/{name}"}), encoding="utf-8"
+            )
+            if pack:
+                (pack_dir / "facts.json").write_text("{}", encoding="utf-8")
+        return [issue.code for _, issue in site_audit.audit_research_pairing(self.site)]
+
+    def test_report_past_deadline_without_pack_is_blocked(self) -> None:
+        codes = self._pairing("demo-000000-20270201.html")
+        self.assertEqual(codes, ["REPORT_WITHOUT_FACT_PACK"])
+
+    def test_report_with_pack_passes(self) -> None:
+        self.assertEqual(self._pairing("demo-000000-20270201.html", pack=True), [])
+
+    def test_card_without_facts_pack_counts_as_page_only(self) -> None:
+        codes = self._pairing("demo-000000-20270201.html", pack=False)
+        self.assertEqual(codes, ["REPORT_WITHOUT_FACT_PACK"])
+
+    def test_limited_delivery_declaration_is_exempt(self) -> None:
+        self.assertEqual(self._pairing("demo-000000-20270201.html", limited=True), [])
+
+    def test_old_report_without_pack_is_aggregate_warning(self) -> None:
+        codes = self._pairing("demo-000000-20260101.html")
+        self.assertEqual(codes, ["PAGE_ONLY_REPORT_COVERAGE"])
 
 class InsiderClaimGateTests(unittest.TestCase):
     """增减持绝对否定结论门禁：窗口、多源、台账三要素与免责句排除。"""

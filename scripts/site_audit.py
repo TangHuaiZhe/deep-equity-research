@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import html
 import itertools
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -1064,6 +1065,80 @@ def audit_archive_cards(site_dir: Path) -> list[Issue]:
     return issues
 
 
+# ---- 报告↔底稿成对门禁 ---------------------------------------------------
+# 2026-12-23 中国移动只有网页版、没有 facts.json，valuation.py 的「市值 = 股价 ×
+# 总股本」反算根本没机会跑，十倍单位错只能靠人眼。这里要求每份报告都能追到一份
+# facts.json 底稿（research/<代码>/<日期>/facts.json，由同目录 card.json 的 href 认领），
+# 只有明确挂「受限交付」声明的仅网页报告可以例外。
+PACK_ENFORCE_DATE = "20270201"
+LIMITED_DELIVERY_RE = re.compile(
+    r'<aside[^>]*class="[^"]*limitations[^"]*"[^>]*>[\s\S]{0,4000}?受限交付'
+)
+
+
+def _pack_index(site_dir: Path) -> dict[str, bool]:
+    """href → 是否有 facts.json 底稿；只认 research 目录里 card.json 自报的 href。"""
+    research = site_dir.parent / "research"
+    index: dict[str, bool] = {}
+    if not research.is_dir():
+        return index
+    for card in research.glob("*/*/card.json"):
+        try:
+            data = json.loads(card.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        href = str(data.get("href") or "")
+        if href:
+            index[href] = (card.parent / "facts.json").is_file()
+    return index
+
+
+def audit_research_pairing(site_dir: Path) -> list[tuple[str, Issue]]:
+    reports_dir = site_dir / "reports"
+    packs = _pack_index(site_dir)
+    issues: list[tuple[str, Issue]] = []
+    orphans: list[str] = []
+    for path in sorted(reports_dir.glob("*.html")):
+        href = f"reports/{path.name}"
+        if packs.get(href):
+            continue
+        doc = path.read_text(encoding="utf-8")
+        if LIMITED_DELIVERY_RE.search(doc):
+            continue
+        match = re.search(r"-(\d{8})\.html$", path.name)
+        date = match.group(1) if match else "00000000"
+        if date >= PACK_ENFORCE_DATE:
+            issues.append(
+                (
+                    path.name,
+                    Issue(
+                        "error",
+                        "REPORT_WITHOUT_FACT_PACK",
+                        f"报告日期 {date} 已过底稿强制线 {PACK_ENFORCE_DATE}，"
+                        "但没有 research/<代码>/<日期>/facts.json，"
+                        "市值×股价×股本、逐期折现这些反算跑不起来；"
+                        "补底稿或挂「受限交付」声明后再发布",
+                    ),
+                )
+            )
+        else:
+            orphans.append(path.name)
+    if orphans:
+        sample = "、".join(orphans[:5]) + ("等" if len(orphans) > 5 else "")
+        issues.append(
+            (
+                "research/",
+                Issue(
+                    "warning",
+                    "PAGE_ONLY_REPORT_COVERAGE",
+                    f"{len(orphans)} 份已发布报告没有 facts.json 底稿（仅网页）：{sample}；"
+                    f"{PACK_ENFORCE_DATE} 起新报告缺底稿将直接阻断发布",
+                ),
+            )
+        )
+    return issues
+
+
 def audit_site(site_dir: Path, strict: bool = False) -> dict:
     reports_dir = site_dir / "reports"
     if not reports_dir.is_dir():
@@ -1085,6 +1160,14 @@ def audit_site(site_dir: Path, strict: bool = False) -> dict:
     card_issues = audit_archive_cards(site_dir)
     if card_issues:
         results.append(("index.html", card_issues))
+
+    for name, issue in audit_research_pairing(site_dir):
+        for entry_name, entry_issues in results:
+            if entry_name == name:
+                entry_issues.append(issue)
+                break
+        else:
+            results.append((name, [issue]))
 
     errors = [
         (name, issue)

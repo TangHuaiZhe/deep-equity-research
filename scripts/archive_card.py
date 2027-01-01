@@ -19,6 +19,22 @@ from pathlib import Path
 
 from market_utils import market_value
 
+# ---- 金额注入：卡片里的「亿元」只从所链报告的图表取，不在 JSON 里手打 ----
+# 中国移动 2026-12-23 一次事故：卡片把「百万→亿」按除以 1000 折算（应除以 100），
+# A 股市值写成 2,294.0 亿元，报告里却是 22,940 亿元。数字只要经手写就有第二次机会出错，
+# 所以卡片 JSON 允许写 {{mcap}} {{base}} {{bear}} {{bull}} {{weighted}} {{ceiling}}，
+# 插入时按报告图表注入；--check 则反过来核对卡片里已经写死的数字。
+AMOUNT_TOKENS = {
+    "mcap": "当前总市值",
+    "base": "基准权益价值",
+    "bear": "悲观权益价值",
+    "bull": "乐观权益价值",
+    "weighted": "概率加权权益价值",
+    "ceiling": "最高观察市值",
+}
+TOKEN_RE = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
+CARD_AMOUNT_RE = re.compile(r"([\d,]+(?:\.\d+)?)\s*亿元")
+
 VERDICTS = {
     "worth": "值得研究",
     "watch": "观察中",
@@ -93,6 +109,118 @@ def parse_moat(text: str) -> str | None:
 
 def esc(value) -> str:
     return html.escape(str(value).strip(), quote=True)
+
+
+def format_amount(value: float) -> str:
+    """图表数值 → 卡片展示：千亿以上取整，小额保留两位小数并去掉尾零。"""
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
+
+
+def load_amounts_text(report_html: str) -> dict[str, str]:
+    """从报告 HTML 的「公司市值与内在价值」图表取金额，供卡片 {{token}} 注入。"""
+    from site_audit import extract_chart
+
+    chart = extract_chart(report_html) or {}
+    amounts = {}
+    for token, label in AMOUNT_TOKENS.items():
+        value = chart.get(label)
+        if value is not None:
+            amounts[token] = format_amount(value)
+    return amounts
+
+
+def load_amounts(report_path: Path) -> dict[str, str]:
+    return load_amounts_text(report_path.read_text(encoding="utf-8"))
+
+
+def used_tokens(card: dict) -> set[str]:
+    found: set[str] = set()
+
+    def walk(value) -> None:
+        if isinstance(value, str):
+            found.update(TOKEN_RE.findall(value))
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+
+    walk(card)
+    return found
+
+
+def fill_amounts(value, amounts: dict[str, str]):
+    """把卡片里的 {{mcap}} 之类换成报告里的实际金额，递归处理列表与字典。"""
+    if isinstance(value, str):
+        return TOKEN_RE.sub(lambda m: amounts[m.group(1)], value)
+    if isinstance(value, list):
+        return [fill_amounts(item, amounts) for item in value]
+    if isinstance(value, dict):
+        return {key: fill_amounts(item, amounts) for key, item in value.items()}
+    return value
+
+
+# 只核对这些「有明确对照物」的标签：卡片里的数必须与所链报告图表同一量级。
+# 其他「亿元」是别的事实（分红、净现金、单季利润…），报告未必重复，不能当错。
+ANCHOR_CHECKS = {
+    "当前总市值": ("总市值", "A 股"),
+    "基准权益价值": ("基准权益价值", "基准情景权益价值"),
+    "悲观权益价值": ("悲观权益价值",),
+    "乐观权益价值": ("乐观权益价值",),
+    "概率加权权益价值": ("概率加权权益价值",),
+    "最高观察市值": ("最高观察市值",),
+}
+
+
+def check_card_amounts(card: dict, report_html: str) -> list[str]:
+    """卡片里手写的「亿元」若挂在这些标签上，必须与报告图表同一量级（容差 5%）。"""
+    from site_audit import extract_chart
+
+    chart = extract_chart(report_html) or {}
+    problems: list[str] = []
+    for field, value in walk_strings(card):
+        if TOKEN_RE.search(value):
+            continue
+        for label, anchors in ANCHOR_CHECKS.items():
+            reference = chart.get(label)
+            if not reference:
+                continue
+            for anchor in anchors:
+                pattern = re.escape(anchor) + r"([^0-9。；]{0,12})([\d,]+(?:\.\d+)?)\s*亿元"
+                for gap, raw in re.findall(pattern, value):
+                    if "上限" in gap or "以上" in gap:
+                        continue
+                    amount = float(raw.replace(",", ""))
+                    ratio = amount / reference if reference else 0
+                    if 0.95 <= ratio <= 1.05:
+                        continue
+                    jump = 0.095 <= ratio <= 0.105 or 9.5 <= ratio <= 10.5
+                    tag = "[量级] " if jump else "[同量级] "
+                    problems.append(
+                        tag
+                        + f"{field}：「{anchor} {raw} 亿元」与报告图表「{label} {reference:g} 亿元」"
+                        f"相差 {ratio:.3g} 倍"
+                    )
+    return problems
+
+
+def walk_strings(card: dict):
+    """遍历卡片里的所有字符串，带上字段路径，便于报错定位。"""
+
+    def walk(value, path):
+        if isinstance(value, str):
+            yield path, value
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from walk(item, f"{path}[{index}]")
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                yield from walk(item, f"{path}.{key}" if path else key)
+
+    yield from walk(card, "")
 
 
 def basis_tag(card: dict) -> str:
@@ -343,6 +471,11 @@ def main() -> int:
     parser.add_argument("--card", help="卡片 JSON 路径")
     parser.add_argument("--dry-run", action="store_true", help="只打印卡片，不改文件")
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="只比对：核对卡片里手写的「亿元」是否与所链报告同一量级，不写文件",
+    )
+    parser.add_argument(
         "--replace",
         action="store_true",
         help="同一证券代码已有旧卡片时先删掉旧卡片，只保留这一份",
@@ -371,6 +504,38 @@ def main() -> int:
         parser.error("缺少 --card（或用 --list-industries、--list-moats 查看可选值）")
 
     card = json.loads(Path(args.card).read_text(encoding="utf-8"))
+    index_path = Path(args.index)
+    report_path = index_path.parent / str(card.get("href") or "")
+
+    if args.check:
+        if not report_path.is_file():
+            raise SystemExit(f"找不到 {report_path}，--check 需要对着一张已发布的报告核对")
+        problems = check_card_amounts(card, report_path.read_text(encoding="utf-8"))
+        blocking = [item for item in problems if item.startswith("[量级]")]
+        if problems:
+            print(f"{args.card}：{len(problems)} 处金额与报告对不上（{len(blocking)} 处属量级差）")
+            for item in problems:
+                print(f"  - {item}")
+            print("说明：[量级] 是必改的单位错；[同量级] 多为同一指标不同口径（安全边际、行情日），核对后统一写进卡片。")
+            return 1 if blocking else 0
+        print(f"{args.card}：卡片金额与 {report_path.name} 一致")
+        return 0
+
+    tokens = used_tokens(card)
+    if tokens:
+        if not report_path.is_file():
+            raise SystemExit(f"卡片用了 {{{{...}}}} 金额占位符，但找不到报告 {report_path}")
+        amounts = load_amounts(report_path)
+        missing = sorted(tokens - set(amounts))
+        if missing:
+            raise SystemExit(
+                "报告图表里没有这些金额占位符对应的数："
+                + "、".join("{{%s}}" % token for token in missing)
+                + "；可用的是 "
+                + "、".join("{{%s}}" % token for token in AMOUNT_TOKENS if token in amounts)
+            )
+        card = fill_amounts(card, amounts)
+
     check_card(card)
     card_html = build_card(card)
 
@@ -378,7 +543,6 @@ def main() -> int:
         print(card_html)
         return 0
 
-    index_path = Path(args.index)
     index_text = index_path.read_text(encoding="utf-8")
     before = index_text.count('<article class="report-row"')
     code = company_code(card["href"])

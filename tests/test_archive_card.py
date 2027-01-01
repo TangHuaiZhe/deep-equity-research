@@ -370,5 +370,60 @@ class ArchiveSearchTests(unittest.TestCase):
         self.assertIn('"厦":"xia"', table)
 
 
+REPORT_WITH_CHART = """<!doctype html><html><body>
+<figure class="data-chart"><figcaption><strong>公司市值与内在价值</strong></figcaption><ul>
+<li><span>当前总市值</span><span class="chart-value">22,939.86</span></li>
+<li><span>悲观权益价值</span><span class="chart-value">20,614.25</span></li>
+<li><span>基准权益价值</span><span class="chart-value">29,235.36</span></li>
+<li><span>乐观权益价值</span><span class="chart-value">36,656.85</span></li>
+<li><span>概率加权权益价值</span><span class="chart-value">28,133.32</span></li>
+<li><span>最高观察市值</span><span class="chart-value">20,464.75</span></li>
+</ul></figure>
+</body></html>"""
+
+
+class CardAmountTests(unittest.TestCase):
+    """卡片金额只从报告图表注入；手写金额按标签与图表对齐。"""
+
+    CONSISTENT_PRICE = "基准权益价值 29,235 亿元，比总市值 22,940 亿元低 27.4%；要求 30% 安全边际，最高观察市值 20,465 亿元。"
+
+    def test_tokens_fill_from_report_chart(self) -> None:
+        amounts = archive_card.load_amounts_text(REPORT_WITH_CHART)
+        self.assertEqual(amounts["mcap"], "22,940")
+        self.assertEqual(amounts["base"], "29,235")
+        self.assertEqual(amounts["ceiling"], "20,465")
+        filled = archive_card.fill_amounts("A 股 {{mcap}} 亿元、基准 {{base}} 亿元", amounts)
+        self.assertEqual(filled, "A 股 22,940 亿元、基准 29,235 亿元")
+
+    def test_used_tokens_walks_nested_fields(self) -> None:
+        card = self._card(price="基准权益价值 {{base}} 亿元，最高观察市值 {{ceiling}} 亿元。")
+        card["scenarios"] = ["悲观：权益价值 {{bear}} 亿元"]
+        self.assertEqual(archive_card.used_tokens(card), {"base", "ceiling", "bear"})
+
+    def test_handwritten_card_with_one_tenth_is_blocked(self) -> None:
+        card = self._card(price="基准权益价值 2,923.5 亿元，要求 30% 安全边际，最高观察市值 2,046.5 亿元。")
+        problems = archive_card.check_card_amounts(card, REPORT_WITH_CHART)
+        self.assertTrue(any(item.startswith("[量级]") for item in problems))
+
+    def test_handwritten_card_matching_chart_passes(self) -> None:
+        self.assertEqual(archive_card.check_card_amounts(self._card(), REPORT_WITH_CHART), [])
+
+    def test_unrelated_amount_is_not_flagged(self) -> None:
+        # 分红、净现金这类金额报告未必重复，不能当错
+        card = self._card(quality="五年累计分红 3,000 亿元，净现金 7,547 亿元，ROIC 11.0%。")
+        self.assertEqual(archive_card.check_card_amounts(card, REPORT_WITH_CHART), [])
+
+    def test_celling_wording_is_ignored(self) -> None:
+        card = self._card(price="总市值上限约 6.2 亿元；" + self.CONSISTENT_PRICE)
+        self.assertEqual(archive_card.check_card_amounts(card, REPORT_WITH_CHART), [])
+
+    def _card(self, price: str | None = None, quality: str | None = None) -> dict:
+        base = json.loads(json.dumps(BASE_CARD))
+        base["facts"] = "收盘价 105.63 元 · 总市值 22,940 亿元 · 护城河：比较窄（2026-12-23 查询，非实时）"
+        base["basis"]["price"] = price or self.CONSISTENT_PRICE
+        if quality:
+            base["basis"]["quality"] = quality
+        return base
+
 if __name__ == "__main__":
     unittest.main()
