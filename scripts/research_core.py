@@ -58,6 +58,12 @@ LEGACY_CONCISE_CHAPTERS = (
 MENTAL_AUDIT_TITLE = "八、思维模型审查"
 CORE_BET_TITLE = "九、核心赌注、反方与跟踪"
 LEGACY_CORE_BET_TITLE = "八、核心赌注、反方与跟踪"
+AI_IMPACT_REQUIRED_FROM = "2027-01-01"
+AI_IMPACT_TITLE = "未来五年 AI 影响"
+AI_IMPACT_RE = re.compile(
+    r"^\*\*净影响：\*\*[ \t]*(?:利好|利空|双向|中性|证据不足)[。；，、（ \t]+[^\s。；，、）]",
+    re.MULTILINE,
+)
 # 2026-12-26 起 complete 模式的新报告须在「财务质量与资本效率」章含「财务美化与造假风险标注」小节。
 ACCOUNTING_FLAGS_TITLE = "财务美化与造假风险标注"
 ACCOUNTING_FLAGS_REQUIRED_FROM = "2026-12-26"
@@ -1043,6 +1049,8 @@ def validate_report(report_text: str, pack: dict[str, Any]) -> ValidationResult:
         if chapter not in chapter_titles:
             result.errors.append(f"报告缺少章节：{chapter}")
     if mode == "complete":
+        if as_of_date >= AI_IMPACT_REQUIRED_FROM:
+            _validate_ai_impact(report_text, chapter_headings, chapter_titles, result)
         _validate_industry_background(
             report_text, chapter_headings, chapter_titles, result,
             chapter="一、生意与行业" if concise else "一、公司如何赚钱",
@@ -1534,6 +1542,21 @@ def _subsections(body: str) -> list[tuple[str, str]]:
         (match[1], body[match.end(): (matches[idx + 1].start() if idx + 1 < len(matches) else len(body))])
         for idx, match in enumerate(matches)
     ]
+
+
+def _validate_ai_impact(report: str, headings, titles, result: ValidationResult) -> None:
+    chapter = "五、增长与关键变量"
+    if chapter not in titles:
+        result.errors.append(f"完整报告须在「{chapter}」分析「{AI_IMPACT_TITLE}」")
+        return
+    index = titles.index(chapter)
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(report)
+    sections = _subsections(report[headings[index].end():end])
+    impact = [body for title, body in sections if title == AI_IMPACT_TITLE]
+    if len(impact) != 1:
+        result.errors.append(f"第五章须有且仅有一个「### {AI_IMPACT_TITLE}」小节")
+    elif not AI_IMPACT_RE.search(impact[0]):
+        result.errors.append(f"「{AI_IMPACT_TITLE}」须写 **净影响：** 利好／利空／双向／中性／证据不足之一，并说明原因")
 
 
 def _validate_mental_audit_chapter(report: str, headings, titles, result: ValidationResult) -> None:

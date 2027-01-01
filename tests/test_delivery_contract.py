@@ -576,6 +576,38 @@ def _nine_headers(body):
     return headings, [heading[1] for heading in headings]
 
 
+class AIImpactTests(unittest.TestCase):
+    SECTION = "### 未来五年 AI 影响\n\n**净影响：** 双向。新增收费可能被席位流失抵消。"
+
+    def errors(self, section, *, mode="complete", date="2027-01-01", slot="增长。"):
+        pack = delivery_pack()
+        pack["research"].update(delivery_mode=mode, as_of_date=date)
+        if mode == "limited":
+            pack["research"]["limitations"] = ["未披露智能体独立收入，无法测算增量利润"]
+        pack["insider_coverage"]["end_date"] = date
+        pack["valuation"]["as_of_date"] = date
+        self.assertEqual(validate_fact_pack(pack).errors, [])
+        report = NINE_CHAPTER_BODY.replace(slot, section)
+        return [e for e in validate_report(report, pack).errors if "未来五年 AI 影响" in e]
+
+    def test_all_directions_and_uncertainty(self):
+        for label in ("双向", "利好", "利空", "中性", "证据不足"):
+            with self.subTest(label=label):
+                self.assertEqual(self.errors(self.SECTION.replace("双向", label)), [])
+
+    def test_not_a_theme_label_or_an_empty_heading(self):
+        self.assertTrue(self.errors("**概念归属：** AI 算力"))
+        self.assertTrue(self.errors(self.SECTION, slot="估值。"))
+        self.assertTrue(self.errors(self.SECTION.split("。")[0] + "。"))
+        self.assertTrue(self.errors(self.SECTION.replace("双向", "看涨")))
+        self.assertTrue(self.errors(self.SECTION + "\n" + self.SECTION))
+
+    def test_historical_and_limited_reports(self):
+        self.assertEqual(self.errors("", date="2026-12-31"), [])
+        for mode in ("archive", "limited"):
+            self.assertEqual(self.errors("", mode=mode), [])
+
+
 class AccountingFlagsTests(unittest.TestCase):
     SECTION = """### 财务美化与造假风险标注
 
