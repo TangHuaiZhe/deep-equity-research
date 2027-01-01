@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from research_core import (
-    AMOUNT_SCALES, RESEARCH_SCOPE, REQUIRED_TREND_METRICS,
+    AMOUNT_SCALES, FINANCIAL_CALCULATIONS, RESEARCH_SCOPE, REQUIRED_TREND_METRICS,
     format_result, governance_screen, load_json, validate_report,
 )
 from valuation import (
@@ -35,7 +35,7 @@ METRICS["net_profit_parent"] = "归母净利润"
 METRICS["revenue_yoy"] = "营收同比"
 METRICS["adjusted_net_profit_yoy"] = "扣非或当地可比利润同比"
 CURRENCIES = {"CNY": "人民币", "HKD": "港元", "USD": "美元", "EUR": "欧元", "GBP": "英镑", "JPY": "日元"}
-SECURITY_LABELS = {"ordinary": "普通股", "common": "普通股", "ADR": "美国存托凭证（ADR）"}
+SECURITY_LABELS = {"ordinary": "普通股", "common": "普通股", "A_share": "A 股", "ADR": "美国存托凭证（ADR）"}
 UNIT_LABELS = {"unit": "", "thousand": "千", "million": "百万", "billion": "十亿",
                "wan": "万", "yi": "亿", "100million": "亿"}
 GOVERNANCE = {
@@ -363,6 +363,18 @@ def _cross_check_multiple(index: dict, metric: str, computed: float, label: str)
         )
 
 
+def _roe_basis(fact: dict) -> str:
+    """口径以披露字段或实际计算公式为准。"""
+    formula = (fact.get("calculation") or {}).get("formula")
+    if fact.get("status") == "calculated":
+        if formula == FINANCIAL_CALCULATIONS["roe"][2]:
+            return "期初期末平均归母权益"
+        return "按底稿计算"
+    if fact.get("source_field") == "ROEJQ" or "加权平均" in str(fact.get("label")):
+        return "加权平均"
+    return "披露口径"
+
+
 def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
     """报告顶部一眼指标：估值、回报、毛利与杠杆，各带期间与证据。"""
     index = _metrics_index(pack)
@@ -433,7 +445,7 @@ def _kpi_strip(pack: dict, assessment: PriceAssessment) -> str:
         cards.append((
             "ROE",
             _percent(roe["value"]),
-            f"{_fact_period(roe)}加权平均{_evidence_tags([roe['id']])}",
+            f"{_fact_period(roe)} · {_roe_basis(roe)}{_evidence_tags([roe['id']])}",
         ))
 
     margin = _latest_fact(index, "gross_margin", fiscal_only=True)
@@ -708,7 +720,7 @@ def _reverse_dcf(pack: dict, assessment: PriceAssessment) -> str:
         f"<p>反向 DCF：在折现率 {_percent(result['rate'])}、"
         f"永续增速 {_percent(result['growth'])} 下，目标权益价值 {target} {unit} "
         f"对应终值后首期自由现金流约 <strong>{_billions(cash)}</strong> {unit}。"
-        "该值由当前市值、显性期现金流和权益桥接反推，不应手工复制百万美元原数。</p>"
+        "该值由当前市值、显性期现金流和权益调整反推。</p>"
     )
 
 
@@ -829,7 +841,9 @@ def _financials(pack: dict) -> str:
             if unit == "ratio":
                 chart_unit = "%"
                 chart_rows = [(name, value * 100) for name, value in series]
-                note = "完整财年，年报披露的加权平均口径。"
+                bases = {_roe_basis(fact) for fact in applicable}
+                note = (f"完整财年，{next(iter(bases))}。" if len(bases) == 1
+                        else "各年净资产收益率口径不同，详见逐年证据。")
                 charts.append(_bar_chart(f"{label}趋势", chart_unit, chart_rows,
                                          f"{note}{refs}", decimals=2))
                 continue

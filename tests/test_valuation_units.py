@@ -8,6 +8,8 @@ import unittest
 from test_delivery_contract import delivery_draft, delivery_pack
 from render_report import (
     _discount_details,
+    _financials,
+    _kpi_strip,
     _reverse_dcf,
     _sensitivity_table,
     render_html,
@@ -54,6 +56,17 @@ def _with_pe_fact(pack: dict, pe: float) -> dict:
 
 
 class ValuationUnitTests(unittest.TestCase):
+    def test_roe_labels_follow_the_underlying_facts(self) -> None:
+        pack = delivery_pack()
+        assessment = assess_price(pack)
+        self.assertIn("期初期末平均归母权益", _kpi_strip(pack, assessment))
+        self.assertIn("期初期末平均归母权益", _financials(pack))
+        latest = max((f for f in pack["facts"] if f["metric"] == "roe"),
+                     key=lambda f: f["period"])
+        latest.update(status="reported", calculation=None, source_field="ROEJQ")
+        self.assertIn("加权平均", _kpi_strip(pack, assessment))
+        self.assertIn("口径不同", _financials(pack))
+
     def test_explicit_unit_matches_base_unit_pack(self) -> None:
         base = assess_price(delivery_pack())
         millions = assess_price(_millions_pack())
@@ -89,6 +102,7 @@ class ValuationUnitTests(unittest.TestCase):
         )
         self.assertAlmostEqual(reverse["required_next_cash_flow"], 176.0, places=6)
         self.assertIn("反向 DCF", _reverse_dcf(pack, assessment))
+        self.assertNotIn("美元", _reverse_dcf(pack, assessment))
 
     def test_currency_mismatched_unit_is_rejected(self) -> None:
         pack = _millions_pack()
