@@ -94,6 +94,18 @@ class ForecastTests(TestCase):
             self.assertAlmostEqual(report["paths"]["base"][0]["cash_flow"],
                                    198*.8 if regulated else 198-33-15+16.5)
 
+    def test_non_operating_asset_fraction_uses_raw_amount(self):
+        pack = sample()
+        pack["operating_model"]["bridge"][0]["fraction"] = .4
+        built, _ = compile_model(pack, refresh=True)
+        base = built["valuation"]["scenarios"]["base"]
+        self.assertEqual(base["equity_adjustments"][0]["amount"], 40)
+        self.assertIn("40.", base["equity_adjustments"][0]["basis"])
+        for fraction in (-.1, 1.5, True):
+            pack["operating_model"]["bridge"][0]["fraction"] = fraction
+            with self.assertRaises(ValueError):
+                compile_model(pack, refresh=True)
+
     def test_tampering(self):
         for key in ("cash", "bridge", "terminal", "raw", "driver", "unit", "source", "timing"):
             with self.subTest(key=key):

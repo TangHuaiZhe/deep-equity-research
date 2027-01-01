@@ -7,9 +7,12 @@ import unittest
 
 from test_delivery_contract import delivery_draft, delivery_pack
 from render_report import (
+    _combined_market_cap,
     _discount_details,
     _financials,
     _kpi_strip,
+    _market_caps,
+    _market_table,
     _reverse_dcf,
     _sensitivity_table,
     render_html,
@@ -56,6 +59,22 @@ def _with_pe_fact(pack: dict, pe: float) -> dict:
 
 
 class ValuationUnitTests(unittest.TestCase):
+    def test_dual_listings_separate_combined_issue_market_cap(self):
+        pack = delivery_pack()
+        assessment = assess_price(pack)
+        pack["quote"]["total_shares"] = 100
+        pack["quote"]["markets"] = [
+            dict(label="A股", price=10, currency="CNY", fx_to_report=1, shares=75),
+            dict(label="H股", price=20, currency="HKD", fx_to_report=.8, shares=25),
+        ]
+        caps = _market_caps(pack)
+        self.assertEqual([item["cap"] for item in caps], [1000, 1600])
+        self.assertEqual(_combined_market_cap(pack, caps), 1150)
+        self.assertIn("按报价合计", _market_table(pack, assessment))
+        pack["quote"]["markets"][1]["shares"] = 45
+        self.assertIsNone(_combined_market_cap(pack, _market_caps(pack)))
+        self.assertNotIn("<th scope=\"row\">按报价合计", _market_table(pack, assessment))
+
     def test_roe_labels_follow_the_underlying_facts(self) -> None:
         pack = delivery_pack()
         assessment = assess_price(pack)

@@ -205,8 +205,18 @@ def _market_caps(pack: dict) -> list[dict]:
             "price": price,
             "unit": CASH_UNITS.get(str(item.get("currency") or "").upper(), ""),
             "cap": total * price * fx,
+            "shares": item.get("shares"),
         })
     return rows
+
+
+def _combined_market_cap(pack: dict, caps: list[dict]) -> float | None:
+    total = (pack.get("quote") or {}).get("total_shares")
+    shares = [item["shares"] for item in caps]
+    if (len(shares) < 2 or any(type(value) is not int or value <= 0 for value in shares)
+            or sum(shares) != total):
+        return None
+    return sum(item["cap"] * item["shares"] / total for item in caps)
 
 
 PERIOD_PATTERN = re.compile(r"^(FY|Q1|H1|9M|Q3)(\d{4})$")
@@ -491,7 +501,8 @@ def _scope(pack: dict, assessment: PriceAssessment) -> str:
     price_fields = _quote_fields(pack, assessment)
     fields += (
         ("行情时点", _readable_time(assessment.quote_at)),
-        ("当前总市值（按报价合计）", market_cap),
+        ("当前总市值（主比较口径）" if _market_caps(pack)
+         else "当前总市值（按报价合计）", market_cap),
     )
     terms = "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in fields)
     if price_fields:
@@ -554,8 +565,12 @@ def _market_table(pack: dict, assessment: PriceAssessment) -> str:
         return f'<tr><th scope="row">{escape(label)}</th>{"".join(cells)}</tr>'
 
     rows = []
-    if assessment.market_cap:
-        rows.append(row("按报价合计", "—", assessment.market_cap))
+    combined = _combined_market_cap(pack, caps)
+    if combined is not None:
+        rows.append(
+            '<tr><th scope="row">按报价合计</th>'
+            f'<td>—</td><td>{_billions(combined)}</td><td>—</td><td>—</td></tr>'
+        )
     for item in caps:
         rows.append(row(item["label"], f'{_number(item["price"])} {item["unit"]}'.strip(), item["cap"]))
     table = ('<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">市值口径</th>'
@@ -741,6 +756,8 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
         rows.append(("最高观察市值", assessment.ceiling))
     if rows:
         caption = []
+        if _market_caps(pack):
+            caption.append("图中市值采用主研究证券的报价乘总股本")
         if market_cap is not None:
             refs = " ".join("[S:" + ref + "]" for ref in pack["quote"]["source_ids"])
             caption.append(f"行情时点 {_readable_time(assessment.quote_at)} {refs}")

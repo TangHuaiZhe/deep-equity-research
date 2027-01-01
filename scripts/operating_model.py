@@ -164,8 +164,15 @@ def _build(pack):
                 "不得把收入或利润作为权益调整")
         value = amount(ref)
         require(value >= 0, "桥接输入填非负原值，方向由类别决定")
+        basis = text(item, "basis")
+        if "fraction" in item:
+            fraction = number(item, "fraction")
+            require(kind == "non_operating" and 0 <= fraction <= 1,
+                    "权益桥接计入比例仅适用于非经营性资产，范围为零至一")
+            value *= fraction
+            basis = f"按原披露金额的 {fraction:.4%} 计入。{basis}"
         bridge.append(dict(name=text(item, "name"), kind=kind,
-                           basis=f'{text(item, "basis")} [F:{ref}]',
+                           basis=f'{basis} [F:{ref}]',
                            amount=value if kind == "non_operating" else -value))
 
     histories = {}
