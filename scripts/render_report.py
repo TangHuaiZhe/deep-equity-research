@@ -556,9 +556,92 @@ def _market_table(pack: dict, assessment: PriceAssessment) -> str:
     return note + table
 
 
+def _operating_tables(pack: dict) -> str:
+    from operating_model import LABELS, compile_model
+
+    if "operating_model" not in pack:
+        return ""
+    _, report = compile_model(pack)
+    v, model = pack["valuation"], pack["operating_model"]
+    unit = escape(_unit_label(v["unit"]))
+    profit = "经营利润" if v["method"] == "fcff" else "归母净利润"
+    amounts = {"revenue": "收入", "margin": "利润率", "profit": profit,
+               "after_tax": "税后经营利润", "da": "折旧摊销", "capex": "资本开支",
+               "working_capital_change": "营运资本增加", "net_borrowing": "净借款",
+               "retention": "必要留存", "cash_flow": "全年自由现金流"}
+
+    def table(headers, rows):
+        head = "".join(f"<th>{escape(h)}</th>" for h in headers)
+        body = "".join("<tr>" + "".join(f"<td>{escape(value)}</td>" for value in row)
+                       + "</tr>" for row in rows)
+        return (f'<div class="table-scroll" tabindex="0"><table><thead><tr>{head}</tr></thead>'
+                f'<tbody>{body}</tbody></table></div>')
+
+    lines = [f'<p><strong>商业判断对基准估值的影响</strong>（金额单位为{unit}）。'
+             '每项单独替换假设，影响不可直接相加。</p>']
+    impacts = []
+    for case in report["impacts"]:
+        watch = case["watch"]
+        fmt = _percent if watch == "margin" else _number
+        direction = "低于" if case["breach"] == "below" else "高于"
+        inputs = "、".join(f"{LABELS[key]}改为" + " / ".join(map(_percent, values))
+                          for key, values in case["changes"].items())
+        refs = " ".join(f"[F:{ref}]" for ref in case["fact_ids"])
+        impacts.append([case["id"] + " " + case["claim"] + " " + refs,
+                        inputs + "。" + case["basis"],
+                        " / ".join(map(_number, case["cash_deltas"])),
+                        _number(case["equity_delta"]), _number(case["stressed_value"]),
+                        f'{case["period_end"]} {amounts[watch]}{direction}{fmt(case["threshold"])}。'
+                        f'{case["review_on"]} 核对，{case["action"]}'])
+    lines.append(table(["判断", "替代假设及依据", "逐期现金流变化", "权益价值变化",
+                        "变化后权益价值", "证伪与复核"], impacts))
+    lines.append(f'<details><summary>经营预测与现金流推导（{unit}）</summary>'
+                 f'<p>基期收入与利润 {_evidence_tags([model["revenue_id"], model["profit_id"]])}。'
+                 f'{escape(model["timing_basis"])}。{escape(model["bridge_basis"])}</p>')
+    for key, title in SCENARIOS.items():
+        scenario = v["scenarios"][key]
+        inputs = [k for k in LABELS if k in scenario["forecast"][0]["drivers"]]
+        outputs = ["revenue", "margin", "profit"]
+        if model.get("regulated"):
+            outputs.append("retention")
+        else:
+            if v["method"] == "fcff":
+                outputs.append("after_tax")
+            outputs += ["da", "capex", "working_capital_change"]
+            if v["method"] == "fcfe":
+                outputs.append("net_borrowing")
+        outputs.append("cash_flow")
+        rows = []
+        for row, period in zip(report["paths"][key], scenario["forecast"]):
+            rows.append([row["period_end"]] + [_percent(period["drivers"][k]) for k in inputs]
+                        + [(_percent if k == "margin" else _number)(row[k]) for k in outputs]
+                        + [_percent(period.get("remaining", 1))])
+        lines.append(f'<p><strong>{title}</strong>　{escape(scenario["basis"])}</p>')
+        if "roll_forward" in scenario:
+            roll = scenario["roll_forward"]
+            lines.append(f'<p>未披露过渡财年 {escape(roll["period_end"])}，'
+                         f'收入增长 {_percent(roll["revenue_growth"])}，'
+                         f'利润率变化 {_number(roll["margin_change"] * 100)} 个百分点。'
+                         f'{escape(roll["basis"])}，不重复折现过去现金流。</p>')
+        lines.append(table(["财年末"] + [LABELS[k] for k in inputs] +
+                           [amounts[k] for k in outputs] + ["剩余计入比例"], rows))
+        terminal = scenario["terminal"]
+        if terminal["type"] == "perpetuity":
+            lines.append(f'<p>稳态增量资本回报 {_percent(terminal["incremental_return"])}，'
+                         f'再投资率 {_percent(terminal["growth_rate"] / terminal["incremental_return"])}。'
+                         f'{escape(terminal["basis"])}</p>')
+    return "".join(lines) + "</details>"
+
+
 def _valuation(assessment: PriceAssessment, pack: dict) -> str:
     if not assessment.values:
-        return "<p>自由现金流估值缺失，暂不输出数值。</p>"
+        rows = "".join(
+            f'<li>{escape(w["claim"])}。{escape(w["period_end"])} {escape(w["metric"])}'
+            f'{"低于" if w["breach"] == "below" else "高于"}{_number(w["threshold"])} '
+            f'{escape(_unit_label(pack["research"]["currency"]))}，'
+            f'{escape(w["review_on"])} 核验，{escape(w["action"])}</li>'
+            for w in pack.get("watchlist", []))
+        return "<p>自由现金流估值缺失，暂不输出数值。</p>" + (f"<ul>{rows}</ul>" if rows else "")
     currency = _billion_label(assessment.currency or "")
     valuation = pack["valuation"]
     method = {"fcff": "企业自由现金流折现", "fcfe": "股权自由现金流折现"}[valuation["method"]]
@@ -577,7 +660,7 @@ def _valuation(assessment: PriceAssessment, pack: dict) -> str:
         f'<th scope="col">情景</th><th scope="col">折现率</th>'
         f'<th scope="col">权益价值（{currency}）</th></tr></thead><tbody>{rows}</tbody></table></div>'
         f'<p>安全边际采用{SCENARIOS[assessment.benchmark]}情景，要求折价 '
-        f'{_percent(assessment.discount)}。{basis}</p>{market_table}{details}'
+        f'{_percent(assessment.discount)}。{basis}</p>{market_table}{_operating_tables(pack)}{details}'
     )
 
 
@@ -650,7 +733,7 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
             refs = " ".join("[S:" + ref + "]" for ref in pack["quote"]["source_ids"])
             caption.append(f"行情时点 {_readable_time(assessment.quote_at)} {refs}")
         if assessment.valuation_date:
-            caption.append(f"自由现金流折现估值基准日 {assessment.valuation_date}，模型见第七章")
+            caption.append(f"自由现金流折现估值基准日 {assessment.valuation_date}，模型见估值与安全边际章节")
         scaled = [(label, value / AMOUNT_SCALE) for label, value in rows]
         content += _bar_chart("公司市值与内在价值", _billion_label(currency or ""), scaled,
                               "。".join(caption) + "。")
@@ -658,7 +741,7 @@ def _price(pack: dict, assessment: PriceAssessment) -> str:
     for label, value in (("基准情景较总市值", assessment.change("base")),
                          ("悲观情景较总市值", assessment.change("bear")),
                          ("实际安全边际", assessment.margin),
-                         ("概率加权期望回报", assessment.expected_return)):
+                         ("概率加权价值较总市值" if "operating_model" in pack else "概率加权期望回报", assessment.expected_return)):
         if value is not None:
             comparison.append(_cell(label, _percent(value)))
     if comparison:

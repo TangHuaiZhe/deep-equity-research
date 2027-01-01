@@ -109,6 +109,11 @@ def sensitivity_grid(
     if growth_values is None:
         growth_values = [None]
 
+    terminal_profit = None
+    if "operating_model" in pack and base_growth is not None:
+        from operating_model import compile_model
+        _, projection = compile_model(pack)
+        terminal_profit = projection["paths"][scenario_key][-1]["after_tax"]
     rows: list[list[float]] = []
     for rate in rate_values:
         rate = _number(rate, "sensitivity.discount_rate")
@@ -124,6 +129,11 @@ def sensitivity_grid(
                     raise ValueError("敏感性永续增速须低于折现率")
                 variant_terminal = dict(terminal)
                 variant_terminal["growth_rate"] = growth
+                if terminal_profit is not None:
+                    roi = terminal["incremental_return"]
+                    if growth >= roi:
+                        raise ValueError("敏感性永续增速须低于稳态增量资本回报")
+                    variant_terminal["next_cash_flow"] = terminal_profit * (1 + growth) * (1 - growth / roi)
                 variant["terminal"] = variant_terminal
             result = _scenario_value(
                 variant, f"sensitivity.{scenario_key}", valuation.get("method", "fcff"), scale
@@ -367,7 +377,11 @@ def _check_quote_scale(pack: dict, market_cap: float, price: float) -> None:
 
 def assess_price(pack: dict) -> PriceAssessment:
     """Evaluate the current report contract. Amounts use currency units of the whole company."""
+    from operating_model import compile_model, required
+
     research = _record(pack.get("research"), "research")
+    if pack.get("valuation") is not None and required(pack):
+        compile_model(pack)
     try:
         cutoff = date.fromisoformat(research["as_of_date"])
     except (TypeError, ValueError, KeyError) as error:

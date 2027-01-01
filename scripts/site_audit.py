@@ -1070,7 +1070,7 @@ def audit_archive_cards(site_dir: Path) -> list[Issue]:
 # 总股本」反算根本没机会跑，十倍单位错只能靠人眼。这里要求每份报告都能追到一份
 # facts.json 底稿（research/<代码>/<日期>/facts.json，由同目录 card.json 的 href 认领），
 # 只有明确挂「受限交付」声明的仅网页报告可以例外。
-PACK_ENFORCE_DATE = "20270201"
+PACK_ENFORCE_DATE = "20270102"
 LIMITED_DELIVERY_RE = re.compile(
     r'<aside[^>]*class="[^"]*limitations[^"]*"[^>]*>[\s\S]{0,4000}?受限交付'
 )
@@ -1117,7 +1117,7 @@ def audit_research_pairing(site_dir: Path) -> list[tuple[str, Issue]]:
                         f"报告日期 {date} 已过底稿强制线 {PACK_ENFORCE_DATE}，"
                         "但没有 research/<代码>/<日期>/facts.json，"
                         "市值×股价×股本、逐期折现这些反算跑不起来；"
-                        "补底稿或挂「受限交付」声明后再发布",
+                        "补底稿与冻结预测后再发布",
                     ),
                 )
             )
@@ -1136,6 +1136,51 @@ def audit_research_pairing(site_dir: Path) -> list[tuple[str, Issue]]:
                 ),
             )
         )
+    return issues
+
+
+def audit_forecasts(site_dir: Path) -> list[tuple[str, Issue]]:
+    """逐份核对新版预测、底稿与实际发布文件，不把历史无底稿当成校验通过。"""
+    from forecast import digest, snapshot
+    from operating_model import REQUIRED_FROM
+    from render_report import render_html
+    from research_core import load_json, validate_report
+
+    folders = {}
+    for card in (site_dir.parent / "research").glob("*/*/card.json"):
+        try:
+            href = load_json(card).get("href")
+            if isinstance(href, str):
+                folders.setdefault(href, []).append(card.parent)
+        except (OSError, ValueError):
+            continue
+    issues = []
+    for page in (site_dir / "reports").glob("*.html"):
+        dirs = folders.get("reports/" + page.name, [])
+        match = re.search(r"-(20[0-9]{6})\.html$", page.name)
+        stamp = match[1] if match else ""
+        if stamp < REQUIRED_FROM.replace("-", "") and not any(
+            (d / "forecast.json").is_file() for d in dirs
+        ):
+            continue
+        try:
+            if len(dirs) != 1:
+                raise ValueError("新研究必须唯一关联 card.json、facts.json、report.md 和 forecast.json")
+            folder = dirs[0]
+            pack = load_json(folder / "facts.json")
+            if pack["research"]["as_of_date"].replace("-", "") != stamp:
+                raise ValueError("文件名日期与研究基准日不符")
+            lock = load_json(folder / "forecast.json")
+            if digest(lock) != digest(snapshot(pack)):
+                raise ValueError("冻结预测与底稿重算结果不符")
+            draft = (folder / "report.md").read_text(encoding="utf-8")
+            result = validate_report(draft, pack)
+            if result.errors:
+                raise ValueError("；".join(result.errors[:3]))
+            if render_html(draft, pack) != page.read_text(encoding="utf-8"):
+                raise ValueError("网页与研究底稿重新生成的结果不符")
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+            issues.append((page.name, Issue("error", "FORECAST_MISMATCH", str(exc))))
     return issues
 
 
@@ -1161,7 +1206,7 @@ def audit_site(site_dir: Path, strict: bool = False) -> dict:
     if card_issues:
         results.append(("index.html", card_issues))
 
-    for name, issue in audit_research_pairing(site_dir):
+    for name, issue in audit_research_pairing(site_dir) + audit_forecasts(site_dir):
         for entry_name, entry_issues in results:
             if entry_name == name:
                 entry_issues.append(issue)

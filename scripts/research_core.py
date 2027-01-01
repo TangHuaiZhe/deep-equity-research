@@ -848,7 +848,12 @@ def validate_fact_pack(pack: dict[str, Any]) -> ValidationResult:
     if mode in {"complete", "limited"}:
         try:
             assess_price(pack)
-        except (ValueError, TypeError) as error:
+            if mode == "limited" and valuation is None and as_of_date:
+                from operating_model import required
+                if required(pack):
+                    from operating_model import check_watchlist
+                    check_watchlist(pack)
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
             result.errors.append(f"价格结论：{error}")
     return result
 

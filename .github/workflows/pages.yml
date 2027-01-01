@@ -17,6 +17,11 @@ on:
     paths:
       - "site/**"
       - "reports/**"
+      - "research/**/facts.json"
+      - "research/**/report.md"
+      - "research/**/card.json"
+      - "research/**/forecast.json"
+      - "assets/**"
       - "scripts/**"
       - "tests/**"
       - "requirements-report.txt"
@@ -41,6 +46,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preserve previously published forecasts
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git diff --exit-code --no-renames --diff-filter=MDT "$BEFORE" HEAD -- ':(glob)research/*/*/forecast.json'
 
       - name: Set up Python
         uses: actions/setup-python@v5

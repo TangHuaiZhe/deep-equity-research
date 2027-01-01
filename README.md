@@ -28,6 +28,12 @@ npx skills add TangHuaiZhe/deep-equity-research -g -a codex
 
 在新的 Codex 会话中输入「用 `$deep-equity-research` 深度研究贵州茅台」。完整研究规则见 [SKILL.md](SKILL.md)，网页生成与校验见[网页交付规范](references/report-delivery.md)。
 
+## 经营预测和业绩复盘
+
+[经营模型与预测复盘指南](references/operating-model.md) · [合成模型示例](assets/operating-model-example.json)
+
+从原始收入、利润与资产负债表项目重建三情景。重要判断各自重算经营现金流与权益价值，保留财年、阈值和下一次核验动作。受限研究没有估值时只冻结跟踪事项。更新时对照真实财报并输出中文偏差表。2027-01-02 起新报告需要同时提交四份底稿，历史预测不回填。
+
 ## 本地生成与校验
 
 ```bash
@@ -35,11 +41,15 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-report.txt
 
+# 有数值估值时由经营输入生成事实包
+python scripts/forecast.py build inputs.json --output facts.json
+
 # 事实包、表格、HTML 与站点门禁
 python scripts/fact_pack.py validate facts.json
 python scripts/table_lint.py check --report report.md --fix
 python scripts/render_report.py --facts facts.json --report report.md --output report.html
 python scripts/validate_report.py --facts facts.json --report report.md --html report.html
+python scripts/forecast.py freeze facts.json
 
 # 发布前的全量回归与站点审计
 PYTHONPATH=tests:scripts python3 -m unittest discover -s tests -q

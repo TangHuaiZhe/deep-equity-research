@@ -13,7 +13,7 @@ gh auth status
 
 有仓库且 `gh auth status` 显示已登录账号，就地发布。两者缺一，按「跨环境发布」处理，不要跳过发布，也不要用「文件已生成」交差。
 
-## 一次提交两张改动
+## 同时提交报告、底稿和冻结预测
 
 1. 网页定稿并跑完 `scripts/validate_report.py`，有未修完的错误先修。网页放进 `site/reports/` 后再跑 `PYTHONPATH=tests:scripts python3 -m unittest discover -s tests -q` 和 `python3 scripts/site_audit.py site`：测试覆盖估值单位、概率加权、最高观察市值公式、结论/图表/证据索引一致、负悲观情景措辞与折现明细单位，有 error 先修；GitHub Actions 部署前也会强制执行同一门禁。
 2. 文件名 `<公司拼音>-<证券代码>-<研究日 YYYYMMDD>.html`，与历史一致：`tencent-00700-20261210.html`、`sap-se-20261211.html`、`linglong-tire-601966-20261212.html`。代码保留市场前缀差异（A 股 6 位、港股 5 位）。
@@ -33,11 +33,11 @@ gh auth status
    历史遗留的重复（同一证券代码多张卡片、多个网页）用 `scripts/dedupe_reports.py` 收敛：默认保留研究日最新一份，可用 `--keep 600887=20261216` 指定保留哪一版，先跑 `--dry-run` 看计划。
 5. 网页与卡片放进同一个提交，顺序不能颠倒，否则档案会短时间挂死链：
    ```bash
-   git -C <repo> add site/reports/<文件名> site/index.html
+   git -C <repo> add site/reports/<文件名> site/index.html site/companies.html research/<代码>/<日期>/{facts.json,report.md,card.json,forecast.json}
    git -C <repo> commit -m "新增<公司>（<代码>）深度研究：网页与档案卡片"
    git -C <repo> push origin main
    ```
-6. 发布门禁 `python3 scripts/site_audit.py site` 会顺带检查报告与底稿是否成对：每份报告要能追到 `research/<代码>/<日期>/facts.json`（由同目录 `card.json` 的 `href` 认领），只有挂了「受限交付」声明的仅网页报告可以例外；2027-02-01 起新报告缺底稿直接阻断发布，之前的旧报告只汇总一条警告。
+6. 新报告按[经营模型与预测复盘](operating-model.md)先冻结再提交。自 2027-01-02 起按研究日核对四份底稿与对应网页，受限研究也保留跟踪快照。原始资料和凭证不提交。旧报告按历史规则检查，重做保留原研究目录和冻结预测。
 7. 等 Pages 部署完成后，对线上报告跑发布后冒烟检查（CDN 未刷新时可稍等后重试）：
    ```bash
    python3 scripts/post_deploy_smoke.py <报告文件名>.html
