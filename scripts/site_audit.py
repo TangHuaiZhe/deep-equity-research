@@ -1000,6 +1000,70 @@ def audit_report(path: Path) -> tuple[bool, list[Issue]]:
     return audit_html(path.name, path.read_text(encoding="utf-8"))
 
 
+# ---- 档案卡片金额量级门禁 -------------------------------------------------
+# 2026-12-23 中国移动卡片把「亿元」写成报告值的 1/10（A 股市值 2,294.0 亿 vs
+# 报告 22,940 亿），报告本身自洽、图表与证据都对，唯独卡片换算错了一档，
+# 单份报告审计完全看不出。这里按标签把卡片金额与所链报告的图表对齐：
+# 只拦「恰好差 10/100/1000 倍」的量级跳变，其他差异（A/H 溢价、近似取整）
+# 一律放过，避免误报。
+CARD_ANCHORS = {
+    "当前总市值": ("总市值", "A 股"),
+    "基准权益价值": ("基准权益价值", "基准情景权益价值"),
+    "最高观察市值": ("最高观察市值",),
+}
+CARD_UNIT_JUMP_BANDS = ((0.095, 0.105), (9.5, 10.5), (0.0095, 0.0105), (95.0, 105.0))
+
+
+def _is_card_unit_jump(ratio: float) -> bool:
+    return any(low <= ratio <= high for low, high in CARD_UNIT_JUMP_BANDS)
+
+
+def audit_archive_cards(site_dir: Path) -> list[Issue]:
+    """档案卡片（site/index.html）金额与所链报告图表必须同一量级。"""
+    index = site_dir / "index.html"
+    if not index.exists():
+        return []
+    doc = index.read_text(encoding="utf-8")
+    issues: list[Issue] = []
+    for card in re.findall(r'<article class="report-row".*?</article>', doc, flags=re.S):
+        href = re.search(r'href="(reports/[^"]+\.html)"', card)
+        if not href:
+            continue
+        report_path = site_dir / href.group(1)
+        if not report_path.exists():
+            continue
+        chart = extract_chart(report_path.read_text(encoding="utf-8")) or {}
+        card_text = text_content(card)
+        title = re.search(r"<h3>(.*?)</h3>", card, flags=re.S)
+        title_text = text_content(title.group(1)) if title else href.group(1)
+        for chart_label, anchors in CARD_ANCHORS.items():
+            chart_value = chart.get(chart_label)
+            if not chart_value:
+                continue
+            for anchor in anchors:
+                for raw in re.findall(
+                    re.escape(anchor) + r"[^0-9]{0,12}([\d,]+(?:\.\d+)?)\s*亿元",
+                    card_text,
+                ):
+                    try:
+                        value = parse_number(raw)
+                    except ValueError:
+                        continue
+                    ratio = value / chart_value
+                    if 0.97 <= ratio <= 1.03 or not _is_card_unit_jump(ratio):
+                        continue
+                    issues.append(
+                        Issue(
+                            "error",
+                            "CARD_UNIT_SCALE_MISMATCH",
+                            f"{title_text}｜卡片“{anchor} {value:g} 亿元”与报告图表"
+                            f"“{chart_label} {chart_value:g} 亿元”相差约 {ratio:g} 倍，"
+                            "疑似百万→亿换算倍数用错（应除以 100，不是 1000）",
+                        )
+                    )
+    return issues
+
+
 def audit_site(site_dir: Path, strict: bool = False) -> dict:
     reports_dir = site_dir / "reports"
     if not reports_dir.is_dir():
@@ -1017,6 +1081,10 @@ def audit_site(site_dir: Path, strict: bool = False) -> dict:
             skipped.append(path.name)
         if issues:
             results.append((path.name, issues))
+
+    card_issues = audit_archive_cards(site_dir)
+    if card_issues:
+        results.append(("index.html", card_issues))
 
     errors = [
         (name, issue)

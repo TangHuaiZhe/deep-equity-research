@@ -318,6 +318,32 @@ class SiteAuditTests(unittest.TestCase):
         self.assertEqual(summary["errors"], [])
 
 
+    # ---- 档案卡片量级门禁（中国移动 2,294 亿 vs 22,940 亿）----
+    def _write_card_site(self, card_amount: str, chart: dict[str, float] | None = None) -> None:
+        report = self.site / "reports" / "china-mobile-600941-20261223.html"
+        report.write_text(build_report(chart), encoding="utf-8")
+        card = f"""<article class="report-row" data-verdict="worth">
+  <div class="row-main"><h3>中国移动（600941.SH）深度研究</h3>
+  <p class="basis-price">A 股 {card_amount} 亿元折价 21.5%。</p>
+  <a class="row-link" href="reports/china-mobile-600941-20261223.html">报告全文</a></div>
+</article>"""
+        (self.site / "index.html").write_text(f"<html><body>{card}</body></html>", encoding="utf-8")
+
+    def test_card_unit_scale_mismatch_is_blocked(self) -> None:
+        self._write_card_site("12.0")  # 图表当前总市值 120 亿，卡片少一档
+        codes = [i.code for i in site_audit.audit_archive_cards(self.site)]
+        self.assertEqual(codes, ["CARD_UNIT_SCALE_MISMATCH"])
+
+    def test_card_matching_report_passes(self) -> None:
+        self._write_card_site("120.0")
+        self.assertEqual(site_audit.audit_archive_cards(self.site), [])
+
+    def test_card_ah_premium_is_not_flagged(self) -> None:
+        # H 股口径与 A 股总市值差 40%，属正常 A/H 溢价，不算量级错误
+        self._write_card_site("72.0")
+        self.assertEqual(site_audit.audit_archive_cards(self.site), [])
+
+
 class InsiderClaimGateTests(unittest.TestCase):
     """增减持绝对否定结论门禁：窗口、多源、台账三要素与免责句排除。"""
 
@@ -408,6 +434,7 @@ class InsiderClaimGateTests(unittest.TestCase):
             if i.severity == "error" and i.code.startswith("INSIDER")
         ]
         self.assertEqual(errors, [])
+
 
 
 if __name__ == "__main__":
